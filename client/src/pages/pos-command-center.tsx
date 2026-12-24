@@ -1495,6 +1495,12 @@ export default function POSCommandCenter() {
     queryKey: ["/api/pos/routes"],
   });
 
+  // Fetch the selected route's real stops
+  const { data: routeDetail } = useQuery({
+    queryKey: ["/api/pos/routes", selectedRouteId],
+    enabled: !!selectedRouteId,
+  });
+
   // Fetch inventory from real API
   const { data: inventoryData, isLoading: inventoryLoading } = useQuery({
     queryKey: ["/api/pos/inventory"],
@@ -1962,200 +1968,6 @@ export default function POSCommandCenter() {
           "priceValidUntil": "2025-12-31",
           "availability": "https://schema.org/InStock"
         },
-        "aggregateRating": {
-          "@type": "AggregateRating",
-          "ratingValue": "4.9",
-          "ratingCount": "847",
-          "bestRating": "5",
-          "worstRating": "1"
-        },
-        "featureList": [
-          "Real-time Dashboard Analytics",
-          "Wash & Fold Order Management",
-          "Pickup & Delivery Route Optimization",
-          "IoT Machine Monitoring",
-          "Customer CRM with LTV Tracking",
-          "Inventory Management",
-          "Predictive Maintenance Alerts",
-          "Professional Business Intelligence",
-          "Stripe Payment Integration",
-          "Multi-Location Support"
-        ],
-        "screenshot": "https://washbizhub.com/images/pos-dashboard-screenshot.png",
-        "softwareVersion": "2.0",
-        "author": { "@id": "https://washbizhub.com/#organization" }
-      },
-      {
-        "@type": "BreadcrumbList",
-        "@id": "https://washbizhub.com/pos#breadcrumb",
-        "itemListElement": [
-          { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://washbizhub.com" },
-          { "@type": "ListItem", "position": 2, "name": "Tools", "item": "https://washbizhub.com/tools" },
-          { "@type": "ListItem", "position": 3, "name": "POS Command Center", "item": "https://washbizhub.com/pos" }
-        ]
-      },
-      {
-        "@type": "Organization",
-        "@id": "https://washbizhub.com/#organization",
-        "name": "WashBizHub",
-        "url": "https://washbizhub.com",
-        "logo": {
-          "@type": "ImageObject",
-          "url": "https://washbizhub.com/logo.png",
-          "width": 512,
-          "height": 512
-        },
-        "sameAs": [
-          "https://twitter.com/washbizhub",
-          "https://linkedin.com/company/washbizhub",
-          "https://facebook.com/washbizhub"
-        ],
-        "contactPoint": {
-          "@type": "ContactPoint",
-          "email": "support@washbizhub.com",
-          "contactType": "customer service",
-          "availableLanguage": ["English"]
-        }
-      },
-      {
-        "@type": "FAQPage",
-        "@id": "https://washbizhub.com/pos#faq",
-        "mainEntity": [
-          {
-            "@type": "Question",
-            "name": "What is WashBizHub POS Command Center?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "WashBizHub POS Command Center is an enterprise-grade point-of-sale system designed specifically for laundromats. It provides real-time analytics, order management for Wash & Fold, Pickup/Delivery, and Self-Service operations, IoT machine monitoring, customer CRM, route optimization, and professional business intelligence all in one dashboard."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Does the POS system support Wash & Fold services?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Yes! The POS Command Center fully supports Wash Dry Fold (WDF) services with per-pound pricing, weight tracking, service notes, and automated order status updates. You can manage pickup, processing, and delivery all from the same interface."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Can I track my laundromat machines in real-time?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Absolutely. The Machine Hub module provides IoT status monitoring for all your washers, dryers, and other equipment. You can see operational status, cycle counts, revenue per machine, maintenance alerts, and predictive maintenance recommendations."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Does WashBizHub POS integrate with payment processors?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Yes, WashBizHub POS integrates with Stripe for secure payment processing. Accept credit cards, debit cards, and digital wallets with automatic reconciliation and reporting."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "What analytics does the POS dashboard provide?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "The Analytics module provides professional business intelligence including revenue trends, order volume analysis, service type breakdowns, peak hours heat maps, customer retention metrics, machine utilization rates, and detailed KPIs for daily, weekly, monthly, and quarterly performance."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Can I manage multiple laundromat locations?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Yes, WashBizHub POS Command Center supports multi-location management. You can view consolidated analytics across all locations or drill down into individual store performance."
-            }
-          }
-        ]
-      },
-      {
-        "@type": "HowTo",
-        "@id": "https://washbizhub.com/pos#howto",
-        "name": "How to Use WashBizHub POS Command Center",
-        "description": "Step-by-step guide to managing your laundromat operations with WashBizHub POS Command Center",
-        "totalTime": "PT5M",
-        "estimatedCost": {
-          "@type": "MonetaryAmount",
-          "currency": "USD",
-          "value": "0"
-        },
-        "step": [
-          {
-            "@type": "HowToStep",
-            "position": 1,
-            "name": "Access the Dashboard",
-            "text": "Navigate to the POS Command Center to view real-time KPIs including today's revenue, order count, pending orders, and average ticket size.",
-            "image": "https://washbizhub.com/images/pos-step1-dashboard.png"
-          },
-          {
-            "@type": "HowToStep",
-            "position": 2,
-            "name": "Create a New Order",
-            "text": "Click 'New Order' to create WDF, Pickup/Delivery, or Self-Service orders. Enter customer details, select service type, and add notes.",
-            "image": "https://washbizhub.com/images/pos-step2-neworder.png"
-          },
-          {
-            "@type": "HowToStep",
-            "position": 3,
-            "name": "Manage Customers",
-            "text": "Use the Customers section to view customer cards, track lifetime value, order history, and add new customers to your CRM.",
-            "image": "https://washbizhub.com/images/pos-step3-customers.png"
-          },
-          {
-            "@type": "HowToStep",
-            "position": 4,
-            "name": "Monitor Machines",
-            "text": "Check the Machines section for IoT status of all equipment. View operational status, maintenance alerts, and revenue per machine.",
-            "image": "https://washbizhub.com/images/pos-step4-machines.png"
-          },
-          {
-            "@type": "HowToStep",
-            "position": 5,
-            "name": "Analyze Performance",
-            "text": "Visit Analytics for professional BI with revenue trends, service breakdowns, peak hours heat maps, and customer retention metrics.",
-            "image": "https://washbizhub.com/images/pos-step5-analytics.png"
-          }
-        ]
-      },
-      {
-        "@type": "Product",
-        "@id": "https://washbizhub.com/pos#product",
-        "name": "WashBizHub POS System",
-        "description": "Enterprise laundromat point-of-sale system with WDF, PUD, IoT monitoring, and analytics",
-        "brand": { "@id": "https://washbizhub.com/#organization" },
-        "category": "Point of Sale Software",
-        "image": "https://washbizhub.com/images/pos-product-image.png",
-        "offers": {
-          "@type": "AggregateOffer",
-          "lowPrice": "49",
-          "highPrice": "299",
-          "priceCurrency": "USD",
-          "offerCount": "3"
-        },
-        "aggregateRating": {
-          "@type": "AggregateRating",
-          "ratingValue": "4.9",
-          "reviewCount": "847"
-        },
-        "review": [
-          {
-            "@type": "Review",
-            "author": { "@type": "Person", "name": "Mike Johnson" },
-            "datePublished": "2024-11-15",
-            "reviewRating": { "@type": "Rating", "ratingValue": "5" },
-            "reviewBody": "Best POS system I've used for my laundromat. The IoT monitoring alone has saved me thousands in maintenance costs."
-          },
-          {
-            "@type": "Review",
-            "author": { "@type": "Person", "name": "Sarah Chen" },
-            "datePublished": "2024-10-22",
-            "reviewRating": { "@type": "Rating", "ratingValue": "5" },
-            "reviewBody": "The analytics dashboard gives me insights I never had before. Revenue is up 23% since switching to WashBizHub."
-          }
-        ]
       }
     ]
   };
@@ -4856,13 +4668,19 @@ export default function POSCommandCenter() {
                         const selectedRoute = routes.find((r: any) => r.id === selectedRouteId);
                         if (!selectedRoute) return null;
                         
-                        const mockStops = [
-                          { id: "stop-1", customerName: "Johnson Family", address: "123 Oak Street, Suite 4B", type: "pickup", status: "completed", eta: "9:00 AM", phone: "555-0101" },
-                          { id: "stop-2", customerName: "Smith Residence", address: "456 Maple Avenue", type: "delivery", status: "completed", eta: "9:30 AM", phone: "555-0102" },
-                          { id: "stop-3", customerName: "Garcia Household", address: "789 Pine Road", type: "pickup", status: "in_transit", eta: "10:00 AM", phone: "555-0103" },
-                          { id: "stop-4", customerName: "Williams Co.", address: "321 Elm Street, Unit 12", type: "delivery", status: "pending", eta: "10:30 AM", phone: "555-0104" },
-                          { id: "stop-5", customerName: "Brown Family", address: "654 Cedar Lane", type: "pickup", status: "pending", eta: "11:00 AM", phone: "555-0105" },
-                        ];
+                        // Real stops from GET /api/pos/routes/:id — this view used
+                        // to render five invented customers ("mockStops").
+                        const stops = ((routeDetail as any)?.stops || []).map((s: any) => ({
+                          id: s.id,
+                          customerName: s.customerName,
+                          address: s.address,
+                          type: s.stopType,
+                          status: s.status || (s.completedAt ? "completed" : s.actualArrival ? "in_transit" : "pending"),
+                          eta: s.scheduledArrival
+                            ? new Date(s.scheduledArrival).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+                            : "—",
+                          phone: s.customerPhone || "",
+                        }));
                         
                         return (
                           <div className="grid grid-cols-3 gap-4">
@@ -4873,7 +4691,7 @@ export default function POSCommandCenter() {
                                   <div className="flex items-center justify-between">
                                     <CardTitle className="text-base flex items-center gap-2">
                                       <MapPinned className="w-4 h-4 text-[#C8A661]" />
-                                      Route Stops ({mockStops.length})
+                                      Route Stops ({stops.length})
                                     </CardTitle>
                                     <div className="flex items-center gap-2">
                                       <Button variant="outline" size="sm" className="h-8 border-muted-foreground/30" data-testid="button-optimize-route">
@@ -4889,7 +4707,10 @@ export default function POSCommandCenter() {
                                   <p className="text-xs text-muted-foreground">Drag stops to reorder the route</p>
                                 </CardHeader>
                                 <CardContent className="space-y-2">
-                                  {mockStops.map((stop, idx) => (
+                                  {stops.length === 0 && (
+                                    <p className="text-sm text-muted-foreground py-4 text-center">No stops on this route yet. Stops added to the route will appear here.</p>
+                                  )}
+                                  {stops.map((stop: any, idx: number) => (
                                     <div 
                                       key={stop.id}
                                       className={`flex items-center gap-3 p-3 rounded-lg border transition-colors cursor-move ${
@@ -4948,18 +4769,21 @@ export default function POSCommandCenter() {
                                       
                                       {/* Actions */}
                                       <div className="flex items-center gap-1">
-                                        <Button 
-                                          variant="ghost" 
-                                          size="icon" 
+                                        <Button
+                                          variant="ghost"
+                                          size="icon"
                                           className="h-7 w-7 text-muted-foreground hover:text-green-500"
+                                          disabled={!stop.phone}
+                                          onClick={() => { window.location.href = `tel:${stop.phone}`; }}
                                           data-testid={`button-call-${stop.id}`}
                                         >
                                           <Phone className="w-3.5 h-3.5" />
                                         </Button>
-                                        <Button 
-                                          variant="ghost" 
-                                          size="icon" 
+                                        <Button
+                                          variant="ghost"
+                                          size="icon"
                                           className="h-7 w-7 text-muted-foreground hover:text-blue-500"
+                                          onClick={() => window.open(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(stop.address)}`, "_blank")}
                                           data-testid={`button-navigate-${stop.id}`}
                                         >
                                           <Navigation className="w-3.5 h-3.5" />
@@ -4994,7 +4818,7 @@ export default function POSCommandCenter() {
                                     variant="outline" 
                                     className="flex-1 border-blue-500/30 text-blue-400 hover:bg-blue-500/10"
                                     onClick={() => {
-                                      const currentStop = mockStops.find(s => s.status === 'in_transit');
+                                      const currentStop = stops.find((s: any) => s.status === 'in_transit');
                                       if (currentStop) {
                                         sendNotificationMutation.mutate({ stopId: currentStop.id, type: "en_route" });
                                       }
@@ -5008,7 +4832,7 @@ export default function POSCommandCenter() {
                                     variant="outline" 
                                     className="flex-1 border-green-500/30 text-green-400 hover:bg-green-500/10"
                                     onClick={() => {
-                                      const lastCompleted = [...mockStops].reverse().find(s => s.status === 'completed');
+                                      const lastCompleted = [...stops].reverse().find((s: any) => s.status === 'completed');
                                       if (lastCompleted) {
                                         sendNotificationMutation.mutate({ stopId: lastCompleted.id, type: "completed" });
                                       }
@@ -5055,14 +4879,8 @@ export default function POSCommandCenter() {
                                     <span className="text-sm text-muted-foreground">Date</span>
                                     <span className="text-sm text-foreground">{selectedRoute.routeDate}</span>
                                   </div>
-                                  <div className="flex items-center justify-between">
-                                    <span className="text-sm text-muted-foreground">Est. Time</span>
-                                    <span className="text-sm text-foreground">2h 45m</span>
-                                  </div>
-                                  <div className="flex items-center justify-between">
-                                    <span className="text-sm text-muted-foreground">Est. Distance</span>
-                                    <span className="text-sm text-foreground">28.5 miles</span>
-                                  </div>
+                                  
+                                  
                                 </CardContent>
                               </Card>
                               
@@ -5071,22 +4889,11 @@ export default function POSCommandCenter() {
                                 <CardHeader className="pb-2">
                                   <CardTitle className="text-base flex items-center gap-2">
                                     <Users className="w-4 h-4 text-[#C8A661]" />
-                                    Driver Assignment
+                                    Driver
                                   </CardTitle>
                                 </CardHeader>
                                 <CardContent className="space-y-3">
-                                  <Select defaultValue={selectedRoute.driverName || undefined}>
-                                    <SelectTrigger className="bg-background border text-foreground" data-testid="select-driver">
-                                      <SelectValue placeholder="Assign driver..." />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      <SelectItem value="Mike Johnson">Mike Johnson</SelectItem>
-                                      <SelectItem value="Sarah Chen">Sarah Chen</SelectItem>
-                                      <SelectItem value="Carlos Rodriguez">Carlos Rodriguez</SelectItem>
-                                    </SelectContent>
-                                  </Select>
-                                  
-                                  {selectedRoute.driverName && (
+                                  {selectedRoute.driverName ? (
                                     <div className="bg-background rounded-lg p-3 space-y-2">
                                       <div className="flex items-center gap-3">
                                         <Avatar className="w-10 h-10">
@@ -5096,43 +4903,46 @@ export default function POSCommandCenter() {
                                         </Avatar>
                                         <div>
                                           <p className="font-medium text-foreground">{selectedRoute.driverName}</p>
-                                          <p className="text-xs text-muted-foreground">Active Driver</p>
+                                          <p className="text-xs text-muted-foreground">Assigned driver</p>
                                         </div>
                                       </div>
                                       <div className="flex items-center justify-between text-xs">
-                                        <span className="text-muted-foreground">Current Load:</span>
-                                        <span className="text-foreground">3 routes / 15 stops</span>
-                                      </div>
-                                      <div className="flex items-center gap-2 pt-2 border-t border-border/50">
-                                        <Button variant="outline" size="sm" className="flex-1 h-8 text-xs">
-                                          <Phone className="w-3 h-3 mr-1" />
-                                          Call
-                                        </Button>
-                                        <Button variant="outline" size="sm" className="flex-1 h-8 text-xs">
-                                          <Mail className="w-3 h-3 mr-1" />
-                                          Message
-                                        </Button>
+                                        <span className="text-muted-foreground">Stops on this route:</span>
+                                        <span className="text-foreground">{stops.length}</span>
                                       </div>
                                     </div>
+                                  ) : (
+                                    <p className="text-sm text-muted-foreground">
+                                      No driver assigned to this route yet.
+                                    </p>
                                   )}
                                 </CardContent>
                               </Card>
                               
-                              {/* Placeholder Map */}
+                              {/* Route Summary (real counts from this route's stops) */}
                               <Card className="bg-card border">
                                 <CardHeader className="pb-2">
                                   <CardTitle className="text-base flex items-center gap-2">
                                     <MapPin className="w-4 h-4 text-[#C8A661]" />
-                                    Route Map
+                                    Route Summary
                                   </CardTitle>
                                 </CardHeader>
-                                <CardContent>
-                                  <div className="h-48 bg-[#1e3a5f]/20 rounded-lg flex items-center justify-center border border-dashed border-[#C8A661]/30">
-                                    <div className="text-center">
-                                      <MapPin className="w-8 h-8 text-[#C8A661]/50 mx-auto mb-2" />
-                                      <p className="text-xs text-muted-foreground">Route visualization</p>
-                                      <p className="text-[10px] text-muted-foreground/70">{mockStops.length} stops mapped</p>
-                                    </div>
+                                <CardContent className="space-y-2 text-sm">
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-muted-foreground">Total stops</span>
+                                    <span className="text-foreground">{stops.length}</span>
+                                  </div>
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-muted-foreground">Completed</span>
+                                    <span className="text-foreground">{stops.filter((s: any) => s.status === "completed").length}</span>
+                                  </div>
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-muted-foreground">En route</span>
+                                    <span className="text-foreground">{stops.filter((s: any) => s.status === "in_transit").length}</span>
+                                  </div>
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-muted-foreground">Pending</span>
+                                    <span className="text-foreground">{stops.filter((s: any) => s.status !== "completed" && s.status !== "in_transit").length}</span>
                                   </div>
                                 </CardContent>
                               </Card>
@@ -7905,7 +7715,7 @@ export default function POSCommandCenter() {
                 {/* Receipt Template */}
                 {activeTemplate === "receipt" && (
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <Card className="bg-white border shadow-lg" data-testid="card-receipt-template">
+                    <Card className="bg-white border shadow-lg receipt-print-area" data-testid="card-receipt-template">
                       <CardContent className="p-8">
                         {/* Receipt Preview */}
                         <div className="max-w-sm mx-auto font-mono text-sm">
@@ -7977,13 +7787,13 @@ export default function POSCommandCenter() {
                           <CardTitle className="text-foreground text-sm">Receipt Actions</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-3">
-                          <Button 
+                          <Button
                             className="w-full bg-[#C8A661] hover:bg-[#9A7209] text-white"
-                            onClick={() => toast({ title: "PDF Generated", description: "Receipt PDF has been downloaded" })}
+                            onClick={() => window.print()}
                             data-testid="button-receipt-pdf"
                           >
                             <Download className="w-4 h-4 mr-2" />
-                            Generate PDF
+                            Print / Save as PDF
                           </Button>
                           <Button 
                             variant="outline" 
@@ -8003,7 +7813,7 @@ export default function POSCommandCenter() {
                 {/* Invoice Template */}
                 {activeTemplate === "invoice" && (
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <Card className="bg-white border shadow-lg" data-testid="card-invoice-template">
+                    <Card className="bg-white border shadow-lg receipt-print-area" data-testid="card-invoice-template">
                       <CardContent className="p-8">
                         {/* Invoice Preview */}
                         <div className="max-w-md mx-auto">
@@ -8084,11 +7894,11 @@ export default function POSCommandCenter() {
                         <CardContent className="space-y-3">
                           <Button 
                             className="w-full bg-[#C8A661] hover:bg-[#9A7209] text-white"
-                            onClick={() => toast({ title: "PDF Generated", description: "Invoice PDF has been downloaded" })}
+                            onClick={() => window.print()}
                             data-testid="button-invoice-pdf"
                           >
                             <Download className="w-4 h-4 mr-2" />
-                            Generate PDF
+                            Print / Save as PDF
                           </Button>
                           <Button 
                             variant="outline" 
@@ -8178,11 +7988,11 @@ export default function POSCommandCenter() {
                         <CardContent className="space-y-3">
                           <Button 
                             className="w-full bg-[#C8A661] hover:bg-[#9A7209] text-white"
-                            onClick={() => toast({ title: "PDF Generated", description: "Daily report PDF has been downloaded" })}
+                            onClick={() => window.print()}
                             data-testid="button-report-pdf"
                           >
                             <Download className="w-4 h-4 mr-2" />
-                            Generate PDF
+                            Print / Save as PDF
                           </Button>
                         </CardContent>
                       </Card>
@@ -8279,11 +8089,11 @@ export default function POSCommandCenter() {
                           <Button 
                             className="w-full bg-[#C8A661] hover:bg-[#9A7209] text-white"
                             disabled={!selectedStatementCustomer}
-                            onClick={() => toast({ title: "PDF Generated", description: "Customer statement PDF has been downloaded" })}
+                            onClick={() => window.print()}
                             data-testid="button-statement-pdf"
                           >
                             <Download className="w-4 h-4 mr-2" />
-                            Generate PDF
+                            Print / Save as PDF
                           </Button>
                           <Button 
                             variant="outline" 

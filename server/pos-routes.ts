@@ -3160,45 +3160,112 @@ ${symptomsContext ? `\n${symptomsContext}` : ""}`;
     // Set up interval for updates
     const intervalId = setInterval(sendKPIUpdate, 5000);
 
-    // Simulate occasional events for demo purposes
-    const eventTypes = ["new_order", "order_status_change", "machine_alert"];
-    const simulatedEventInterval = setInterval(() => {
-      const shouldSend = Math.random() > 0.7; // 30% chance every interval
-      if (shouldSend && sseClients.has(res)) {
-        const eventType = eventTypes[Math.floor(Math.random() * eventTypes.length)];
-        let eventData: any = { type: eventType, timestamp: new Date().toISOString() };
+    // REAL event detection: poll the user's own stores for changes and
+    // stream only events that actually happened — new orders, order status
+    // changes, machines newly needing attention. (This replaces a simulated
+    // demo feed that fabricated orders and machine alerts.)
+    const userId = await getUserId(req);
+    const storeIds = userId ? await getUserLaundromats(userId) : [];
+    const seenOrderIds = new Set<string>();
+    const orderStatusById = new Map<string, string>();
+    const alertedMachineIds = new Set<string>();
+    let eventsPrimed = false;
 
-        if (eventType === "new_order") {
-          eventData.data = {
-            orderId: `ORD-${Date.now()}`,
-            customerName: "New Customer",
-            total: (Math.random() * 100 + 20).toFixed(2),
-            orderType: ["wash_dry_fold", "pickup_delivery", "dry_cleaning"][Math.floor(Math.random() * 3)]
-          };
-        } else if (eventType === "order_status_change") {
-          eventData.data = {
-            orderId: `ORD-${Date.now() - 100000}`,
-            oldStatus: "processing",
-            newStatus: "ready",
-            customerName: "John Doe"
-          };
-        } else if (eventType === "machine_alert") {
-          eventData.data = {
-            machineId: `MCH-${Math.floor(Math.random() * 20) + 1}`,
-            machineName: `Washer #${Math.floor(Math.random() * 10) + 1}`,
-            alertType: ["maintenance_due", "cycle_complete", "error"][Math.floor(Math.random() * 3)],
-            severity: ["info", "warning", "critical"][Math.floor(Math.random() * 3)]
-          };
+    const sendRealEvents = async () => {
+      if (!sseClients.has(res) || storeIds.length === 0) return;
+      try {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const recentOrders = await db
+          .select({
+            id: posTransactions.id,
+            customerName: posTransactions.customerName,
+            total: posTransactions.total,
+            orderType: posTransactions.orderType,
+            status: posTransactions.status,
+          })
+          .from(posTransactions)
+          .where(and(
+            inArray(posTransactions.laundromatId, storeIds),
+            gte(posTransactions.createdAt, today)
+          ))
+          .orderBy(desc(posTransactions.createdAt))
+          .limit(50);
+
+        for (const order of recentOrders) {
+          if (!seenOrderIds.has(order.id)) {
+            seenOrderIds.add(order.id);
+            if (eventsPrimed) {
+              res.write(`data: ${JSON.stringify({
+                type: "new_order",
+                timestamp: new Date().toISOString(),
+                data: {
+                  orderId: order.id,
+                  customerName: order.customerName || "Customer",
+                  total: parseFloat(order.total || "0").toFixed(2),
+                  orderType: order.orderType,
+                },
+              })}\n\n`);
+            }
+          } else {
+            const previousStatus = orderStatusById.get(order.id);
+            if (eventsPrimed && previousStatus && previousStatus !== order.status) {
+              res.write(`data: ${JSON.stringify({
+                type: "order_status_change",
+                timestamp: new Date().toISOString(),
+                data: {
+                  orderId: order.id,
+                  oldStatus: previousStatus,
+                  newStatus: order.status,
+                  customerName: order.customerName || "Customer",
+                },
+              })}\n\n`);
+            }
+          }
+          orderStatusById.set(order.id, order.status);
         }
 
-        res.write(`data: ${JSON.stringify(eventData)}\n\n`);
+        const problemMachines = await db
+          .select()
+          .from(machineAssets)
+          .where(and(
+            inArray(machineAssets.laundromatId, storeIds),
+            or(
+              eq(machineAssets.status, "needs_maintenance"),
+              eq(machineAssets.status, "out_of_order")
+            )
+          ));
+        for (const machine of problemMachines) {
+          if (!alertedMachineIds.has(machine.id)) {
+            alertedMachineIds.add(machine.id);
+            if (eventsPrimed) {
+              res.write(`data: ${JSON.stringify({
+                type: "machine_alert",
+                timestamp: new Date().toISOString(),
+                data: {
+                  machineId: machine.id,
+                  machineName: machine.machineName || `Machine ${machine.machineNumber}`,
+                  alertType: machine.status,
+                  severity: machine.status === "out_of_order" ? "critical" : "warning",
+                },
+              })}\n\n`);
+            }
+          }
+        }
+
+        eventsPrimed = true;
+      } catch (error) {
+        console.error("Error detecting live events:", error);
       }
-    }, 15000);
+    };
+
+    await sendRealEvents();
+    const realEventInterval = setInterval(sendRealEvents, 5000);
 
     // Clean up on client disconnect
     req.on('close', () => {
       clearInterval(intervalId);
-      clearInterval(simulatedEventInterval);
+      clearInterval(realEventInterval);
       sseClients.delete(res);
     });
   });
@@ -4357,6 +4424,7 @@ Format your response as JSON with these fields:
       res.json({
         ...transaction,
         transactionNumber,
+        storeName: laundromat.name,
         subtotal: priced.subtotal,
         tax: priced.tax,
         total: priced.total,

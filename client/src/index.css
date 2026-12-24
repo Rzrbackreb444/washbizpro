@@ -1303,3 +1303,22 @@ html.ready .defer-until-ready {
     transform: scale(0.98);
   }
 }
+
+/* Receipt printing: when a receipt area is on screen, printing outputs just
+   the receipt (the Print Receipt buttons call window.print()). Pages with no
+   receipt area print normally. */
+@media print {
+  body:has(.receipt-print-area) * {
+    visibility: hidden;
+  }
+  body:has(.receipt-print-area) .receipt-print-area,
+  body:has(.receipt-print-area) .receipt-print-area * {
+    visibility: visible;
+  }
+  .receipt-print-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+  }
+}
