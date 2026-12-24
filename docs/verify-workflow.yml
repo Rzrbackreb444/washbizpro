@@ -1,0 +1,23 @@
+name: verify
+on:
+  push:
+  pull_request:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+# NOTE (Dec 24, 2026): This workflow is ready to activate. It currently lives
+# in docs/ because the automation token used for the extraction lacks the
+# GitHub "workflow" scope needed to push files under .github/workflows/.
+# To activate: move this file to .github/workflows/verify.yml (GitHub web
+# editor works, or push with a workflow-scoped token). All gates were run
+# locally for every phase in the meantime (tsc + vitest + production build).
