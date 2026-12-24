@@ -84,6 +84,7 @@ export default function PublicStorefrontPage() {
   // Double-Opt-In Rewards Subscribe
   const [subEmail, setSubEmail] = useState("");
   const [subPromo, setSubPromo] = useState<string | null>(null);
+  const [subConfirmSent, setSubConfirmSent] = useState(false);
 
   useEffect(() => {
     if (!slugOrId) return;
@@ -249,6 +250,7 @@ export default function PublicStorefrontPage() {
         body: JSON.stringify({ email: subEmail, source: "website_form" }),
       });
       setSubPromo(res.promoCode);
+      setSubConfirmSent(Boolean(res.confirmationSent));
     } catch {
       // ignore empty submit
     }
@@ -769,7 +771,10 @@ export default function PublicStorefrontPage() {
               <CardContent>
                 {subPromo ? (
                   <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-xs text-emerald-900">
-                    Subscribed! Mention promo code <strong className="font-mono">{subPromo}</strong> at drop-off.
+                    {subConfirmSent
+                      ? "Almost done: check your email and tap the link to confirm. "
+                      : "You're on the list. "}
+                    Mention promo code <strong className="font-mono">{subPromo}</strong> at drop-off.
                   </div>
                 ) : (
                   <form onSubmit={onSubscribe} className="flex gap-2">

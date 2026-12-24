@@ -5,6 +5,7 @@ import { db } from "./db";
 import { laundromats, posTransactions, householdAccounts } from "@shared/schema";
 import { resolvePricingConfig } from "./pricing";
 import { takeAttempt, clientIp } from "./rate-limit";
+import { sendSms, sendEmail, smsConfigured, emailConfigured, publicBaseUrl } from "./notify";
 
 /**
  * Full-Stack 7-Archetype Website Builder, Public Storefront API,
@@ -166,8 +167,12 @@ export interface MarketingSubscriber {
   email?: string;
   phone?: string;
   source: "website_form" | "counter_qr";
+  /** True only after the subscriber followed the confirmation link sent to them. */
   doubleOptInConfirmed: boolean;
   subscribedAt: string;
+  confirmedAt?: string;
+  /** SHA-256 of the one-time confirmation token; cleared once confirmed. */
+  confirmTokenHash?: string;
 }
 
 export interface StoreWebsiteConfig {
@@ -301,6 +306,14 @@ function requireOperator(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
+function hashConfirmToken(token: string): string {
+  return crypto.createHash("sha256").update(`subscribe-confirm:${token}`).digest("hex");
+}
+
+function escapeHtml(text: string): string {
+  return String(text).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+}
+
 async function findStoreBySlugOrId(slugOrId: string, loadAllStores: () => Promise<any[]>): Promise<any | null> {
   const stores = await loadAllStores();
   const exactId = stores.find((s) => s.id === slugOrId);
@@ -322,28 +335,6 @@ const otpChallenges = new Map<string, OtpChallenge>();
 
 function hashOtp(phoneDigits: string, storeId: string, code: string): string {
   return crypto.createHash("sha256").update(`${storeId}:${phoneDigits}:${code}`).digest("hex");
-}
-
-async function trySendTwilioSms(toPhone: string, body: string): Promise<boolean> {
-  const sid = process.env.TWILIO_ACCOUNT_SID;
-  const token = process.env.TWILIO_AUTH_TOKEN;
-  const from = process.env.TWILIO_FROM_NUMBER;
-  if (!sid || !token || !from) return false;
-  try {
-    const auth = Buffer.from(`${sid}:${token}`).toString("base64");
-    const params = new URLSearchParams({ To: toPhone, From: from, Body: body });
-    const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
-      method: "POST",
-      headers: {
-        Authorization: `Basic ${auth}`,
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: params.toString(),
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
 }
 
 export interface WebsiteRoutesDeps {
@@ -682,9 +673,11 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
       // Each request can text a real phone at the store's expense, so cap
       // how often one phone and one caller can ask for a code.
       const key = `${store.id}:${cleanPhone}`;
+      // The caller limit is checked first: a caller who is already blocked
+      // must not be able to keep creating one new per-phone counter per request.
       const wait =
-        takeAttempt(`otp-request:phone:${key}`, 3, 10 * 60 * 1000) ||
-        takeAttempt(`otp-request:ip:${clientIp(req)}`, 10, 10 * 60 * 1000);
+        takeAttempt(`otp-request:ip:${clientIp(req)}`, 10, 10 * 60 * 1000) ||
+        takeAttempt(`otp-request:phone:${key}`, 3, 10 * 60 * 1000);
       if (wait > 0) {
         res.setHeader("Retry-After", String(wait));
         return res.status(429).json({ error: "Too many code requests. Please wait a few minutes and try again." });
@@ -697,7 +690,7 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
         attempts: 0,
       });
 
-      const smsSent = await trySendTwilioSms(
+      const smsSent = await sendSms(
         String(phone),
         `${store.name}: Your WashBizPro order tracking code is ${code} (expires in 10 min).`
       );
@@ -930,17 +923,43 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
       if (!email && digitsOnly(phone).length < 7) {
         return res.status(400).json({ error: "Provide an email address or phone number to subscribe" });
       }
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return res.status(400).json({ error: "Enter a valid email address" });
+      }
+      // Each sign-up can send a confirmation message to the address given,
+      // so cap how many one address or number can be sent per hour.
+      const contactWait = takeAttempt(
+        `subscribe-contact:${store.id}:${email || digitsOnly(phone)}`,
+        3,
+        60 * 60 * 1000
+      );
+      if (contactWait > 0) {
+        res.setHeader("Retry-After", String(contactWait));
+        return res.status(429).json({ error: "We already sent a confirmation to that contact. Please check for it, or try again later." });
+      }
 
       const web = resolveWebsiteConfig(store);
+      const phoneDigits = digitsOnly(phone);
+      const sameContact = (s: MarketingSubscriber) =>
+        (email && s.email === email) || (!email && phoneDigits.length >= 7 && digitsOnly(s.phone || "") === phoneDigits);
+      const already = web.subscribers.find(sameContact);
+      if (already?.doubleOptInConfirmed) {
+        return res.status(200).json({ ok: true, promoCode: "FRESH15", confirmed: true, confirmationSent: false });
+      }
+
+      // Double opt-in means the person proves the address or number is theirs
+      // by following a link sent to it. Until they do, the record says so.
+      const rawToken = crypto.randomBytes(20).toString("hex");
       const sub: MarketingSubscriber = {
-        id: `sub-${Date.now().toString(36)}`,
+        id: `sub-${Date.now().toString(36)}-${crypto.randomBytes(2).toString("hex")}`,
         email: email || undefined,
         phone: phone || undefined,
         source,
-        doubleOptInConfirmed: true,
+        doubleOptInConfirmed: false,
         subscribedAt: new Date().toISOString(),
+        confirmTokenHash: hashConfirmToken(rawToken),
       };
-      const nextSubs = [sub, ...web.subscribers.filter((s) => (email ? s.email !== email : true))].slice(0, 1000);
+      const nextSubs = [sub, ...web.subscribers.filter((s) => !sameContact(s))].slice(0, 1000);
       const existingJson = (store.wdfPricingConfig && typeof store.wdfPricingConfig === "object")
         ? store.wdfPricingConfig
         : {};
@@ -949,10 +968,68 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
         websiteConfig: { ...web, subscribers: nextSubs },
       });
 
-      return res.status(201).json({ ok: true, promoCode: "FRESH15" });
+      let confirmationSent = false;
+      const base = publicBaseUrl();
+      if (base) {
+        const link = `${base}/api/public/site/${encodeURIComponent(web.slug)}/subscribe/confirm?token=${rawToken}`;
+        if (email && emailConfigured()) {
+          confirmationSent = await sendEmail({
+            to: email,
+            subject: `Confirm your subscription to ${store.name}`,
+            text: `Please confirm you want offers and updates from ${store.name}:\n\n${link}\n\nIf you did not ask for this, ignore this email and you will not hear from us.`,
+          });
+        } else if (!email && smsConfigured()) {
+          confirmationSent = await sendSms(phone, `${store.name}: tap to confirm offers and updates: ${link} If this wasn't you, ignore this text.`);
+        }
+      }
+
+      return res.status(201).json({ ok: true, promoCode: "FRESH15", confirmed: false, confirmationSent });
     } catch (error) {
       console.error("Marketing subscribe failed:", error);
       return res.status(500).json({ error: "Failed to subscribe" });
+    }
+  });
+
+  // 11b. Public: the link in the confirmation message. This is the second
+  // opt-in; only this turns a sign-up into a confirmed subscriber.
+  app.get("/api/public/site/:slugOrId/subscribe/confirm", async (req: Request, res: Response) => {
+    const page = (title: string, body: string) =>
+      `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title></head>` +
+      `<body style="font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1.25rem;text-align:center"><h1 style="font-size:1.4rem">${title}</h1><p>${body}</p></body></html>`;
+    try {
+      const wait = takeAttempt(`subscribe-confirm:${clientIp(req)}`, 30, 10 * 60 * 1000);
+      if (wait > 0) {
+        res.setHeader("Retry-After", String(wait));
+        return res.status(429).type("html").send(page("Please try again shortly", "Too many attempts from this device."));
+      }
+      const token = String(req.query.token || "");
+      const invalid = () =>
+        res.status(400).type("html").send(page("This link is not valid", "It may have already been used. You can sign up again on the store's website."));
+      if (!/^[a-f0-9]{40}$/.test(token)) return invalid();
+      const store = await findStoreBySlugOrId(req.params.slugOrId, deps.loadAllStores);
+      if (!store) return invalid();
+
+      const web = resolveWebsiteConfig(store);
+      const tokenHash = hashConfirmToken(token);
+      const match = web.subscribers.find((s) => s.confirmTokenHash && s.confirmTokenHash === tokenHash);
+      if (!match) return invalid();
+
+      const nextSubs = web.subscribers.map((s) =>
+        s.id === match.id
+          ? { ...s, doubleOptInConfirmed: true, confirmedAt: new Date().toISOString(), confirmTokenHash: undefined }
+          : s
+      );
+      const existingJson = (store.wdfPricingConfig && typeof store.wdfPricingConfig === "object")
+        ? store.wdfPricingConfig
+        : {};
+      await deps.saveStorePricingJson(store.id, {
+        ...existingJson,
+        websiteConfig: { ...web, subscribers: nextSubs },
+      });
+      return res.type("html").send(page("You're confirmed", `Thanks! You'll get offers and updates from ${escapeHtml(store.name)}.`));
+    } catch (error) {
+      console.error("Subscribe confirmation failed:", error);
+      return res.status(500).type("html").send(page("Something went wrong", "Please try the link again in a moment."));
     }
   });
 
@@ -1011,7 +1088,8 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
 
       return res.json({
         laundromatId: store.id,
-        doubleOptInSubscribers: web.subscribers.length,
+        doubleOptInSubscribers: web.subscribers.filter((s) => s.doubleOptInConfirmed).length,
+        pendingSubscribers: web.subscribers.filter((s) => !s.doubleOptInConfirmed).length,
         complianceNote: "POS sync does not equal email marketing consent — automated blasts target double-opt-in subscribers only.",
         segments: [
           {

@@ -613,7 +613,8 @@ export default function WebsiteBuilderPage() {
                   POS-Synced 30 / 60 / 90-Day Win-Back &amp; VIP Segments
                 </CardTitle>
                 <CardDescription>
-                  Double-Opt-In Subscribers: <strong>{segData?.doubleOptInSubscribers || 0}</strong>.{" "}
+                  Confirmed (double opt-in) subscribers: <strong>{segData?.doubleOptInSubscribers || 0}</strong>.
+                  {" "}Signed up, not yet confirmed: <strong>{segData?.pendingSubscribers || 0}</strong>.{" "}
                   {segData?.complianceNote}
                 </CardDescription>
               </CardHeader>

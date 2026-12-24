@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -53,6 +53,18 @@ export default function Login() {
   const [newPassword, setNewPassword] = useState("");
   const [resetStep, setResetStep] = useState<"request" | "confirm" | "done">("request");
   const [resetMsg, setResetMsg] = useState<string | null>(null);
+
+  // The reset email links to /login?resetToken=...: open the dialog on the
+  // new-password step with the code already filled in.
+  useEffect(() => {
+    const fromLink = new URLSearchParams(window.location.search).get("resetToken");
+    if (fromLink) {
+      setResetToken(fromLink);
+      setResetStep("confirm");
+      setResetMsg("Choose a new password for your account.");
+      setShowReset(true);
+    }
+  }, []);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -195,7 +207,7 @@ export default function Login() {
           <DialogHeader>
             <DialogTitle>Reset Operator Password</DialogTitle>
             <DialogDescription>
-              Request a 1-hour reset token for your WashBizPro account.
+              We'll email a reset code that works for 1 hour.
             </DialogDescription>
           </DialogHeader>
           {resetStep === "request" && (
@@ -210,7 +222,7 @@ export default function Login() {
                 />
               </div>
               <Button type="submit" className="w-full bg-[#0e8f84] text-white">
-                Send Reset Token
+                Email Me a Reset Code
               </Button>
             </form>
           )}
@@ -218,7 +230,7 @@ export default function Login() {
             <form onSubmit={onConfirmReset} className="space-y-3">
               {resetMsg && <p className="text-xs text-muted-foreground">{resetMsg}</p>}
               <div>
-                <Label className="text-xs">Reset Token</Label>
+                <Label className="text-xs">Reset Code (from the email)</Label>
                 <Input
                   required
                   value={resetToken}

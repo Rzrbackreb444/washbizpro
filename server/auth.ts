@@ -10,6 +10,7 @@ import type { Express, Request, Response, NextFunction, RequestHandler } from "e
 import { db, createPool } from "./db";
 import { users, laundromats } from "@shared/schema";
 import { z } from "zod";
+import { emailConfigured, sendEmail, publicBaseUrl } from "./notify";
 import { verifyFirebaseBearerToken, requireFirebaseAuth } from "../src/middleware/auth.ts";
 import { getOrCreateUserFromFirebase, getUserById } from "../src/db/users.ts";
 
@@ -223,6 +224,17 @@ export function registerAuthRoutes(app: Express) {
       if (!parsed.success) {
         return res.status(400).json({ error: "Enter a valid email address" });
       }
+      // The token only ever reaches the account owner by email. On a live
+      // site with no email provider there is no way to deliver it, so say so
+      // (before looking anyone up, so the answer reveals nothing about which
+      // emails have accounts) instead of promising instructions that never arrive.
+      const isProd = process.env.NODE_ENV === "production";
+      const canEmail = emailConfigured();
+      if (isProd && !canEmail) {
+        return res.status(503).json({
+          error: "Password reset by email isn't set up on this site yet. Please contact support to reset your password.",
+        });
+      }
       const normalizedEmail = parsed.data.email.toLowerCase();
       const [user] = await db.select().from(users).where(eq(users.email, normalizedEmail));
       // Always return 200 to prevent account enumeration
@@ -237,7 +249,25 @@ export function registerAuthRoutes(app: Express) {
         .set({ passwordResetToken: tokenHash, passwordResetExpires: expires, updatedAt: new Date() })
         .where(eq(users.id, user.id));
 
-      const isDevPreview = process.env.NODE_ENV !== "production" && !process.env.SMTP_HOST;
+      if (canEmail) {
+        const base = publicBaseUrl();
+        const delivered = await sendEmail({
+          to: normalizedEmail,
+          subject: "Reset your WashBizPro password",
+          text:
+            "Someone asked to reset the password for this WashBizPro account. If that was you, use this reset code within 1 hour:\n\n" +
+            `${rawToken}\n\n` +
+            (base
+              ? `Or open this link and choose a new password:\n${base}/login?resetToken=${rawToken}\n\n`
+              : "On the sign-in page choose Forgot password, request a reset, and paste the code.\n\n") +
+            "If you did not ask for this, ignore this email and your password stays the same.",
+        });
+        if (!delivered) console.error("Password reset email could not be sent for user", user.id);
+      }
+
+      // Outside production, with no email provider, hand the token back so
+      // the flow can be tried locally.
+      const isDevPreview = !isProd && !canEmail;
       return res.json({
         ok: true,
         message: "If an account exists for that email, reset instructions have been issued.",

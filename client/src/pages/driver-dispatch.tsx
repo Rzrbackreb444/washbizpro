@@ -54,34 +54,51 @@ export default function DriverDispatchPage() {
   const { data: lockerData } = useQuery<{ lockers: any[] }>({
     queryKey: ["/api/pos/logistics/lockers"],
   });
+  // A route belongs to a store, so the create call has to say which one.
+  const { data: storeList } = useQuery<any[]>({ queryKey: ["/api/stores"] });
+  const storeId: string | undefined = storeList?.[0]?.id;
+
+  // apiRequest throws "<status>: <body>"; show the server's own sentence.
+  const errorText = (err: unknown) => {
+    const raw = err instanceof Error ? err.message : String(err);
+    const body = raw.replace(/^\d{3}:\s*/, "");
+    try {
+      return JSON.parse(body).error || body;
+    } catch {
+      return body;
+    }
+  };
 
   const routes = manifestData?.routes || [];
   const activeRoute = routes.find((r) => r.id === selectedRouteId) || routes[0];
 
   const createRouteMutation = useMutation({
     mutationFn: async () => {
+      if (!storeId) throw new Error("Set up your store before creating a route.");
       const res = await apiRequest("POST", "/api/pos/routes", {
+        laundromatId: storeId,
         routeName,
         routeType: "pickup_delivery",
         routeDate: new Date().toISOString(),
       });
-      return res.json();
+      // The API answers { route }.
+      return (await res.json()).route;
     },
     onSuccess: (created) => {
       setSelectedRouteId(created.id);
       queryClient.invalidateQueries({ queryKey: ["/api/pos/logistics/driver/manifest"] });
       toast({ title: "Route created", description: created.routeName });
     },
+    onError: (err) => toast({ title: "Route not created", description: errorText(err), variant: "destructive" }),
   });
 
   const addStopMutation = useMutation({
     mutationFn: async () => {
       if (!activeRoute) throw new Error("Create a route first");
       const res = await apiRequest("POST", `/api/pos/routes/${activeRoute.id}/stops`, {
-        stopNumber: (activeRoute.stops?.length || 0) + 1,
         stopType,
         customerName: stopCust || "Residential Stop",
-        address: stopAddr || "3113 Phoenix Ave, Fort Smith, AR 72903",
+        address: stopAddr,
         specialInstructions: stopNotes,
       });
       return res.json();
@@ -92,6 +109,7 @@ export default function DriverDispatchPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/pos/logistics/driver/manifest"] });
       toast({ title: "Stop added to route" });
     },
+    onError: (err) => toast({ title: "Stop not added", description: errorText(err), variant: "destructive" }),
   });
 
   const optimizeMutation = useMutation({
@@ -110,6 +128,7 @@ export default function DriverDispatchPage() {
         description: `${data.optimization.totalMiles} mi · ${data.optimization.estimatedDurationMinutes} min · $0 external API re-bill fee.`,
       });
     },
+    onError: (err) => toast({ title: "Route not optimized", description: errorText(err), variant: "destructive" }),
   });
 
   const completeStopMutation = useMutation({
@@ -154,6 +173,7 @@ export default function DriverDispatchPage() {
         description: res.customerMessage,
       });
     },
+    onError: (err) => toast({ title: "Locker not assigned", description: errorText(err), variant: "destructive" }),
   });
 
   return (

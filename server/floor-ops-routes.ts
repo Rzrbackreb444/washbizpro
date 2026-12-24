@@ -1,6 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { eq, desc, inArray } from "drizzle-orm";
 import { db } from "./db";
+import { sendSms, smsConfigured } from "./notify";
 import { laundromats, posTransactions, posShifts, machines, repairTickets } from "@shared/schema";
 import { calculatePieceRateOvertime } from "./pricing";
 
@@ -256,14 +257,29 @@ export function registerFloorOpsRoutes(app: Express) {
         .where(eq(posTransactions.id, tx.id))
         .returning();
 
-      const readyNotification =
-        stage === "done"
-          ? {
-              triggered: true,
-              recipientPhone: tx.customerPhone || null,
-              message: `Your laundry order ${tx.transactionNumber} (${tx.totalWeight || "weighed"} lb) is freshly folded and ready for pickup!`,
-            }
-          : null;
+      // Text the customer when an order first lands on Done. `sent` is true
+      // only when the text really went out; the floor screen shows the
+      // difference so staff know when to call instead.
+      let readyNotification: {
+        triggered: boolean;
+        sent: boolean;
+        reason: "no_phone" | "sms_not_configured" | "send_failed" | null;
+        recipientPhone: string | null;
+        message: string;
+      } | null = null;
+      if (stage === "done" && parseFloorStage(tx) !== "done") {
+        const storeName = stores.find((s) => s.id === tx.laundromatId)?.name || "Your laundromat";
+        const message = `${storeName}: your laundry order ${tx.transactionNumber} is folded and ready for pickup.`;
+        let sent = false;
+        let reason: "no_phone" | "sms_not_configured" | "send_failed" | null = null;
+        if (!tx.customerPhone) reason = "no_phone";
+        else if (!smsConfigured()) reason = "sms_not_configured";
+        else {
+          sent = await sendSms(tx.customerPhone, message);
+          if (!sent) reason = "send_failed";
+        }
+        readyNotification = { triggered: sent, sent, reason, recipientPhone: tx.customerPhone || null, message };
+      }
 
       return res.json({
         ok: true,
@@ -411,7 +427,11 @@ export function registerFloorOpsRoutes(app: Express) {
         )
         .reduce((s, o) => s + Number(o.total || 0), 0);
 
-      const monthlyWdfRunRate = last30dWdf > 0 ? last30dWdf : Math.max(paidWdfTotal, 8500);
+      // The run-rate is what the POS actually took in over the last 30 days,
+      // nothing else. It used to fall back to the store's lifetime total (or a
+      // flat $8,500) when the month was empty, which reported sales that never
+      // happened in that month and inflated SDE and the valuation built on it.
+      const monthlyWdfRunRate = last30dWdf;
       const monthlyGross = monthlySelfServeEst + monthlyWdfRunRate;
       const annualGross = Math.round(monthlyGross * 12);
 
@@ -439,6 +459,8 @@ export function registerFloorOpsRoutes(app: Express) {
         storeName: stores[0].name,
         annualGrossRevenue: annualGross,
         monthlyWdfPosRunRate: Math.round(monthlyWdfRunRate),
+        wdfRunRateBasis: "paid_pos_orders_last_30_days",
+        lifetimePaidPosTotal: Math.round(paidWdfTotal),
         monthlySelfServeRunRate: Math.round(monthlySelfServeEst),
         annualLoadedWdfLaborDeducted: Math.round(monthlyLoadedWdfLabor * 12),
         annualRecastBankableSde: annualRecastSde,

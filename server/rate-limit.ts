@@ -13,11 +13,27 @@ interface Bucket {
 const buckets = new Map<string, Bucket>();
 const MAX_BUCKETS = 20000;
 
+// Keep the map bounded even when every counter is still live. Expired
+// counters go first; if that is not enough, the oldest tenth goes too (a Map
+// iterates in insertion order). Dropping a live counter forgives that key
+// early, which is the lesser harm next to a map that grows until the server
+// runs out of memory.
 function prune(now: number) {
   if (buckets.size < MAX_BUCKETS) return;
   buckets.forEach((bucket, key) => {
     if (bucket.resetAt <= now) buckets.delete(key);
   });
+  if (buckets.size < MAX_BUCKETS) return;
+  let toDrop = Math.ceil(MAX_BUCKETS / 10);
+  for (const key of Array.from(buckets.keys())) {
+    if (toDrop-- <= 0) break;
+    buckets.delete(key);
+  }
+}
+
+/** Test hook: how many counters are held right now. */
+export function rateLimitBucketCount(): number {
+  return buckets.size;
 }
 
 function live(key: string, now: number): Bucket | null {

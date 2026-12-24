@@ -5,6 +5,7 @@ import { db } from "./db";
 import { laundromats, routes, routeStops, posTransactions } from "@shared/schema";
 import { calculateRouteDensity } from "./pricing";
 import { retryAfterSeconds, recordHit, clientIp } from "./rate-limit";
+import { geocodeUsAddress, storedCoordinates, locateStops } from "./geocode";
 
 /**
  * Zero-Rebill CVRPTW + 2-Opt Route Optimizer, Hybrid Fleet vs. Gig Courier
@@ -62,23 +63,6 @@ export function roadMilesBetween(lat1: number, lng1: number, lat2: number, lng2:
     Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
   const straightMiles = 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
   return round2(straightMiles * 1.28);
-}
-
-/** Deterministic fallback coordinates around depot when a stop has no geocoded lat/lng yet. */
-function ensureCoordinates(
-  stop: { id: string; address: string; latitude?: unknown; longitude?: unknown },
-  depotLat: number,
-  depotLng: number
-): { lat: number; lng: number } {
-  const lat = Number(stop.latitude);
-  const lng = Number(stop.longitude);
-  if (Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)) {
-    return { lat, lng };
-  }
-  const digest = crypto.createHash("md5").update(`${stop.address}:${stop.id}`).digest();
-  const dLat = ((digest[0] / 255) - 0.5) * 0.11; // ~ ±3.8 mi
-  const dLng = ((digest[1] / 255) - 0.5) * 0.13;
-  return { lat: round2(depotLat + dLat), lng: round2(depotLng + dLng) };
 }
 
 /** Published Uber Direct straight-line schedule (2026 Toast/partner benchmark). */
@@ -319,8 +303,29 @@ export function registerLogisticsRoutes(app: Express) {
         return res.status(404).json({ error: "Route not found" });
       }
       const store = storeById.get(route.laundromatId)!;
-      const depotLat = Number(store.latitude) || 35.3859; // Arkansas default center fallback
-      const depotLng = Number(store.longitude) || -94.3985;
+
+      // Mileage, stop order and overflow advice are only worth showing when
+      // they come from where the store and the stops really are. Use saved
+      // coordinates, look up any that are missing from the street address,
+      // and refuse to optimize rather than guess a position.
+      let depot = storedCoordinates(store);
+      if (!depot) {
+        depot = await geocodeUsAddress(`${store.address}, ${store.city}, ${store.state} ${store.zipCode}`);
+        if (depot) {
+          await db
+            .update(laundromats)
+            .set({ latitude: depot.lat.toFixed(7), longitude: depot.lng.toFixed(7) })
+            .where(eq(laundromats.id, store.id));
+        }
+      }
+      if (!depot) {
+        return res.status(422).json({
+          error: "We couldn't find your store's address on the map, so the route can't be optimized yet. Check the store address in your settings.",
+          code: "store_location_unknown",
+        });
+      }
+      const depotLat = depot.lat;
+      const depotLng = depot.lng;
 
       const stops = await db
         .select()
@@ -328,8 +333,29 @@ export function registerLogisticsRoutes(app: Express) {
         .where(eq(routeStops.routeId, route.id))
         .orderBy(asc(routeStops.stopNumber));
 
+      if (stops.length === 0) {
+        return res.status(400).json({ error: "Add at least one stop before optimizing this route." });
+      }
+
+      const { located, newlyGeocoded, missing } = await locateStops(stops, geocodeUsAddress);
+      for (const [stopId, coords] of Array.from(newlyGeocoded.entries())) {
+        await db
+          .update(routeStops)
+          .set({ latitude: coords.lat.toFixed(7), longitude: coords.lng.toFixed(7) })
+          .where(eq(routeStops.id, stopId));
+      }
+      if (missing.length > 0) {
+        return res.status(422).json({
+          error: `We couldn't find ${missing.length === 1 ? "this address" : "these addresses"} on the map: ${missing
+            .map((m) => m.address)
+            .join("; ")}. Fix the address (street, city, state, ZIP) and try again.`,
+          code: "stop_location_unknown",
+          stopsMissingLocation: missing.map((m) => ({ id: m.id, customerName: m.customerName, address: m.address })),
+        });
+      }
+
       const optimizable: OptimizableStop[] = stops.map((s) => {
-        const coords = ensureCoordinates(s, depotLat, depotLng);
+        const coords = located.get(s.id)!;
         const notes = String(s.specialInstructions || s.notes || "");
         const weightMatch = notes.match(/(\d+(?:\.\d+)?)\s*lb/i);
         return {
@@ -503,8 +529,24 @@ export function registerLogisticsRoutes(app: Express) {
         return res.status(400).json({ error: "Valid doorNumber (1–12) and transactionNumber are required" });
       }
 
+      // A door that already holds an order keeps it: assigning over it would
+      // replace that customer's PIN and strand their laundry behind a code
+      // nobody has. The first order has to be picked up (or the door freed)
+      // before the door can be used again.
+      const currentDoors = resolveLockers(store);
+      const targetDoor = currentDoors.find((door) => door.doorNumber === doorNumber);
+      if (!targetDoor) {
+        return res.status(404).json({ error: `Locker #${doorNumber} does not exist` });
+      }
+      if (targetDoor.status !== "available") {
+        return res.status(409).json({
+          error: `Locker #${doorNumber} already holds order ${targetDoor.transactionNumber || "(unknown)"}. Pick an empty locker.`,
+          code: "locker_occupied",
+        });
+      }
+
       const pinCode = String(crypto.randomInt(100000, 999999));
-      const lockers = resolveLockers(store).map((door) =>
+      const lockers = currentDoors.map((door) =>
         door.doorNumber === doorNumber
           ? {
               ...door,

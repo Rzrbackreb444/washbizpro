@@ -77,10 +77,21 @@ export default function WdfFloorPage() {
     },
     onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ["/api/pos/floor/kanban"] });
-      if (res.readyNotification?.triggered) {
+      const note = res.readyNotification;
+      if (note?.sent) {
+        toast({ title: "Ready text sent to customer", description: note.message });
+      } else if (note) {
+        // Be plain about it: nobody was texted, so staff may need to call.
+        const why =
+          note.reason === "no_phone"
+            ? "There is no phone number on this order."
+            : note.reason === "sms_not_configured"
+              ? "Texting is not set up for this site yet."
+              : "The text could not be delivered.";
         toast({
-          title: "Customer Ready-Alert Triggered",
-          description: res.readyNotification.message,
+          title: "Marked ready. No text was sent",
+          description: `${why} Call the customer if they are waiting to hear.`,
+          variant: "destructive",
         });
       }
     },

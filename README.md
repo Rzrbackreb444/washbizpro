@@ -33,13 +33,16 @@ npm install
 npm run db:push        # sync Drizzle schema to Postgres
 npm run dev            # API + Vite middleware on :3000
 npm run check          # strict TypeScript check (tsc)
-npm test               # Vitest suite (10 test files, 64 tests)
+npm test               # Vitest suite (11 test files, 76 tests)
 npm run build          # production client + server bundle (dist/)
 npm start              # run production server
 ```
 
 ## Going Live Checklist
 
-- **Order-tracking texts need Twilio.** Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM_NUMBER`. Without them the storefront order tracker is switched off in production (it answers 503), because the 6-digit code must only ever reach the customer's phone. In development the code is shown on screen as a preview.
-- **Password reset has no email delivery yet.** `/api/auth/forgot-password` creates a 1-hour token, but nothing sends it in production. Until an email provider is wired in, reset a password by hand or run the flow in development, where the token is returned for testing.
+- **Texts need Twilio.** Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM_NUMBER`. They send the 6-digit order-tracking code and the "your order is ready" text from the WDF floor board. Without them the storefront order tracker is switched off in production (it answers 503), because the code must only ever reach the customer's phone, and the floor board tells staff that no text was sent. In development the tracking code is shown on screen as a preview.
+- **Email needs Resend.** Set `RESEND_API_KEY` and `EMAIL_FROM` (a sender verified in Resend). They send password-reset codes and subscription-confirmation links. Without them, password reset answers 503 in production and marketing sign-ups stay unconfirmed.
+- **Set `PUBLIC_BASE_URL`** to the site's own address (for example `https://washbizpro.com`). It is used for the links inside those emails and texts.
+- **Double opt-in is real.** A marketing sign-up is stored as unconfirmed until the person follows the link sent to them. The win-back screen shows confirmed and unconfirmed counts separately.
+- **Route optimization uses real map positions.** Stop and store addresses are looked up with the free US Census geocoder (US street addresses, no key). If an address cannot be found, the optimizer names it and stops instead of guessing.
 - **Public endpoints are rate limited in memory** (`server/rate-limit.ts`): tracking-code requests, locker PIN attempts, B2B quote requests and marketing sign-ups. The counters are per server process.
