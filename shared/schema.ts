@@ -1,0 +1,1158 @@
+import { sql } from "drizzle-orm";
+import { pgTable, text, varchar, integer, boolean, jsonb, timestamp, decimal, index, uniqueIndex, serial, bigint } from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod";
+
+// ============================================================================
+// WashBizPro schema — carved from washbizhub3 shared/schema.ts (POS slice only)
+// ============================================================================
+
+export const sessions = pgTable(
+  "sessions",
+  {
+    sid: varchar("sid").primaryKey(),
+    sess: jsonb("sess").notNull(),
+    expire: timestamp("expire").notNull(),
+  },
+  (table) => ({
+    expireIdx: index("IDX_session_expire").on(table.expire),
+  })
+);
+
+// Users table with Replit Auth + Stripe subscription support
+// IMPORTANT: This table is mandatory for Replit Auth, don't drop it.
+export const users = pgTable("users", {
+  // Keep varchar UUID for existing data compatibility
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  
+  // Replit Auth fields
+  email: varchar("email").unique(), // Nullable - some OAuth providers don't have emails
+  firstName: varchar("first_name"),
+  lastName: varchar("last_name"),
+  profileImageUrl: varchar("profile_image_url"),
+  username: varchar("username").unique(), // Public display name for forum
+  
+  // Email/Password Auth fields
+  passwordHash: text("password_hash"), // For email/password auth (bcrypt hashed)
+  emailVerified: boolean("email_verified").default(false),
+  emailVerificationToken: text("email_verification_token"),
+  emailVerificationExpires: timestamp("email_verification_expires"),
+  passwordResetToken: text("password_reset_token"),
+  passwordResetExpires: timestamp("password_reset_expires"),
+  
+  // OAuth Provider IDs
+  googleId: varchar("google_id").unique(), // Google OAuth user ID
+  
+  // Personal/Contact Information
+  phone: varchar("phone"),
+  bio: text("bio"),
+  tagline: varchar("tagline"), // Short bio for forum posts
+  timezone: varchar("timezone").default("America/New_York"),
+  
+  // Business Information
+  companyName: varchar("company_name"),
+  role: varchar("role"), // Owner, Operator, Investor, Broker, Vendor, etc.
+  industry: varchar("industry"), // Laundromat, Car Wash, Dry Cleaner, Multi-Unit
+  numberOfLocations: integer("number_of_locations").default(1),
+  
+  // User Preferences
+  preferredCurrency: varchar("preferred_currency").default("USD"), // USD, EUR, GBP, JPY, CNY, AUD, CAD
+  preferredLanguage: varchar("preferred_language").default("en"), // en, es, fr, de, zh, ja
+  
+  // WashBizHub subscription fields
+  isPro: boolean("is_pro").default(false).notNull(),
+  isAdmin: boolean("is_admin").default(false).notNull(),
+  subscriptionTier: text("subscription_tier").default("free"), // "free", "accelerate", "scale", "summit"
+  stripeCustomerId: text("stripe_customer_id"),
+  stripeSubscriptionId: text("stripe_subscription_id"),
+  trialEndDate: timestamp("trial_end_date"), // End date of free trial period
+  
+  // AI Consultant subscription (separate from platform subscription)
+  aiConsultantTier: text("ai_consultant_tier").default("free"), // "free", "pro", "enterprise"
+  aiMonthlyQuota: integer("ai_monthly_quota").default(10), // Free: 10, Pro: 500, Enterprise: 999999
+  aiMessagesUsed: integer("ai_messages_used").default(0).notNull(),
+  aiQuotaResetDate: timestamp("ai_quota_reset_date").default(sql`NOW() + INTERVAL '1 month'`),
+  
+  // CLEANBI subscription (dedicated field synced with Stripe)
+  cleanbiTier: text("cleanbi_tier").default("free"), // "free", "pro", "enterprise", "white_label", "api_basic", "api_pro", "api_enterprise"
+  cleanbiSubscriptionId: text("cleanbi_subscription_id"), // Stripe subscription ID for CLEANBI
+  cleanbiSubscriptionStatus: text("cleanbi_subscription_status"), // "active", "canceled", "past_due", etc.
+  cleanbiQuotaResetDate: timestamp("cleanbi_quota_reset_date").default(sql`NOW() + INTERVAL '1 month'`),
+  
+  // User Storage (for calculators, analyses, saved items)
+  storageUsedBytes: bigint("storage_used_bytes", { mode: "number" }).default(0), // Current storage used in bytes
+  storageLimitBytes: bigint("storage_limit_bytes", { mode: "number" }).default(1073741824), // 1GB default for Pro (1024*1024*1024)
+  storageAddonPurchased: boolean("storage_addon_purchased").default(false), // Has purchased extra storage
+  
+  // Onboarding & Getting Started
+  onboardingCompleted: boolean("onboarding_completed").default(false),
+  onboardingStep: integer("onboarding_step").default(0), // Current step in wizard (0 = not started)
+  onboardingChecklist: jsonb("onboarding_checklist").default(sql`'{"profileComplete":false,"locationAdded":false,"machinesAdded":false,"firstSaleComplete":false,"teamInvited":false}'::jsonb`),
+  
+  // Referral Program
+  referralCode: varchar("referral_code").unique(),
+  referredBy: varchar("referred_by"),
+  
+  // Timestamps
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Backlink Tracker Table
+export const laundromats = pgTable("laundromats", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id),
+  name: text("name").notNull(),
+  address: text("address").notNull(),
+  city: text("city").notNull(),
+  state: text("state").notNull(),
+  zipCode: text("zip_code").notNull(),
+  latitude: decimal("latitude", { precision: 10, scale: 7 }),
+  longitude: decimal("longitude", { precision: 10, scale: 7 }),
+  phone: text("phone"),
+  hours: jsonb("hours"), // Operating hours
+  featured: boolean("featured").default(false).notNull(),
+  verified: boolean("verified").default(false).notNull(),
+  wdfPricingConfig: jsonb("wdf_pricing_config"), // WDF per-pound pricing configuration
+});
+
+export const machines = pgTable("machines", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id),
+  locationId: varchar("location_id"), // Laundromat location
+  
+  // Machine Details
+  machineType: text("machine_type").notNull(), // "washer", "dryer", "combo"
+  manufacturer: text("manufacturer"),
+  model: text("model"),
+  serialNumber: text("serial_number"),
+  capacity: decimal("capacity", { precision: 5, scale: 2 }), // Pounds
+  
+  // Integration
+  iotDeviceId: text("iot_device_id").unique(), // IoT hardware ID
+  connectionStatus: text("connection_status").default("offline"), // "online", "offline", "error"
+  firmwareVersion: text("firmware_version"),
+  lastPing: timestamp("last_ping"),
+  
+  // Pricing
+  pricePerCycle: decimal("price_per_cycle", { precision: 6, scale: 2 }),
+  currentPrice: decimal("current_price", { precision: 6, scale: 2 }), // Dynamic pricing
+  
+  // Usage Analytics
+  totalCycles: integer("total_cycles").default(0).notNull(),
+  totalRevenue: decimal("total_revenue", { precision: 10, scale: 2 }).default("0").notNull(),
+  avgTurnsPerDay: decimal("avg_turns_per_day", { precision: 5, scale: 2 }),
+  
+  // Status
+  operationalStatus: text("operational_status").default("operational"), // "operational", "maintenance", "out_of_service"
+  lastServiceDate: timestamp("last_service_date"),
+  nextServiceDate: timestamp("next_service_date"),
+  
+  // ROI Tracking
+  purchasePrice: decimal("purchase_price", { precision: 10, scale: 2 }),
+  installDate: timestamp("install_date"),
+  warrantyExpiration: timestamp("warranty_expiration"),
+  
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const machineSensorData = pgTable("machine_sensor_data", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  machineId: varchar("machine_id").references(() => machines.id),
+  
+  // Sensor Readings
+  temperature: decimal("temperature", { precision: 5, scale: 2 }), // Celsius
+  vibration: decimal("vibration", { precision: 7, scale: 4 }), // G-force
+  humidity: decimal("humidity", { precision: 5, scale: 2 }), // Percentage
+  waterPressure: decimal("water_pressure", { precision: 6, scale: 2 }), // PSI
+  powerConsumption: decimal("power_consumption", { precision: 8, scale: 2 }), // Watts
+  
+  // Operational Metrics
+  cycleTime: integer("cycle_time"), // Seconds
+  waterUsage: decimal("water_usage", { precision: 6, scale: 2 }), // Gallons
+  errorCodes: jsonb("error_codes"), // Array of fault codes
+  
+  // Anomaly Detection
+  anomalyScore: decimal("anomaly_score", { precision: 5, scale: 4 }), // 0-1, AI-generated
+  predictedFailure: text("predicted_failure"), // "bearing", "motor", "pump", "valve", null
+  daysToFailure: integer("days_to_failure"), // AI prediction
+  
+  timestamp: timestamp("timestamp").defaultNow().notNull(),
+});
+
+export const posTransactions = pgTable("pos_transactions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  laundromatId: varchar("laundromat_id").references(() => laundromats.id).notNull(),
+  
+  // Customer Information
+  customerId: varchar("customer_id"), // Can be guest (null)
+  customerName: text("customer_name"),
+  customerPhone: varchar("customer_phone"),
+  customerEmail: varchar("customer_email"),
+  
+  // Transaction Details
+  transactionNumber: text("transaction_number").notNull().unique(), // e.g., "TXN-2025-001234"
+  orderType: text("order_type").notNull(), // "wash_dry_fold", "dry_cleaning", "alterations", "pickup_delivery"
+  status: text("status").notNull().default("pending"), // "pending", "weighing", "processing", "ready", "completed", "cancelled"
+  
+  // Pricing (per-pound model)
+  totalWeight: decimal("total_weight", { precision: 10, scale: 2 }), // Pounds
+  pricePerPound: decimal("price_per_pound", { precision: 10, scale: 2 }), // $1.25-$2.25
+  subtotal: decimal("subtotal", { precision: 10, scale: 2 }).notNull(),
+  tax: decimal("tax", { precision: 10, scale: 2 }).default("0.00"),
+  discount: decimal("discount", { precision: 10, scale: 2 }).default("0.00"),
+  total: decimal("total", { precision: 10, scale: 2 }).notNull(),
+  
+  // Payment
+  paymentMethod: text("payment_method"), // "cash", "card", "account", "online"
+  paymentStatus: text("payment_status").default("unpaid"), // "unpaid", "paid", "refunded", "partially_refunded"
+  stripePaymentIntentId: text("stripe_payment_intent_id"),
+  
+  // Processing
+  assignedTo: varchar("assigned_to").references(() => users.id), // Attendant
+  machineIds: text("machine_ids").array(), // Machines used for this order
+  
+  // Timing
+  dropoffTime: timestamp("dropoff_time"),
+  promisedTime: timestamp("promised_time"),
+  completedTime: timestamp("completed_time"),
+  pickedupTime: timestamp("pickedup_time"),
+  
+  // Notes
+  specialInstructions: text("special_instructions"),
+  internalNotes: text("internal_notes"),
+  
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  laundromatIdx: index("pos_transactions_laundromat_idx").on(table.laundromatId),
+  customerIdx: index("pos_transactions_customer_idx").on(table.customerId),
+  statusIdx: index("pos_transactions_status_idx").on(table.status),
+  createdAtIdx: index("pos_transactions_created_at_idx").on(table.createdAt),
+}));
+
+export const posItems = pgTable("pos_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  transactionId: varchar("transaction_id").references(() => posTransactions.id).notNull(),
+  
+  // Item Details
+  itemType: text("item_type").notNull(), // "wash_dry_fold", "dry_clean_piece", "alteration", "supply"
+  description: text("description").notNull(),
+  quantity: integer("quantity").notNull().default(1),
+  
+  // Pricing
+  weight: decimal("weight", { precision: 10, scale: 2 }), // For per-pound items
+  pricePerPound: decimal("price_per_pound", { precision: 10, scale: 2 }),
+  unitPrice: decimal("unit_price", { precision: 10, scale: 2 }),
+  subtotal: decimal("subtotal", { precision: 10, scale: 2 }).notNull(),
+  
+  // Processing
+  status: text("status").notNull().default("pending"),
+  
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  transactionIdx: index("pos_items_transaction_idx").on(table.transactionId),
+}));
+
+export const weighEvents = pgTable("weigh_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  transactionId: varchar("transaction_id").references(() => posTransactions.id).notNull(),
+  
+  // Weight Data
+  weight: decimal("weight", { precision: 10, scale: 2 }).notNull(), // Pounds
+  scaleId: text("scale_id"), // Hardware scale identifier
+  weighedBy: varchar("weighed_by").references(() => users.id).notNull(),
+  
+  // Photo Evidence
+  photoUrl: text("photo_url"),
+  
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  transactionIdx: index("weigh_events_transaction_idx").on(table.transactionId),
+  createdAtIdx: index("weigh_events_created_at_idx").on(table.createdAt),
+}));
+
+export const paymentSettlements = pgTable("payment_settlements", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  laundromatId: varchar("laundromat_id").references(() => laundromats.id).notNull(),
+  
+  // Settlement Details
+  settlementDate: timestamp("settlement_date").notNull(),
+  stripePayoutId: text("stripe_payout_id"),
+  
+  // Amounts
+  grossAmount: decimal("gross_amount", { precision: 10, scale: 2 }).notNull(),
+  fees: decimal("fees", { precision: 10, scale: 2 }).notNull(),
+  netAmount: decimal("net_amount", { precision: 10, scale: 2 }).notNull(),
+  
+  // Transactions Included
+  transactionIds: text("transaction_ids").array(),
+  transactionCount: integer("transaction_count").notNull(),
+  
+  // Status
+  status: text("status").notNull().default("pending"), // "pending", "paid", "failed"
+  
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  laundromatIdx: index("payment_settlements_laundromat_idx").on(table.laundromatId),
+  dateIdx: index("payment_settlements_date_idx").on(table.settlementDate),
+}));
+
+export const posShifts = pgTable("pos_shifts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  laundromatId: varchar("laundromat_id").references(() => laundromats.id).notNull(),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  
+  // Shift Timing
+  startTime: timestamp("start_time").defaultNow().notNull(),
+  endTime: timestamp("end_time"),
+  
+  // Cash Drawer
+  openingCash: decimal("opening_cash", { precision: 10, scale: 2 }).notNull(),
+  closingCash: decimal("closing_cash", { precision: 10, scale: 2 }),
+  expectedCash: decimal("expected_cash", { precision: 10, scale: 2 }),
+  variance: decimal("variance", { precision: 10, scale: 2 }),
+  
+  // Shift Totals
+  totalSales: decimal("total_sales", { precision: 10, scale: 2 }).default("0.00"),
+  totalCashSales: decimal("total_cash_sales", { precision: 10, scale: 2 }).default("0.00"),
+  totalCardSales: decimal("total_card_sales", { precision: 10, scale: 2 }).default("0.00"),
+  totalAccountSales: decimal("total_account_sales", { precision: 10, scale: 2 }).default("0.00"),
+  transactionCount: integer("transaction_count").default(0),
+  
+  // Cash Breakdown at close
+  cashBreakdown: jsonb("cash_breakdown"), // { hundreds: 0, fifties: 0, twenties: 5, tens: 3, fives: 2, ones: 10, quarters: 20, ... }
+  
+  // Notes
+  notes: text("notes"),
+  
+  // Status
+  status: text("status").notNull().default("open"), // "open", "closed", "reconciled"
+  
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  laundromatIdx: index("pos_shifts_laundromat_idx").on(table.laundromatId),
+  userIdx: index("pos_shifts_user_idx").on(table.userId),
+  statusIdx: index("pos_shifts_status_idx").on(table.status),
+  startTimeIdx: index("pos_shifts_start_time_idx").on(table.startTime),
+}));
+
+export const householdAccounts = pgTable("household_accounts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  laundromatId: varchar("laundromat_id").references(() => laundromats.id).notNull(),
+  
+  // Account Details
+  accountNumber: text("account_number").notNull().unique(),
+  accountName: text("account_name").notNull(),
+  contactName: text("contact_name").notNull(),
+  phone: varchar("phone").notNull(),
+  email: varchar("email"),
+  
+  // Address
+  address: text("address"),
+  city: text("city"),
+  state: text("state"),
+  zip: varchar("zip"),
+  
+  // Billing
+  billingCycle: text("billing_cycle").default("monthly"), // "weekly", "biweekly", "monthly"
+  paymentTerms: integer("payment_terms").default(30), // Net-30, Net-60, etc.
+  creditLimit: decimal("credit_limit", { precision: 10, scale: 2 }),
+  currentBalance: decimal("current_balance", { precision: 10, scale: 2 }).default("0.00"),
+  
+  // Status
+  status: text("status").default("active"), // "active", "suspended", "closed"
+  
+  // Notes
+  notes: text("notes"),
+  
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  laundromatIdx: index("household_accounts_laundromat_idx").on(table.laundromatId),
+  statusIdx: index("household_accounts_status_idx").on(table.status),
+}));
+
+export const subscriptions = pgTable("subscriptions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  laundromatId: varchar("laundromat_id").references(() => laundromats.id).notNull(),
+  customerId: varchar("customer_id"),
+  
+  // Plan Details
+  planName: text("plan_name").notNull(),
+  planType: text("plan_type").notNull(), // "pounds_per_month", "unlimited", "commercial"
+  
+  // Limits
+  poundLimit: integer("pound_limit"), // e.g., 40 pounds/month
+  poundsUsed: integer("pounds_used").default(0),
+  
+  // Pricing
+  monthlyPrice: decimal("monthly_price", { precision: 10, scale: 2 }).notNull(),
+  overageRate: decimal("overage_rate", { precision: 10, scale: 2 }), // Price per pound over limit
+  
+  // Billing
+  stripeSubscriptionId: text("stripe_subscription_id"),
+  currentPeriodStart: timestamp("current_period_start"),
+  currentPeriodEnd: timestamp("current_period_end"),
+  
+  // Status
+  status: text("status").default("active"), // "active", "paused", "cancelled", "past_due"
+  
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  laundromatIdx: index("subscriptions_laundromat_idx").on(table.laundromatId),
+  customerIdx: index("subscriptions_customer_idx").on(table.customerId),
+  statusIdx: index("subscriptions_status_idx").on(table.status),
+}));
+
+export const scaleCalibrations = pgTable("scale_calibrations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  laundromatId: varchar("laundromat_id").references(() => laundromats.id).notNull(),
+  
+  // Scale Details
+  scaleId: text("scale_id").notNull(),
+  scaleName: text("scale_name"),
+  
+  // Calibration Data
+  calibrationDate: timestamp("calibration_date").notNull(),
+  calibratedBy: varchar("calibrated_by").references(() => users.id).notNull(),
+  testWeight: decimal("test_weight", { precision: 10, scale: 2 }).notNull(),
+  measuredWeight: decimal("measured_weight", { precision: 10, scale: 2 }).notNull(),
+  variance: decimal("variance", { precision: 10, scale: 2 }).notNull(),
+  
+  // Status
+  passed: boolean("passed").notNull(),
+  notes: text("notes"),
+  
+  // Next Due
+  nextCalibrationDue: timestamp("next_calibration_due"),
+  
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  laundromatIdx: index("scale_calibrations_laundromat_idx").on(table.laundromatId),
+  scaleIdx: index("scale_calibrations_scale_idx").on(table.scaleId),
+  dateIdx: index("scale_calibrations_date_idx").on(table.calibrationDate),
+}));
+
+export const wdfPricingTiers = pgTable("wdf_pricing_tiers", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  laundromatId: varchar("laundromat_id").references(() => laundromats.id).notNull(),
+  
+  // Tier Configuration
+  tierName: text("tier_name").notNull(), // "Standard", "Bulk", "Commercial"
+  minWeight: decimal("min_weight", { precision: 10, scale: 2 }).notNull(), // e.g., 0, 10, 25
+  maxWeight: decimal("max_weight", { precision: 10, scale: 2 }), // null = unlimited
+  pricePerPound: decimal("price_per_pound", { precision: 10, scale: 2 }).notNull(),
+  
+  // Service Type
+  serviceType: text("service_type").notNull().default("regular"), // "regular", "same_day", "express", "premium"
+  serviceMultiplier: decimal("service_multiplier", { precision: 10, scale: 2 }).default("1.00"), // 1.0 = no change, 1.5 = 50% more
+  
+  // Display
+  displayOrder: integer("display_order").default(0),
+  isActive: boolean("is_active").default(true),
+  
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  laundromatIdx: index("wdf_pricing_tiers_laundromat_idx").on(table.laundromatId),
+  serviceTypeIdx: index("wdf_pricing_tiers_service_type_idx").on(table.serviceType),
+  activeIdx: index("wdf_pricing_tiers_active_idx").on(table.isActive),
+}));
+
+export const wdfAddons = pgTable("wdf_addons", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  laundromatId: varchar("laundromat_id").references(() => laundromats.id).notNull(),
+  
+  // Add-on Details
+  addonName: text("addon_name").notNull(), // "Stain Treatment", "Hang Dry", "Fabric Softener"
+  addonType: text("addon_type").notNull(), // "per_pound", "flat_fee", "per_item"
+  price: decimal("price", { precision: 10, scale: 2 }).notNull(),
+  
+  // Display
+  description: text("description"),
+  icon: text("icon"), // Lucide icon name
+  displayOrder: integer("display_order").default(0),
+  isActive: boolean("is_active").default(true),
+  
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  laundromatIdx: index("wdf_addons_laundromat_idx").on(table.laundromatId),
+  activeIdx: index("wdf_addons_active_idx").on(table.isActive),
+}));
+
+export const wdfSubscriptions = pgTable("wdf_subscriptions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  laundromatId: varchar("laundromat_id").references(() => laundromats.id).notNull(),
+  customerId: varchar("customer_id").references(() => users.id),
+  householdAccountId: varchar("household_account_id").references(() => householdAccounts.id),
+  
+  // Plan Details
+  planName: text("plan_name").notNull(), // "Weekly Wash", "Monthly Bundle", "Family Plan"
+  planType: text("plan_type").notNull(), // "weekly", "monthly"
+  
+  // Pound Allocation
+  poundAllocation: integer("pound_allocation").notNull(), // e.g., 20, 40, 80 lbs
+  usedPounds: decimal("used_pounds", { precision: 10, scale: 2 }).default("0"),
+  rolloverPounds: decimal("rollover_pounds", { precision: 10, scale: 2 }).default("0"),
+  maxRollover: integer("max_rollover").default(20), // Max pounds that can roll over
+  
+  // Pricing
+  subscriptionPrice: decimal("subscription_price", { precision: 10, scale: 2 }).notNull(),
+  overageRate: decimal("overage_rate", { precision: 10, scale: 2 }).notNull(), // Price per pound over allocation
+  
+  // Billing
+  stripeSubscriptionId: text("stripe_subscription_id"),
+  currentPeriodStart: timestamp("current_period_start"),
+  currentPeriodEnd: timestamp("current_period_end"),
+  nextBillingDate: timestamp("next_billing_date"),
+  
+  // Status
+  status: text("status").default("active"), // "active", "paused", "cancelled", "past_due"
+  pausedAt: timestamp("paused_at"),
+  cancelledAt: timestamp("cancelled_at"),
+  pauseReason: text("pause_reason"),
+  
+  // Service Preferences
+  serviceType: text("service_type").default("regular"), // "regular", "same_day", "express"
+  preferredPickupDay: text("preferred_pickup_day"), // "monday", "wednesday", etc.
+  preferredDeliveryDay: text("preferred_delivery_day"),
+  
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  laundromatIdx: index("wdf_subscriptions_laundromat_idx").on(table.laundromatId),
+  customerIdx: index("wdf_subscriptions_customer_idx").on(table.customerId),
+  statusIdx: index("wdf_subscriptions_status_idx").on(table.status),
+  periodEndIdx: index("wdf_subscriptions_period_end_idx").on(table.currentPeriodEnd),
+}));
+
+export const wdfSubscriptionUsage = pgTable("wdf_subscription_usage", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  subscriptionId: varchar("subscription_id").references(() => wdfSubscriptions.id).notNull(),
+  transactionId: varchar("transaction_id").references(() => posTransactions.id),
+  
+  // Usage Details
+  poundsUsed: decimal("pounds_used", { precision: 10, scale: 2 }).notNull(),
+  isOverage: boolean("is_overage").default(false),
+  overageAmount: decimal("overage_amount", { precision: 10, scale: 2 }),
+  
+  // Period
+  periodStart: timestamp("period_start").notNull(),
+  periodEnd: timestamp("period_end").notNull(),
+  
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  subscriptionIdx: index("wdf_subscription_usage_subscription_idx").on(table.subscriptionId),
+  periodIdx: index("wdf_subscription_usage_period_idx").on(table.periodStart, table.periodEnd),
+}));
+
+export const machineAssets = pgTable("machine_assets", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  laundromatId: varchar("laundromat_id").references(() => laundromats.id).notNull(),
+  
+  // Machine Details
+  machineNumber: text("machine_number").notNull(), // Display number (e.g., "W-1", "D-3")
+  machineName: text("machine_name"),
+  machineType: text("machine_type").notNull(), // "washer", "dryer", "combo", "folder", "press"
+  
+  // Specifications
+  manufacturer: text("manufacturer"),
+  model: text("model"),
+  serialNumber: text("serial_number"),
+  capacity: decimal("capacity", { precision: 10, scale: 2 }), // Pounds
+  installDate: timestamp("install_date"),
+  
+  // IoT Configuration
+  iotDeviceId: text("iot_device_id"), // Sensor/controller ID
+  mqttTopic: text("mqtt_topic"), // MQTT subscription topic
+  ipAddress: varchar("ip_address"),
+  
+  // Status
+  status: text("status").default("active"), // "active", "maintenance", "offline", "retired"
+  lastOnlineAt: timestamp("last_online_at"),
+  
+  // Maintenance
+  warrantyExpiration: timestamp("warranty_expiration"),
+  lastMaintenanceDate: timestamp("last_maintenance_date"),
+  nextMaintenanceDate: timestamp("next_maintenance_date"),
+  
+  // Performance Tracking
+  totalCycles: integer("total_cycles").default(0),
+  totalRuntimeHours: decimal("total_runtime_hours", { precision: 10, scale: 2 }).default("0.00"),
+  
+  // Notes
+  notes: text("notes"),
+  
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  laundromatIdx: index("machine_assets_laundromat_idx").on(table.laundromatId),
+  typeIdx: index("machine_assets_type_idx").on(table.machineType),
+  statusIdx: index("machine_assets_status_idx").on(table.status),
+  iotIdx: index("machine_assets_iot_idx").on(table.iotDeviceId),
+}));
+
+export const maintenancePlans = pgTable("maintenance_plans", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  machineId: varchar("machine_id").references(() => machineAssets.id).notNull(),
+  
+  // Plan Details
+  planName: text("plan_name").notNull(),
+  description: text("description"),
+  taskType: text("task_type").notNull(), // "daily", "weekly", "monthly", "quarterly", "annual", "cycle_based"
+  
+  // Schedule
+  frequency: integer("frequency").notNull(), // Number of days/cycles between maintenance
+  frequencyUnit: text("frequency_unit").notNull(), // "days", "cycles"
+  lastCompletedDate: timestamp("last_completed_date"),
+  nextDueDate: timestamp("next_due_date"),
+  
+  // Tasks
+  checklistItems: text("checklist_items").array(),
+  requiredParts: text("required_parts").array(),
+  estimatedDuration: integer("estimated_duration"), // Minutes
+  
+  // Assignment
+  assignedTo: varchar("assigned_to").references(() => users.id),
+  
+  // Status
+  isActive: boolean("is_active").default(true),
+  
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  machineIdx: index("maintenance_plans_machine_idx").on(table.machineId),
+  nextDueIdx: index("maintenance_plans_next_due_idx").on(table.nextDueDate),
+}));
+
+export const repairTickets = pgTable("repair_tickets", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  laundromatId: varchar("laundromat_id").references(() => laundromats.id).notNull(),
+  machineId: varchar("machine_id").references(() => machineAssets.id).notNull(),
+  
+  // Ticket Details
+  ticketNumber: text("ticket_number").notNull().unique(),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  priority: text("priority").default("medium"), // "low", "medium", "high", "urgent"
+  
+  // Problem Details
+  problemType: text("problem_type"), // "mechanical", "electrical", "software", "plumbing"
+  diagnosticCode: text("diagnostic_code"), // Reference to diagnostic_codes.code
+  symptoms: text("symptoms").array(),
+  
+  // Assignment & Tracking
+  reportedBy: varchar("reported_by").references(() => users.id),
+  assignedTo: varchar("assigned_to").references(() => users.id),
+  vendorId: varchar("vendor_id"), // External repair service
+  
+  // Status & Timing
+  status: text("status").default("open"), // "open", "in_progress", "waiting_parts", "completed", "cancelled"
+  reportedAt: timestamp("reported_at").defaultNow().notNull(),
+  startedAt: timestamp("started_at"),
+  completedAt: timestamp("completed_at"),
+  
+  // Resolution
+  resolutionNotes: text("resolution_notes"),
+  partsUsed: jsonb("parts_used"), // [{partId, quantity, cost}]
+  laborHours: decimal("labor_hours", { precision: 10, scale: 2 }),
+  laborCost: decimal("labor_cost", { precision: 10, scale: 2 }),
+  partsCost: decimal("parts_cost", { precision: 10, scale: 2 }),
+  totalCost: decimal("total_cost", { precision: 10, scale: 2 }),
+  
+  // Photos & Documentation
+  photoUrls: text("photo_urls").array(),
+  attachments: text("attachments").array(),
+  
+  // Follow-up
+  warrantyApplied: boolean("warranty_applied").default(false),
+  followUpRequired: boolean("follow_up_required").default(false),
+  followUpDate: timestamp("follow_up_date"),
+  
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  laundromatIdx: index("repair_tickets_laundromat_idx").on(table.laundromatId),
+  machineIdx: index("repair_tickets_machine_idx").on(table.machineId),
+  statusIdx: index("repair_tickets_status_idx").on(table.status),
+  priorityIdx: index("repair_tickets_priority_idx").on(table.priority),
+  reportedAtIdx: index("repair_tickets_reported_at_idx").on(table.reportedAt),
+}));
+
+export const partsInventory = pgTable("parts_inventory", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  laundromatId: varchar("laundromat_id").references(() => laundromats.id).notNull(),
+  
+  // Part Details
+  partNumber: text("part_number").notNull(),
+  partName: text("part_name").notNull(),
+  description: text("description"),
+  category: text("category"), // "belt", "motor", "pump", "valve", "seal", "bearing", etc.
+  
+  // Compatibility
+  manufacturer: text("manufacturer"),
+  machineModels: text("machine_models").array(), // Compatible machine models
+  
+  // Inventory
+  quantityOnHand: integer("quantity_on_hand").default(0),
+  quantityReserved: integer("quantity_reserved").default(0),
+  reorderPoint: integer("reorder_point").default(2),
+  reorderQuantity: integer("reorder_quantity").default(5),
+  
+  // Pricing
+  unitCost: decimal("unit_cost", { precision: 10, scale: 2 }),
+  retailPrice: decimal("retail_price", { precision: 10, scale: 2 }),
+  
+  // Storage Location
+  binLocation: text("bin_location"),
+  
+  // Vendor Information
+  preferredVendorId: varchar("preferred_vendor_id"),
+  vendorPartNumber: text("vendor_part_number"),
+  
+  // Status
+  isActive: boolean("is_active").default(true),
+  discontinuedDate: timestamp("discontinued_date"),
+  
+  // Notes
+  notes: text("notes"),
+  
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  laundromatIdx: index("parts_inventory_laundromat_idx").on(table.laundromatId),
+  partNumberIdx: index("parts_inventory_part_number_idx").on(table.partNumber),
+  categoryIdx: index("parts_inventory_category_idx").on(table.category),
+  lowStockIdx: index("parts_inventory_low_stock_idx").on(table.quantityOnHand),
+}));
+
+export const routes = pgTable("routes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  laundromatId: varchar("laundromat_id").references(() => laundromats.id).notNull(),
+  
+  // Route Details
+  routeName: text("route_name").notNull(),
+  routeType: text("route_type").notNull(), // "pickup", "delivery", "pickup_delivery"
+  routeDate: timestamp("route_date").notNull(),
+  
+  // Assignment
+  driverId: varchar("driver_id").references(() => users.id),
+  vehicleId: text("vehicle_id"),
+  
+  // Optimization Parameters
+  optimizedSequence: jsonb("optimized_sequence"), // Array of stop IDs in optimal order
+  totalDistance: decimal("total_distance", { precision: 10, scale: 2 }), // Miles
+  estimatedDuration: integer("estimated_duration"), // Minutes
+  
+  // Status & Tracking
+  status: text("status").default("planned"), // "planned", "in_progress", "completed", "cancelled"
+  startTime: timestamp("start_time"),
+  endTime: timestamp("end_time"),
+  actualDistance: decimal("actual_distance", { precision: 10, scale: 2 }),
+  actualDuration: integer("actual_duration"), // Minutes
+  
+  // Performance Metrics
+  onTimeStops: integer("on_time_stops").default(0),
+  lateStops: integer("late_stops").default(0),
+  totalStops: integer("total_stops").default(0),
+  
+  // Notes
+  notes: text("notes"),
+  
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  laundromatIdx: index("routes_laundromat_idx").on(table.laundromatId),
+  driverIdx: index("routes_driver_idx").on(table.driverId),
+  dateIdx: index("routes_date_idx").on(table.routeDate),
+  statusIdx: index("routes_status_idx").on(table.status),
+}));
+
+export const routeStops = pgTable("route_stops", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  routeId: varchar("route_id").references(() => routes.id).notNull(),
+  transactionId: varchar("transaction_id").references(() => posTransactions.id),
+  
+  // Stop Details
+  stopNumber: integer("stop_number").notNull(), // Sequence in route
+  stopType: text("stop_type").notNull(), // "pickup", "delivery"
+  
+  // Customer & Location
+  customerName: text("customer_name").notNull(),
+  customerPhone: varchar("customer_phone"),
+  address: text("address").notNull(),
+  latitude: decimal("latitude", { precision: 10, scale: 7 }),
+  longitude: decimal("longitude", { precision: 10, scale: 7 }),
+  specialInstructions: text("special_instructions"),
+  
+  // Timing
+  scheduledArrival: timestamp("scheduled_arrival"),
+  actualArrival: timestamp("actual_arrival"),
+  completedAt: timestamp("completed_at"),
+  
+  // Status
+  status: text("status").default("pending"), // "pending", "in_transit", "arrived", "completed", "failed", "skipped"
+  
+  // Proof of Service
+  signatureUrl: text("signature_url"),
+  photoUrls: text("photo_urls").array(),
+  notes: text("notes"),
+  
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  routeIdx: index("route_stops_route_idx").on(table.routeId),
+  transactionIdx: index("route_stops_transaction_idx").on(table.transactionId),
+  statusIdx: index("route_stops_status_idx").on(table.status),
+}));
+
+export const loyaltyPrograms = pgTable("loyalty_programs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  
+  name: varchar("name", { length: 100 }).notNull(), // "WashBucks Rewards"
+  description: text("description"),
+  
+  // Program type
+  programType: varchar("program_type", { length: 20 }).notNull(), // "punch_card", "points", "tiered", "cashback"
+  
+  // Punch card settings
+  punchesRequired: integer("punches_required"), // e.g., 10 punches = 1 free wash
+  punchReward: varchar("punch_reward", { length: 100 }), // "Free Wash", "50% off"
+  
+  // Points settings
+  pointsPerDollar: decimal("points_per_dollar", { precision: 4, scale: 2 }), // e.g., 1 point per $1
+  pointsRedemptionRate: decimal("points_redemption_rate", { precision: 6, scale: 4 }), // e.g., 100 points = $1
+  minimumPointsToRedeem: integer("minimum_points_to_redeem"),
+  
+  // Tier thresholds (for tiered programs)
+  tierThresholds: jsonb("tier_thresholds"), // [{name: "Bronze", minSpend: 0}, {name: "Silver", minSpend: 500}...]
+  tierBenefits: jsonb("tier_benefits"), // [{tier: "Bronze", discount: 5}, {tier: "Silver", discount: 10}...]
+  
+  // General settings
+  expirationDays: integer("expiration_days"), // Points/punches expire after X days (null = no expiry)
+  welcomeBonus: integer("welcome_bonus").default(0), // Bonus points/punches for joining
+  birthdayBonus: integer("birthday_bonus").default(0), // Birthday reward
+  referralBonus: integer("referral_bonus").default(0), // For referring friends
+  
+  isActive: boolean("is_active").default(true),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => ({
+  userIdIdx: index("loyalty_programs_user_id_idx").on(table.userId),
+}));
+
+export const loyaltyBalances = pgTable("loyalty_balances", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  programId: varchar("program_id").notNull().references(() => loyaltyPrograms.id, { onDelete: "cascade" }),
+  customerId: varchar("customer_id").notNull(), // References POS customer
+  
+  // Balance
+  currentPoints: integer("current_points").default(0),
+  currentPunches: integer("current_punches").default(0),
+  lifetimePoints: integer("lifetime_points").default(0),
+  lifetimeSpend: decimal("lifetime_spend", { precision: 12, scale: 2 }).default("0"),
+  
+  // Tier (for tiered programs)
+  currentTier: varchar("current_tier", { length: 50 }),
+  tierAchievedAt: timestamp("tier_achieved_at"),
+  
+  // Rewards earned
+  rewardsEarned: integer("rewards_earned").default(0),
+  rewardsRedeemed: integer("rewards_redeemed").default(0),
+  
+  // Engagement
+  lastActivityAt: timestamp("last_activity_at"),
+  enrolledAt: timestamp("enrolled_at").defaultNow(),
+  
+  // Birthday for birthday rewards
+  customerBirthday: timestamp("customer_birthday"),
+  
+  isActive: boolean("is_active").default(true),
+}, (table) => ({
+  programIdIdx: index("loyalty_balances_program_id_idx").on(table.programId),
+  customerIdIdx: index("loyalty_balances_customer_id_idx").on(table.customerId),
+  programCustomerIdx: uniqueIndex("loyalty_balances_program_customer_idx").on(table.programId, table.customerId),
+}));
+
+export const loyaltyLedger = pgTable("loyalty_ledger", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  balanceId: varchar("balance_id").notNull().references(() => loyaltyBalances.id, { onDelete: "cascade" }),
+  
+  // Transaction details
+  transactionType: varchar("transaction_type", { length: 30 }).notNull(), // "earn", "redeem", "expire", "bonus", "adjust"
+  pointsChange: integer("points_change").notNull(), // Positive or negative
+  punchesChange: integer("punches_change"),
+  
+  // Reference
+  orderId: varchar("order_id"),
+  description: text("description"), // "Earned from order #123", "Birthday bonus", "Redeemed free wash"
+  
+  // For redemptions
+  rewardRedeemed: varchar("reward_redeemed", { length: 100 }),
+  redemptionValue: decimal("redemption_value", { precision: 10, scale: 2 }),
+  
+  // Balance after transaction
+  balanceAfter: integer("balance_after").notNull(),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  balanceIdIdx: index("loyalty_ledger_balance_id_idx").on(table.balanceId),
+  createdAtIdx: index("loyalty_ledger_created_at_idx").on(table.createdAt),
+}));
+
+export const insertLaundromatSchema = createInsertSchema(laundromats).omit({
+  id: true,
+});
+
+export const insertMachineSchema = createInsertSchema(machines).omit({
+  id: true,
+  totalCycles: true,
+  totalRevenue: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertMachineSensorDataSchema = createInsertSchema(machineSensorData).omit({
+  id: true,
+  timestamp: true,
+});
+
+export const insertPosTransactionSchema = createInsertSchema(posTransactions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertPosItemSchema = createInsertSchema(posItems).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertWeighEventSchema = createInsertSchema(weighEvents).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertPaymentSettlementSchema = createInsertSchema(paymentSettlements).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertPosShiftSchema = createInsertSchema(posShifts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertHouseholdAccountSchema = createInsertSchema(householdAccounts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertSubscriptionSchema = createInsertSchema(subscriptions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertScaleCalibrationSchema = createInsertSchema(scaleCalibrations).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertWdfPricingTierSchema = createInsertSchema(wdfPricingTiers).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertWdfAddonSchema = createInsertSchema(wdfAddons).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertWdfSubscriptionSchema = createInsertSchema(wdfSubscriptions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertWdfSubscriptionUsageSchema = createInsertSchema(wdfSubscriptionUsage).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertMachineAssetSchema = createInsertSchema(machineAssets).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertMaintenancePlanSchema = createInsertSchema(maintenancePlans).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertRepairTicketSchema = createInsertSchema(repairTickets).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertPartsInventorySchema = createInsertSchema(partsInventory).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertRouteSchema = createInsertSchema(routes).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertRouteStopSchema = createInsertSchema(routeStops).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertLoyaltyProgramSchema = createInsertSchema(loyaltyPrograms).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertLoyaltyBalanceSchema = createInsertSchema(loyaltyBalances).omit({
+  id: true,
+  currentPoints: true,
+  currentPunches: true,
+  lifetimePoints: true,
+  lifetimeSpend: true,
+  rewardsEarned: true,
+  rewardsRedeemed: true,
+  enrolledAt: true,
+});
+
+export const insertLoyaltyLedgerSchema = createInsertSchema(loyaltyLedger).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type UpsertUser = typeof users.$inferInsert;
+export type User = typeof users.$inferSelect;
+
+// ========================================
+// USER PROFILE & SOCIAL SYSTEM
+// ========================================
+
+// User Profiles (extended profile info beyond auth)
+export type InsertLaundromat = z.infer<typeof insertLaundromatSchema>;
+export type Laundromat = typeof laundromats.$inferSelect;
+
+// Equipment Library (reference data) - 60+ machines from 15+ brands
+export type InsertMachine = z.infer<typeof insertMachineSchema>;
+export type Machine = typeof machines.$inferSelect;
+
+// Machine Sensor Data (for predictive maintenance)
+export type InsertMachineSensorData = z.infer<typeof insertMachineSensorDataSchema>;
+export type MachineSensorData = typeof machineSensorData.$inferSelect;
+
+// Dynamic Pricing Rules
+export type InsertPosTransaction = z.infer<typeof insertPosTransactionSchema>;
+export type PosTransaction = typeof posTransactions.$inferSelect;
+
+// POS Items - Line items for transactions
+export type InsertPosItem = z.infer<typeof insertPosItemSchema>;
+export type PosItem = typeof posItems.$inferSelect;
+
+// Weigh Events - Track scale measurements
+export type InsertWeighEvent = z.infer<typeof insertWeighEventSchema>;
+export type WeighEvent = typeof weighEvents.$inferSelect;
+
+// Payment Settlements - Stripe reconciliation
+export type InsertPaymentSettlement = z.infer<typeof insertPaymentSettlementSchema>;
+export type PaymentSettlement = typeof paymentSettlements.$inferSelect;
+
+// POS Shifts - Cash drawer and shift management
+export type InsertPosShift = z.infer<typeof insertPosShiftSchema>;
+export type PosShift = typeof posShifts.$inferSelect;
+
+// Household Accounts - Customer accounts with credit
+export type InsertHouseholdAccount = z.infer<typeof insertHouseholdAccountSchema>;
+export type HouseholdAccount = typeof householdAccounts.$inferSelect;
+
+// Service Orders - Recurring subscription orders
+export type InsertSubscription = z.infer<typeof insertSubscriptionSchema>;
+export type Subscription = typeof subscriptions.$inferSelect;
+
+// Scale Calibrations - Track scale accuracy
+export type InsertScaleCalibration = z.infer<typeof insertScaleCalibrationSchema>;
+export type ScaleCalibration = typeof scaleCalibrations.$inferSelect;
+
+// WDF Pricing Tiers - Tiered per-pound pricing with weight breaks
+export type InsertWdfPricingTier = z.infer<typeof insertWdfPricingTierSchema>;
+export type WdfPricingTier = typeof wdfPricingTiers.$inferSelect;
+
+// WDF Add-on Services - Optional services with pricing
+export type InsertWdfAddon = z.infer<typeof insertWdfAddonSchema>;
+export type WdfAddon = typeof wdfAddons.$inferSelect;
+
+// WDF Subscriptions - Customer subscription plans with pound allocations
+export type InsertWdfSubscription = z.infer<typeof insertWdfSubscriptionSchema>;
+export type WdfSubscription = typeof wdfSubscriptions.$inferSelect;
+
+// WDF Subscription Usage - Track pound usage per period
+export type InsertWdfSubscriptionUsage = z.infer<typeof insertWdfSubscriptionUsageSchema>;
+export type WdfSubscriptionUsage = typeof wdfSubscriptionUsage.$inferSelect;
+
+// ============================================================================
+// IOT & MACHINE MONITORING
+// ============================================================================
+
+// Machine Assets - Track all laundromat equipment
+export type InsertMachineAsset = z.infer<typeof insertMachineAssetSchema>;
+export type MachineAsset = typeof machineAssets.$inferSelect;
+
+// Telemetry Events - Real-time sensor data
+export type InsertMaintenancePlan = z.infer<typeof insertMaintenancePlanSchema>;
+export type MaintenancePlan = typeof maintenancePlans.$inferSelect;
+
+// Repair Tickets - Track service requests and repairs
+export type InsertRepairTicket = z.infer<typeof insertRepairTicketSchema>;
+export type RepairTicket = typeof repairTickets.$inferSelect;
+
+// Parts Inventory - Track replacement parts
+export type InsertPartsInventory = z.infer<typeof insertPartsInventorySchema>;
+export type PartsInventory = typeof partsInventory.$inferSelect;
+
+// Warranty Records - Track equipment warranties
+export type InsertRoute = z.infer<typeof insertRouteSchema>;
+export type Route = typeof routes.$inferSelect;
+
+// Route Stops - Individual stops on a route
+export type InsertRouteStop = z.infer<typeof insertRouteStopSchema>;
+export type RouteStop = typeof routeStops.$inferSelect;
+
+// Driver Sessions - Track driver activity
+export type LoyaltyProgram = typeof loyaltyPrograms.$inferSelect;
+export type InsertLoyaltyProgram = z.infer<typeof insertLoyaltyProgramSchema>;
+
+// Customer loyalty balances
+export type LoyaltyBalance = typeof loyaltyBalances.$inferSelect;
+export type InsertLoyaltyBalance = z.infer<typeof insertLoyaltyBalanceSchema>;
+
+// Loyalty transaction ledger
+export type LoyaltyLedger = typeof loyaltyLedger.$inferSelect;
+export type InsertLoyaltyLedger = z.infer<typeof insertLoyaltyLedgerSchema>;
+
+// ==================== MACHINE BOOKING/RESERVATIONS ====================
+
