@@ -9,7 +9,7 @@
 
 import type { Express, Request, Response, NextFunction } from "express";
 import { db } from "./db";
-import { calculateWdfPrice, resolvePricingConfig, computeCartTotals } from "./pricing";
+import { calculateWdfPrice, resolvePricingConfig, computeCartTotals, getRegisterServices } from "./pricing";
 import { awardLoyaltyForTransaction } from "./loyalty";
 import { eq, and, desc, asc, sql, gte, lte, like, or, count, inArray } from "drizzle-orm";
 import {
@@ -4236,6 +4236,35 @@ Format your response as JSON with these fields:
   });
 
   // POST /api/pos/transactions - Create new transaction
+  // Register catalog: the services + tax rate the register is allowed to
+  // sell, priced from the store's own pricing configuration. The register
+  // renders from this; the server re-prices from the same source at sale
+  // time, so what the screen shows is what the customer is charged.
+  app.get("/api/pos/register-catalog", async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const userId = await getUserId(req);
+      if (!userId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const userLaundromatIds = await getUserLaundromats(userId);
+      if (userLaundromatIds.length === 0) {
+        return res.status(400).json({ error: "No laundromat associated with user" });
+      }
+      const [laundromat] = await db
+        .select()
+        .from(laundromats)
+        .where(eq(laundromats.id, userLaundromatIds[0]));
+      const pricingConfig = resolvePricingConfig(laundromat);
+      res.json({
+        services: getRegisterServices(pricingConfig),
+        taxRatePercent: parseFloat(pricingConfig.taxRate) || 0,
+      });
+    } catch (error) {
+      console.error("Error fetching register catalog:", error);
+      res.status(500).json({ error: "Failed to fetch register catalog" });
+    }
+  });
+
   app.post("/api/pos/transactions", async (req: AuthenticatedRequest, res: Response) => {
     try {
       const userId = await getUserId(req);
