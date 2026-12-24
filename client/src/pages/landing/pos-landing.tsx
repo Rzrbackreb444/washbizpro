@@ -1,4 +1,5 @@
 import { SeoHead } from "@/components/SeoHead";
+import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -8,10 +9,10 @@ export default function PosLanding() {
   const structuredData = {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
-    name: "WashBizHub POS System",
+    name: "WashBizPro POS System",
     description: "Modern POS system for laundromats with per-pound pricing, IoT integration, and analytics",
     applicationCategory: "BusinessApplication",
-    url: "https://washbizhub.com/pos-landing",
+    url: "https://washbizpro.com/pos-landing",
   };
 
   return (
@@ -28,7 +29,7 @@ export default function PosLanding() {
           "payment processing",
           "IoT monitoring",
         ]}
-        canonical="https://washbizhub.com/pos-landing"
+        canonical="https://washbizpro.com/pos-landing"
         structuredData={structuredData}
       />
 
@@ -44,12 +45,14 @@ export default function PosLanding() {
               Per-pound pricing, digital payments, real-time analytics, and IoT integration - all in one cloud-based system.
             </p>
             <div className="flex gap-4 justify-center pt-4">
-              <Button size="lg" className="gap-2">
-                Request Demo
-                <ArrowRight className="w-4 h-4" />
+              <Button size="lg" className="gap-2 bg-[#0e8f84] hover:bg-[#0b7a70] text-white" asChild>
+                <Link href="/signup">
+                  Request Demo
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
               </Button>
-              <Button size="lg" variant="outline">
-                Learn More
+              <Button size="lg" variant="outline" asChild>
+                <a href="#pricing">Learn More</a>
               </Button>
             </div>
           </div>
@@ -126,7 +129,7 @@ export default function PosLanding() {
           </div>
 
           {/* Pricing */}
-          <div className="space-y-8">
+          <div className="space-y-8" id="pricing">
             <h2 className="text-3xl font-bold text-center">Simple Pricing</h2>
             <div className="grid md:grid-cols-2 gap-6">
               <Card>
@@ -141,7 +144,7 @@ export default function PosLanding() {
                     <li>✓ Real-time reporting</li>
                     <li>✓ Basic IoT integration</li>
                   </ul>
-                  <Button className="w-full">Get Started</Button>
+                  <Button className="w-full bg-[#0e8f84] hover:bg-[#0b7a70] text-white" asChild><Link href="/signup">Get Started</Link></Button>
                 </CardContent>
               </Card>
 
@@ -158,7 +161,7 @@ export default function PosLanding() {
                     <li>✓ Full IoT ecosystem</li>
                     <li>✓ 24/7 support</li>
                   </ul>
-                  <Button className="w-full">Contact Sales</Button>
+                  <Button className="w-full" variant="outline" asChild><Link href="/signup">Contact Sales</Link></Button>
                 </CardContent>
               </Card>
             </div>
@@ -168,9 +171,9 @@ export default function PosLanding() {
           <div className="text-center space-y-4 py-12">
             <h2 className="text-3xl font-bold">Ready to Transform Your POS?</h2>
             <p className="text-muted-foreground text-lg">
-              Join 500+ laundromat operators using WashBizHub POS
+              Built for laundromat operators — per-pound pricing, real card payments, and route tools in one place
             </p>
-            <Button size="lg">Request Demo Today</Button>
+            <Button size="lg" className="bg-[#0e8f84] hover:bg-[#0b7a70] text-white" asChild><Link href="/signup">Request Demo Today</Link></Button>
           </div>
         </div>
       </div>

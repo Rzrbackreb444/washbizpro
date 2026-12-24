@@ -7,7 +7,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* WashBizHub Premium Stripe-Inspired Palette */
+/* WashBizPro Premium Stripe-Inspired Palette */
 :root {
   /* Brand Colors - Navy & Gold */
   --navy-900: 210 57% 15%;
@@ -305,7 +305,7 @@
   font-family: 'Bebas Neue', sans-serif;
 }
 
-/* WashBizHub Animations */
+/* WashBizPro Animations */
 .animate-in {
   animation: fadeIn 0.8s ease-out;
 }
@@ -344,33 +344,33 @@
   color: hsl(180 60% 51%);
 }
 
-/* Gold accent utilities - WashBizHub premium brand color #C8A661 */
+/* Teal accent utilities - WashBizPro brand (class names kept from the gold era) */
 .text-gold-500 {
-  color: hsl(43 89% 38%);
+  color: hsl(174 84% 28%);
 }
 .text-gold-400 {
-  color: hsl(43 80% 48%);
+  color: hsl(174 77% 40%);
 }
 .text-gold-600 {
-  color: hsl(43 95% 30%);
+  color: hsl(174 84% 22%);
 }
 .bg-gold-500 {
-  background-color: hsl(43 89% 38%);
+  background-color: hsl(174 84% 28%);
 }
 .bg-gold-400 {
-  background-color: hsl(43 80% 48%);
+  background-color: hsl(174 77% 40%);
 }
 .bg-gold-600 {
-  background-color: hsl(43 95% 30%);
+  background-color: hsl(174 84% 22%);
 }
 .border-gold-500 {
-  border-color: hsl(43 89% 38%);
+  border-color: hsl(174 84% 28%);
 }
 .hover\:bg-gold-600:hover {
-  background-color: hsl(43 95% 30%);
+  background-color: hsl(174 84% 22%);
 }
 .hover\:text-gold-400:hover {
-  color: hsl(43 80% 48%);
+  color: hsl(174 77% 40%);
 }
 
 /**
@@ -489,7 +489,7 @@
    STRIPE-INSPIRED PREMIUM UTILITIES
    ============================================ */
 
-/* Mesh Gradient Background - WashBizHub Navy/Gold theme */
+/* Mesh Gradient Background - WashBizPro Navy/Teal theme */
 .mesh-gradient-hero {
   background: 
     radial-gradient(ellipse 80% 50% at 50% -20%, rgba(184, 134, 11, 0.15), transparent),
@@ -500,10 +500,10 @@
 
 .mesh-gradient-navy {
   background:
-    radial-gradient(ellipse 100% 80% at 50% -30%, rgba(184, 134, 11, 0.3), transparent),
+    radial-gradient(ellipse 100% 80% at 50% -30%, rgba(23, 179, 166, 0.3), transparent),
     radial-gradient(ellipse 80% 60% at 100% 20%, rgba(59, 130, 246, 0.15), transparent),
-    radial-gradient(ellipse 60% 40% at 0% 80%, rgba(184, 134, 11, 0.2), transparent),
-    linear-gradient(180deg, #1e3a5f 0%, #0f172a 100%);
+    radial-gradient(ellipse 60% 40% at 0% 80%, rgba(23, 179, 166, 0.2), transparent),
+    linear-gradient(180deg, #1d3f63 0%, #0f172a 100%);
 }
 
 /* Premium Card Styles */
@@ -644,19 +644,19 @@
    ============================================ */
 @keyframes cleanbi-pulse {
   0%, 100% {
-    box-shadow: 0 0 0 0 hsl(43 89% 38% / 0.4), 0 4px 12px hsl(43 89% 38% / 0.3);
+    box-shadow: 0 0 0 0 hsl(174 89% 38% / 0.4), 0 4px 12px hsl(174 89% 38% / 0.3);
   }
   50% {
-    box-shadow: 0 0 0 6px hsl(43 89% 38% / 0), 0 4px 16px hsl(43 89% 38% / 0.4);
+    box-shadow: 0 0 0 6px hsl(174 89% 38% / 0), 0 4px 16px hsl(174 89% 38% / 0.4);
   }
 }
 
 @keyframes cleanbi-icon-glow {
   0%, 100% {
-    filter: drop-shadow(0 0 2px hsl(43 89% 48% / 0.6));
+    filter: drop-shadow(0 0 2px hsl(174 89% 48% / 0.6));
   }
   50% {
-    filter: drop-shadow(0 0 6px hsl(43 89% 58% / 0.9));
+    filter: drop-shadow(0 0 6px hsl(174 89% 58% / 0.9));
   }
 }
 
@@ -678,10 +678,10 @@
   font-size: 0.9375rem;
   font-weight: 600;
   color: white;
-  background: linear-gradient(135deg, hsl(43 95% 35%) 0%, hsl(43 89% 38%) 50%, hsl(43 85% 32%) 100%);
-  border: 1px solid hsl(43 89% 45% / 0.5);
+  background: linear-gradient(135deg, hsl(174 95% 35%) 0%, hsl(174 84% 28%) 50%, hsl(174 85% 32%) 100%);
+  border: 1px solid hsl(174 89% 45% / 0.5);
   border-radius: 9999px;
-  box-shadow: 0 0 0 0 hsl(43 89% 38% / 0.4), 0 4px 12px hsl(43 89% 38% / 0.3);
+  box-shadow: 0 0 0 0 hsl(174 89% 38% / 0.4), 0 4px 12px hsl(174 89% 38% / 0.3);
   animation: cleanbi-pulse 2.5s ease-in-out infinite;
   transition: transform 0.2s ease, background 0.2s ease;
   cursor: pointer;
@@ -694,7 +694,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: linear-gradient(90deg, transparent 0%, hsl(43 80% 65% / 0.3) 50%, transparent 100%);
+  background: linear-gradient(90deg, transparent 0%, hsl(174 80% 65% / 0.3) 50%, transparent 100%);
   background-size: 200% 100%;
   animation: cleanbi-shine 3s ease-in-out infinite;
   pointer-events: none;
@@ -702,7 +702,7 @@
 
 .cleanbi-featured-nav:hover {
   transform: scale(1.03);
-  background: linear-gradient(135deg, hsl(43 95% 40%) 0%, hsl(43 89% 42%) 50%, hsl(43 85% 36%) 100%);
+  background: linear-gradient(135deg, hsl(174 95% 40%) 0%, hsl(174 89% 42%) 50%, hsl(174 85% 36%) 100%);
   animation-play-state: paused;
 }
 
@@ -721,10 +721,10 @@
   font-size: 1.0625rem;
   font-weight: 700;
   color: white;
-  background: linear-gradient(135deg, hsl(43 95% 35%) 0%, hsl(43 89% 38%) 50%, hsl(43 85% 32%) 100%);
-  border: 2px solid hsl(43 89% 50% / 0.6);
+  background: linear-gradient(135deg, hsl(174 95% 35%) 0%, hsl(174 84% 28%) 50%, hsl(174 85% 32%) 100%);
+  border: 2px solid hsl(174 89% 50% / 0.6);
   border-radius: 1rem;
-  box-shadow: 0 0 0 0 hsl(43 89% 38% / 0.4), 0 6px 20px hsl(43 89% 38% / 0.35);
+  box-shadow: 0 0 0 0 hsl(174 89% 38% / 0.4), 0 6px 20px hsl(174 89% 38% / 0.35);
   animation: cleanbi-pulse 2.5s ease-in-out infinite;
   transition: transform 0.2s ease, background 0.2s ease;
   cursor: pointer;
@@ -733,7 +733,7 @@
 
 .cleanbi-featured-mobile:hover {
   transform: scale(1.02);
-  background: linear-gradient(135deg, hsl(43 95% 40%) 0%, hsl(43 89% 42%) 50%, hsl(43 85% 36%) 100%);
+  background: linear-gradient(135deg, hsl(174 95% 40%) 0%, hsl(174 89% 42%) 50%, hsl(174 85% 36%) 100%);
 }
 
 .cleanbi-featured-mobile .cleanbi-icon {
@@ -745,8 +745,8 @@
 /* Dark mode adjustments */
 .dark .cleanbi-featured-nav,
 .dark .cleanbi-featured-mobile {
-  background: linear-gradient(135deg, hsl(43 95% 40%) 0%, hsl(43 89% 45%) 50%, hsl(43 85% 38%) 100%);
-  border-color: hsl(43 89% 55% / 0.6);
+  background: linear-gradient(135deg, hsl(174 95% 40%) 0%, hsl(174 89% 45%) 50%, hsl(174 85% 38%) 100%);
+  border-color: hsl(174 89% 55% / 0.6);
 }
 
 /* Premium Input Styles */
@@ -833,14 +833,14 @@
 
 /* Premium Text Gradients */
 .text-gradient-navy {
-  background: linear-gradient(135deg, #1e3a5f 0%, #3b5998 100%);
+  background: linear-gradient(135deg, #1d3f63 0%, #256a94 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
 }
 
 .text-gradient-gold {
-  background: linear-gradient(135deg, #C8A661 0%, #d4a030 100%);
+  background: linear-gradient(135deg, #17b3a6 0%, #0e8f84 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -923,7 +923,7 @@
 
 /* Auth Page Gradient Background with Dark Mode Support */
 .auth-gradient-bg {
-  background: linear-gradient(135deg, hsl(210 57% 15% / 0.03) 0%, hsl(43 89% 38% / 0.05) 50%, hsl(210 57% 15% / 0.03) 100%);
+  background: linear-gradient(135deg, hsl(210 57% 15% / 0.03) 0%, hsl(174 89% 38% / 0.05) 50%, hsl(210 57% 15% / 0.03) 100%);
 }
 
 .dark .auth-gradient-bg {

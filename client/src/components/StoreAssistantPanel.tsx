@@ -210,14 +210,14 @@ export function StoreAssistantPanel({ laundromatId }: { laundromatId?: string })
       return (
         <div className="mt-3 grid grid-cols-2 gap-2">
           <div className="bg-muted/50 rounded-lg p-3 text-center">
-            <div className="text-lg font-bold text-[#C8A661]">
+            <div className="text-lg font-bold text-[#17b3a6]">
               ${data.revenue?.toLocaleString() || '0'}
             </div>
             <div className="text-xs text-muted-foreground">Revenue</div>
           </div>
           {data.orderCount !== undefined && (
             <div className="bg-muted/50 rounded-lg p-3 text-center">
-              <div className="text-lg font-bold text-[#C8A661]">{data.orderCount}</div>
+              <div className="text-lg font-bold text-[#17b3a6]">{data.orderCount}</div>
               <div className="text-xs text-muted-foreground">Orders</div>
             </div>
           )}
@@ -274,12 +274,12 @@ export function StoreAssistantPanel({ laundromatId }: { laundromatId?: string })
         className="fixed bottom-6 right-6 z-50 group"
         data-testid="button-open-store-assistant"
       >
-        <div className="bg-[#0A1628] px-5 py-3 rounded-full shadow-2xl border-2 border-[#C8A661]/50 flex items-center gap-3 transition-all duration-300 hover:border-[#C8A661] hover:scale-105 active:scale-95">
+        <div className="bg-[#1d3f63] px-5 py-3 rounded-full shadow-2xl border-2 border-[#17b3a6]/50 flex items-center gap-3 transition-all duration-300 hover:border-[#17b3a6] hover:scale-105 active:scale-95">
           <div className="relative">
-            <div className="h-10 w-10 rounded-full bg-[#C8A661]/20 flex items-center justify-center">
-              <Bot className="h-5 w-5 text-[#C8A661]" />
+            <div className="h-10 w-10 rounded-full bg-[#17b3a6]/20 flex items-center justify-center">
+              <Bot className="h-5 w-5 text-[#17b3a6]" />
             </div>
-            <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-500 rounded-full border-2 border-[#0A1628] animate-pulse" />
+            <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-500 rounded-full border-2 border-[#1d3f63] animate-pulse" />
           </div>
           <div className="flex flex-col items-start">
             <span className="text-base font-bold text-white">Store Assistant</span>
@@ -299,18 +299,18 @@ export function StoreAssistantPanel({ laundromatId }: { laundromatId?: string })
       )}
       data-testid="panel-store-assistant"
     >
-      <div className="flex items-center justify-between p-4 bg-[#0A1628] border-b border-[#C8A661]/30">
+      <div className="flex items-center justify-between p-4 bg-[#1d3f63] border-b border-[#17b3a6]/30">
         <div className="flex items-center gap-3">
           <div className="relative">
-            <div className="w-10 h-10 rounded-full bg-[#C8A661]/20 flex items-center justify-center">
-              <Bot className="w-5 h-5 text-[#C8A661]" />
+            <div className="w-10 h-10 rounded-full bg-[#17b3a6]/20 flex items-center justify-center">
+              <Bot className="w-5 h-5 text-[#17b3a6]" />
             </div>
-            <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-500 rounded-full border-2 border-[#0A1628] animate-pulse" />
+            <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-500 rounded-full border-2 border-[#1d3f63] animate-pulse" />
           </div>
           <div>
             <h3 className="font-bold text-base text-white flex items-center gap-2">
               Store Assistant
-              <Badge className="bg-[#C8A661] text-[#0A1628] text-xs">AI</Badge>
+              <Badge className="bg-[#17b3a6] text-[#1d3f63] text-xs">AI</Badge>
             </h3>
             <p className="text-xs text-gray-400">Your AI Operations Manager</p>
           </div>
@@ -362,22 +362,22 @@ export function StoreAssistantPanel({ laundromatId }: { laundromatId?: string })
                   )}
                 >
                   {message.role === "assistant" && (
-                    <div className="h-8 w-8 rounded-full bg-[#0A1628] flex items-center justify-center flex-shrink-0">
-                      <Bot className="h-4 w-4 text-[#C8A661]" />
+                    <div className="h-8 w-8 rounded-full bg-[#1d3f63] flex items-center justify-center flex-shrink-0">
+                      <Bot className="h-4 w-4 text-[#17b3a6]" />
                     </div>
                   )}
                   <div
                     className={cn(
                       "rounded-2xl px-4 py-3 max-w-[85%]",
                       message.role === "user"
-                        ? "bg-[#C8A661] text-[#0A1628]"
+                        ? "bg-[#17b3a6] text-[#1d3f63]"
                         : "bg-muted"
                     )}
                   >
                     <div 
                       className={cn(
                         "text-sm leading-relaxed whitespace-pre-wrap",
-                        message.role === "user" ? "text-[#0A1628]" : "text-foreground"
+                        message.role === "user" ? "text-[#1d3f63]" : "text-foreground"
                       )}
                       dangerouslySetInnerHTML={{
                         __html: message.content
@@ -404,7 +404,7 @@ export function StoreAssistantPanel({ laundromatId }: { laundromatId?: string })
                     )}
                   </div>
                   {message.role === "user" && (
-                    <div className="h-8 w-8 rounded-full bg-[#0A1628] flex items-center justify-center flex-shrink-0">
+                    <div className="h-8 w-8 rounded-full bg-[#1d3f63] flex items-center justify-center flex-shrink-0">
                       <User className="h-4 w-4 text-white" />
                     </div>
                   )}
@@ -413,8 +413,8 @@ export function StoreAssistantPanel({ laundromatId }: { laundromatId?: string })
 
               {chatMutation.isPending && (
                 <div className="flex gap-3 justify-start">
-                  <div className="h-8 w-8 rounded-full bg-[#0A1628] flex items-center justify-center flex-shrink-0">
-                    <Bot className="h-4 w-4 text-[#C8A661]" />
+                  <div className="h-8 w-8 rounded-full bg-[#1d3f63] flex items-center justify-center flex-shrink-0">
+                    <Bot className="h-4 w-4 text-[#17b3a6]" />
                   </div>
                   <div className="bg-muted rounded-2xl px-4 py-3">
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -442,7 +442,7 @@ export function StoreAssistantPanel({ laundromatId }: { laundromatId?: string })
                     onClick={() => handleSend(action.prompt)}
                     data-testid={`button-quick-action-${idx}`}
                   >
-                    <action.icon className="h-4 w-4 text-[#C8A661]" />
+                    <action.icon className="h-4 w-4 text-[#17b3a6]" />
                     <span className="text-center leading-tight">{action.label}</span>
                   </Button>
                 ))}
@@ -484,7 +484,7 @@ export function StoreAssistantPanel({ laundromatId }: { laundromatId?: string })
               <Button
                 onClick={() => handleSend()}
                 disabled={!input.trim() || chatMutation.isPending}
-                className="bg-[#C8A661] hover:bg-[#B8964F] text-[#0A1628]"
+                className="bg-[#17b3a6] hover:bg-[#0e8f84] text-[#1d3f63]"
                 data-testid="button-send-assistant"
               >
                 {chatMutation.isPending ? (

@@ -250,11 +250,11 @@ export default function WdfPricingConfig({ laundromatId }: WdfPricingConfigProps
   return (
     <div className="space-y-8" data-testid="wdf-pricing-config">
       <Card className="bg-card border shadow-sm overflow-hidden">
-        <div className="h-1 bg-[#C8A661]" />
+        <div className="h-1 bg-[#17b3a6]" />
         <CardHeader className="flex flex-row items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-[#0A1628] flex items-center justify-center">
-              <Scale className="h-5 w-5 text-[#C8A661]" />
+            <div className="h-10 w-10 rounded-lg bg-[#1d3f63] flex items-center justify-center">
+              <Scale className="h-5 w-5 text-[#17b3a6]" />
             </div>
             <div>
               <CardTitle>Weight Break Pricing Tiers</CardTitle>
@@ -267,7 +267,7 @@ export default function WdfPricingConfig({ laundromatId }: WdfPricingConfigProps
               tierForm.reset();
               setShowTierDialog(true);
             }}
-            className="bg-[#0A1628] hover:bg-[#1a3a5c] text-white"
+            className="bg-[#1d3f63] hover:bg-[#1d3f63] text-white"
             data-testid="button-add-tier"
           >
             <Plus className="h-4 w-4 mr-2" />
@@ -305,7 +305,7 @@ export default function WdfPricingConfig({ laundromatId }: WdfPricingConfigProps
                     <TableCell>
                       {tier.minWeight} - {tier.maxWeight ?? '∞'} lbs
                     </TableCell>
-                    <TableCell className="font-semibold text-[#C8A661]">
+                    <TableCell className="font-semibold text-[#17b3a6]">
                       {formatCurrency(tier.pricePerPound)}
                     </TableCell>
                     <TableCell>
@@ -356,11 +356,11 @@ export default function WdfPricingConfig({ laundromatId }: WdfPricingConfigProps
       </Card>
 
       <Card className="bg-card border shadow-sm overflow-hidden">
-        <div className="h-1 bg-[#C8A661]" />
+        <div className="h-1 bg-[#17b3a6]" />
         <CardHeader className="flex flex-row items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-[#0A1628] flex items-center justify-center">
-              <Sparkles className="h-5 w-5 text-[#C8A661]" />
+            <div className="h-10 w-10 rounded-lg bg-[#1d3f63] flex items-center justify-center">
+              <Sparkles className="h-5 w-5 text-[#17b3a6]" />
             </div>
             <div>
               <CardTitle>Add-on Services</CardTitle>
@@ -373,7 +373,7 @@ export default function WdfPricingConfig({ laundromatId }: WdfPricingConfigProps
               addonForm.reset();
               setShowAddonDialog(true);
             }}
-            className="bg-[#0A1628] hover:bg-[#1a3a5c] text-white"
+            className="bg-[#1d3f63] hover:bg-[#1d3f63] text-white"
             data-testid="button-add-addon"
           >
             <Plus className="h-4 w-4 mr-2" />
@@ -412,7 +412,7 @@ export default function WdfPricingConfig({ laundromatId }: WdfPricingConfigProps
                         {addon.addonType.replace('_', ' ')}
                       </Badge>
                     </TableCell>
-                    <TableCell className="font-semibold text-[#C8A661]">
+                    <TableCell className="font-semibold text-[#17b3a6]">
                       {formatCurrency(addon.price)}
                       {addon.addonType === 'per_pound' && '/lb'}
                       {addon.addonType === 'per_item' && '/item'}
@@ -595,7 +595,7 @@ export default function WdfPricingConfig({ laundromatId }: WdfPricingConfigProps
                 <Button type="button" variant="outline" onClick={() => setShowTierDialog(false)}>
                   Cancel
                 </Button>
-                <Button type="submit" className="bg-[#0A1628] hover:bg-[#1a3a5c] text-white" data-testid="button-save-tier">
+                <Button type="submit" className="bg-[#1d3f63] hover:bg-[#1d3f63] text-white" data-testid="button-save-tier">
                   <Save className="h-4 w-4 mr-2" />
                   Save Tier
                 </Button>
@@ -702,7 +702,7 @@ export default function WdfPricingConfig({ laundromatId }: WdfPricingConfigProps
                 <Button type="button" variant="outline" onClick={() => setShowAddonDialog(false)}>
                   Cancel
                 </Button>
-                <Button type="submit" className="bg-[#0A1628] hover:bg-[#1a3a5c] text-white" data-testid="button-save-addon">
+                <Button type="submit" className="bg-[#1d3f63] hover:bg-[#1d3f63] text-white" data-testid="button-save-addon">
                   <Save className="h-4 w-4 mr-2" />
                   Save Add-on
                 </Button>
