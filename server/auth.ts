@@ -1,6 +1,6 @@
 // WashBizPro auth — standalone replacement for the monolith's Replit-shaped auth.
-// Email/password + Postgres-backed sessions. Produces the session user shape
-// the POS routes were written against: req.user = { claims: { sub, email } }.
+// Email/password + Postgres-backed sessions + secure password-reset flow.
+import crypto from "crypto";
 import session from "express-session";
 import connectPg from "connect-pg-simple";
 import bcrypt from "bcryptjs";
@@ -28,7 +28,7 @@ export function getSession() {
     tableName: "sessions",
   });
   const isProd = process.env.NODE_ENV === "production";
-  const cookieDomain = process.env.COOKIE_DOMAIN || undefined; // default: host-only cookie
+  const cookieDomain = process.env.COOKIE_DOMAIN || undefined;
   const secret = process.env.SESSION_SECRET;
   if (!secret) {
     throw new Error("SESSION_SECRET environment variable is required");
@@ -83,6 +83,15 @@ const signupSchema = z.object({
 const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1).max(200),
+});
+
+const forgotPasswordSchema = z.object({
+  email: z.string().email(),
+});
+
+const resetPasswordSchema = z.object({
+  token: z.string().min(16).max(200),
+  newPassword: z.string().min(8).max(200),
 });
 
 const storeSchema = z.object({
@@ -161,6 +170,69 @@ export function registerAuthRoutes(app: Express) {
     });
   });
 
+  // Password recovery request (generates 1-hour SHA-256 reset token)
+  app.post("/api/auth/forgot-password", async (req: Request, res: Response) => {
+    try {
+      const parsed = forgotPasswordSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Enter a valid email address" });
+      }
+      const normalizedEmail = parsed.data.email.toLowerCase();
+      const [user] = await db.select().from(users).where(eq(users.email, normalizedEmail));
+      // Always return 200 to prevent account enumeration
+      if (!user) {
+        return res.json({ ok: true, message: "If an account exists for that email, reset instructions have been issued." });
+      }
+      const rawToken = crypto.randomBytes(24).toString("hex");
+      const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
+      const expires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+      await db
+        .update(users)
+        .set({ passwordResetToken: tokenHash, passwordResetExpires: expires, updatedAt: new Date() })
+        .where(eq(users.id, user.id));
+
+      const isDevPreview = process.env.NODE_ENV !== "production" && !process.env.SMTP_HOST;
+      return res.json({
+        ok: true,
+        message: "If an account exists for that email, reset instructions have been issued.",
+        ...(isDevPreview ? { devResetToken: rawToken } : {}),
+      });
+    } catch (error) {
+      console.error("Forgot password error:", error);
+      return res.status(500).json({ error: "Failed to initiate password reset" });
+    }
+  });
+
+  // Complete password reset with token
+  app.post("/api/auth/reset-password", async (req: Request, res: Response) => {
+    try {
+      const parsed = resetPasswordSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Valid reset token and 8+ character password are required" });
+      }
+      const tokenHash = crypto.createHash("sha256").update(parsed.data.token).digest("hex");
+      const [user] = await db.select().from(users).where(eq(users.passwordResetToken, tokenHash));
+      if (!user || !user.passwordResetExpires || new Date(user.passwordResetExpires).getTime() < Date.now()) {
+        return res.status(400).json({ error: "Reset token is invalid or expired" });
+      }
+      const passwordHash = await bcrypt.hash(parsed.data.newPassword, 10);
+      await db
+        .update(users)
+        .set({
+          passwordHash,
+          passwordResetToken: null,
+          passwordResetExpires: null,
+          updatedAt: new Date(),
+        })
+        .where(eq(users.id, user.id));
+
+      return res.json({ ok: true });
+    } catch (error) {
+      console.error("Reset password error:", error);
+      return res.status(500).json({ error: "Failed to reset password" });
+    }
+  });
+
   app.get("/api/auth/me", async (req: Request, res: Response) => {
     const userId = (req as any).session?.userId as string | undefined;
     if (!userId) return res.status(401).json({ error: "Authentication required" });
@@ -169,7 +241,7 @@ export function registerAuthRoutes(app: Express) {
     return res.json({ user: publicUser(user) });
   });
 
-  // Tenant stores (laundromats) — minimal management the POS needs to run.
+  // Tenant stores (laundromats)
   app.get("/api/stores", requireAuth, async (req: Request, res: Response) => {
     const userId = (req as any).session.userId as string;
     const rows = await db.select().from(laundromats).where(eq(laundromats.userId, userId));

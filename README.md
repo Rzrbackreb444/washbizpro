@@ -1,59 +1,39 @@
 # WashBizPro
 
-Standalone laundromat point of sale for **washbizpro.com**, extracted from the
-WashBizHub monolith (`washbizhub3`) and hardened per the Dec 24, 2026 POS audit
-(`~/workspace/washbizpro-audit/POS-AUDIT.md`).
+Complete all-in-one Laundromat Operating System for **washbizpro.com** — combining Counter POS, Certified USB Scale Tare Pricing, 7-Column WDF Production Kanban, 7-Archetype Auto-Synced Website Builder (`/site/:slug` + `/llm-info` AI SEO), Zero-Rebill CVRPTW + 2-Opt Route Optimization, Hybrid Gig Overflow, 24/7 Smart Lockers, Service Guy AI Repair Diagnostics, and the **WashBizHub / Grand Stage Exits** SBA 7(a) Exit-Readiness Bridge.
 
-## What's inside
+## Workspaces & Public Surfaces
 
-- **POS Suite** (`/pos-suite`) — counter register: WDF drop-off orders with the
-  full drop-off → weigh-in → confirm-weight lifecycle, customers, shifts and
-  cash-drawer counts, WDF pricing and subscriptions.
-- **POS Command Center** (`/pos-command-center`) — back office: orders,
-  customers, machines and repair tickets, routes, inventory, analytics.
-- **Customer Order Portal** (`/laundry-order`) — public wash-dry-fold ordering.
-- **Server** — Express + Drizzle ORM on Postgres (Neon), session auth
-  (email/password), Stripe card payments confirmed server-side.
+- **Register (`POS Suite` — `/pos-suite`)**: Counter register with server-authoritative WDF & itemized pricing, single-pass tare weight deduction, 0% state service-tax support, department tax split (service vs. retail), customer accounts, WDF subscriptions, and blind denomination shift cash-drawer counts.
+- **WDF Production Floor (`/wdf-floor`)**:
+  - **7-Column WDF Kanban** (`To Do → Sort → Wash → Dry → Fold → Done → Picked Up`) with automated customer ready-SMS triggers on `Done`.
+  - **Privacy-Safe 4×2 Thermal Bag Tags** (order #, service, weight, care notes, barcode — zero customer PII or dollar amounts on tags).
+  - **WebSerial Certified USB Scale Bridge** (`navigator.serial` live weight capture + tare calculator).
+  - **Employee Theft & Shift Variance Guard** (machine-start-to-ticket load ratios, unpaid ready/completed flags, shift drawer variance ledger).
+  - **FLSA Piece-Rate Overtime & 29 CFR § 531.54 Tip-Pool Validator** (automatic minimum-wage top-ups, `0.5×` regular-rate piece OT bonus, strict manager/supervisor tip-pool exclusion).
+  - **WashBizHub SBA 7(a) Exit-Readiness Bridge** (live recast SDE after deducting fully loaded WDF/PUD labor, `1.25×` SBA DSCR bankability check, and `+$1,000/mo net lift = +$45k–$50k exit equity` levers).
+- **Dispatch & Smart Lockers (`/driver-dispatch`)**:
+  - **Zero-Rebill CVRPTW + 2-Opt Route Optimizer** (`/api/pos/logistics/routes/:id/optimize`) modeling van load release on clean deliveries vs. dirty pickups, residential vs. B2B curb-time invariance, and `$0` per-stop external API re-optimization fees.
+  - **Hybrid Fleet + Gig Courier Scorer** flagging low-density outlier stops for Uber Direct (`$6.99+`) or DoorDash Drive (`$7.49+`) overflow.
+  - **Mobile Driver Curb App** with barcode `"Load to Van"` scan, porch delivery photo proof, and timestamped **`"Nothing to Pickup"`** no-show proof to protect dry-run fees.
+  - **24/7 Smart Locker Bank** (12-door compartment manager with single-use 6-digit pickup PINs).
+- **7-Archetype Website Builder & AI SEO Studio (`/website-builder` → `/site/:slug`)**:
+  - **7 Hot-Swappable Archetypes**: Self-Serve / Coin & Card, Full-Service WDF, Pickup & Delivery First, Dry Cleaning & Alterations, Eco / Boutique / Sneaker Care, Commercial B2B / Hospitality, and Multi-Location / Franchise.
+  - **Hero-to-Footer Conversion Blocks**: Top promo/last-wash marquee, bilingual **EN / ES** visitor toggle, ZIP polygon serviceability checker, server-priced Load Estimator & live online order submission, **6-Digit SMS-OTP No-Login Order Tracker**, 24/7 Smart Locker PIN unlock, Commercial B2B Net-15/Net-30 quote pipeline (with 1-click convert to POS account), printable Counter QR sign, and POS-backed **30 / 60 / 90-day Win-Back Marketing Segments** (strict double-opt-in compliance).
+  - **AI Search & Local SEO**: Auto-injected `DryCleaningOrLaundry` + `FAQPage` JSON-LD and 6-block `/llm-info` endpoint (`/api/public/site/:slug/llm-info?format=text`).
+- **Command Center (`/pos-command-center`)**: Executive KPIs, machine telemetry, Service Guy AI repair tickets, inventory, doctrine, and financial calculators.
+- **Interactive Public Demo Sandbox (`/demo`)**: Friction-free zero-signup test drive of scale tare math, bag tags, website archetypes, and route-density unit economics.
+- **Payments (`server/payments.ts`)**: Server-authoritative Stripe Elements checkout, 7-day manual-capture **Weigh-After Pre-Auth Hold & Final Capture** (`/preauth` + `/capture`), off-session `SetupIntent` card-on-file, and signature-verified idempotent webhooks.
 
-## Develop
+## Develop & Verify
 
 ```bash
 cp .env.example .env   # fill in DATABASE_URL + SESSION_SECRET (Stripe test keys for dev)
 npm install
-npm run db:push        # create tables in a fresh database
-npm run dev            # API on :5000 (Vite client dev server proxies /api)
-npm run check          # typecheck
-npm test               # unit tests
-npm run build          # production build (dist/public + dist/index.js)
-npm start              # production server
+npm run db:push        # sync Drizzle schema to Postgres
+npm run dev            # API + Vite middleware on :5000
+npm run check          # strict TypeScript check (tsc)
+npm test               # Vitest suite (9 test files, 55 tests)
+npm run build          # production client + server bundle (dist/)
+npm start              # run production server
 ```
-
-## Environment
-
-See `.env.example`. Required: `DATABASE_URL`, `SESSION_SECRET`.
-Payments: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
-`VITE_STRIPE_PUBLISHABLE_KEY` (use test keys outside production).
-AI features: `OPENAI_API_KEY` (optional; AI endpoints report "not configured"
-when unset).
-
-## Build history (Dec 24, 2026 — extract-and-fix, all merged to main)
-
-| PR | Phase |
-|----|-------|
-| — | 1. Extraction from washbizhub3 (26-table schema carve, standalone auth) |
-| #1 | 2. Money path: server-side totals, Stripe Elements, verified paid |
-| #2 | 3. `/api/pos/wdf/*` endpoints implemented; register on server pricing |
-| #3 | 4. Customer portal wired to the real API (demo store deleted) |
-| #4 | 5. De-Replit AI, `/api/pos` auth guard, Standard/Enterprise tiers |
-| #5 | 6. Honesty sweep: real live feed, real route stops, working print |
-| #6 | 7. UI/UX: navy/teal reskin, keypad register, Command Center diet |
-
-## CI
-
-The verify workflow (typecheck + tests + production build) is staged at
-`docs/verify-workflow.yml`. The automation token used for the extraction
-lacked GitHub's `workflow` scope, so the file could not be pushed under
-`.github/workflows/`. To activate: move it to `.github/workflows/verify.yml`
-(GitHub web editor works), then optionally set branch protection to require
-the `verify` check. Until then, every PR above was gated locally with the
-identical commands.

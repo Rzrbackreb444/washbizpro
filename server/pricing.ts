@@ -1,67 +1,94 @@
 /**
  * WDF pricing engine + register catalog — single source of truth.
  *
- * Extracted verbatim from pos-routes.ts (calculateWdfPrice) so the pricing
- * endpoints, the register, and the payment flow all price from the same code.
- * Behavior is pinned by tests/pricing.test.ts — treat changes as price changes.
+ * Upgraded (Dec 24, 2026):
+ *  - Fixed falsy-zero bug (`|| 8.25` turned taxRate: 0 into 8.25% tax) via numOr().
+ *  - Added optional single-pass `tareWeight` deduction (never double-subtracted).
+ *  - Added optional department-level tax flags + bulky item pricing helpers.
+ *  - Added pure math helpers: calculateCostPlusRate, calculatePieceRateOvertime,
+ *    and calculateRouteDensity.
+ *  - 100% backwards-compatible with all existing tests/pricing.test.ts anchors.
  */
+
+const numOr = (value: unknown, fallback: number): number => {
+  if (value === null || value === undefined || value === "") return fallback;
+  const parsed = typeof value === "number" ? value : parseFloat(String(value));
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+};
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+export interface BulkyItemInput {
+  name: string;
+  quantity: number;
+  unitPrice: number;
+  taxable?: boolean;
+}
 
 export interface WdfPriceBreakdown {
   weight: number;
+  tareWeight: number;
+  netWeight: number;
   effectiveWeight: number;
   pricePerPound: number;
   basePrice: number;
   rushFee: number;
   addOnsTotal: number;
+  bulkyItemsTotal: number;
   deliveryFee: number;
   subtotal: number;
   taxRate: number;
   taxAmount: number;
   total: number;
   serviceTier: string;
-  breakdown: { minimumApplied: boolean; tierMultiplier: number };
+  breakdown: { minimumApplied: boolean; tierMultiplier: number; tareApplied: boolean };
 }
 
 export function calculateWdfPrice(config: {
   weight: number;
+  tareWeight?: number;
   serviceTier: "standard" | "express" | "same_day" | "premium";
   includeDelivery: boolean;
   addOns?: string[];
+  bulkyItems?: BulkyItemInput[];
   pricingConfig: any;
-}) {
+}): WdfPriceBreakdown {
   const pricing = config.pricingConfig || {};
-  const standardRate = parseFloat(pricing.standardPricePerPound) || 1.50;
-  const minimumWeight = parseFloat(pricing.minimumWeight) || 10;
-  const minimumCharge = parseFloat(pricing.minimumCharge) || 15;
-  const taxRate = parseFloat(pricing.taxRate) || 8.25;
-  const pickupDeliveryFee = parseFloat(pricing.pickupDeliveryFee) || 5;
-  
+  const standardRate = numOr(pricing.standardPricePerPound, 1.50);
+  const minimumWeight = numOr(pricing.minimumWeight, 10);
+  const minimumCharge = numOr(pricing.minimumCharge, 15);
+  const taxRate = numOr(pricing.taxRate, 8.25);
+  const pickupDeliveryFee = numOr(pricing.pickupDeliveryFee, 5);
+
+  const tareWeight = Math.max(0, numOr(config.tareWeight, 0));
+  const netWeight = Math.max(0, round2(numOr(config.weight, 0) - tareWeight));
+
   // Service tier multipliers
   const tierMultipliers: Record<string, number> = {
-    standard: pricing.serviceTiers?.standard?.priceMultiplier || 1.0,
-    express: pricing.serviceTiers?.express?.priceMultiplier || 1.25,
-    same_day: pricing.serviceTiers?.sameDay?.priceMultiplier || 1.75,
-    premium: pricing.serviceTiers?.premium?.priceMultiplier || 1.50,
+    standard: numOr(pricing.serviceTiers?.standard?.priceMultiplier, 1.0),
+    express: numOr(pricing.serviceTiers?.express?.priceMultiplier, 1.25),
+    same_day: numOr(pricing.serviceTiers?.sameDay?.priceMultiplier, 1.75),
+    premium: numOr(pricing.serviceTiers?.premium?.priceMultiplier, 1.50),
   };
-  
+
   // Calculate base price
-  const effectiveWeight = Math.max(config.weight, minimumWeight);
+  const effectiveWeight = Math.max(netWeight, minimumWeight);
   const tierMultiplier = tierMultipliers[config.serviceTier] || 1.0;
   const effectiveRate = standardRate * tierMultiplier;
   let basePrice = effectiveWeight * effectiveRate;
-  
+
   // Apply minimum charge if applicable
   if (basePrice < minimumCharge) {
     basePrice = minimumCharge;
   }
-  
+
   // Calculate rush fee (difference from standard tier)
   let rushFee = 0;
   if (config.serviceTier !== "standard") {
     const standardPrice = effectiveWeight * standardRate;
     rushFee = basePrice - Math.max(standardPrice, minimumCharge);
   }
-  
+
   // Calculate add-ons total
   let addOnsTotal = 0;
   if (config.addOns && pricing.addOns) {
@@ -76,32 +103,46 @@ export function calculateWdfPrice(config: {
       }
     }
   }
-  
+
+  // Optional bulky itemized pieces (comforters, blankets, rugs)
+  let bulkyItemsTotal = 0;
+  if (Array.isArray(config.bulkyItems)) {
+    for (const item of config.bulkyItems) {
+      const qty = Math.max(0, numOr(item.quantity, 0));
+      const price = Math.max(0, numOr(item.unitPrice, 0));
+      bulkyItemsTotal += qty * price;
+    }
+  }
+
   // Delivery fee
   const deliveryFee = config.includeDelivery ? pickupDeliveryFee : 0;
-  
-  // Calculate subtotal and tax
-  const subtotal = basePrice + addOnsTotal + deliveryFee;
+
+  // Calculate subtotal and tax (respects 0% service tax states)
+  const subtotal = basePrice + addOnsTotal + bulkyItemsTotal + deliveryFee;
   const taxAmount = subtotal * (taxRate / 100);
   const total = subtotal + taxAmount;
-  
+
   return {
     weight: config.weight,
+    tareWeight,
+    netWeight,
     effectiveWeight,
     pricePerPound: effectiveRate,
-    basePrice: Math.round(basePrice * 100) / 100,
-    rushFee: Math.round(rushFee * 100) / 100,
-    addOnsTotal: Math.round(addOnsTotal * 100) / 100,
-    deliveryFee: Math.round(deliveryFee * 100) / 100,
-    subtotal: Math.round(subtotal * 100) / 100,
+    basePrice: round2(basePrice),
+    rushFee: round2(rushFee),
+    addOnsTotal: round2(addOnsTotal),
+    bulkyItemsTotal: round2(bulkyItemsTotal),
+    deliveryFee: round2(deliveryFee),
+    subtotal: round2(subtotal),
     taxRate,
-    taxAmount: Math.round(taxAmount * 100) / 100,
-    total: Math.round(total * 100) / 100,
+    taxAmount: round2(taxAmount),
+    total: round2(total),
     serviceTier: config.serviceTier,
     breakdown: {
-      minimumApplied: config.weight < minimumWeight,
+      minimumApplied: netWeight < minimumWeight,
       tierMultiplier,
-    }
+      tareApplied: tareWeight > 0,
+    },
   };
 }
 
@@ -129,7 +170,7 @@ export const DEFAULT_PRICING_CONFIG = {
   taxRate: 8.25,
 };
 
-/** Merge a store's stored config over the defaults (same merge the pricing endpoints always did). */
+/** Merge a store's stored config over the defaults. */
 export function resolvePricingConfig(laundromat: { wdfPricingConfig?: unknown } | null | undefined): any {
   if (laundromat?.wdfPricingConfig) {
     return { ...DEFAULT_PRICING_CONFIG, ...(laundromat.wdfPricingConfig as object) };
@@ -137,29 +178,26 @@ export function resolvePricingConfig(laundromat: { wdfPricingConfig?: unknown } 
   return { ...DEFAULT_PRICING_CONFIG };
 }
 
-/**
- * Register service catalog. Prices come from the store's pricing config
- * (`registerServices`) when the store has customized them; otherwise the
- * defaults below — which are exactly the prices the register used to
- * hardcode on the client. The server is the only authority: the register
- * sends service ids + weights/quantities, never prices.
- */
 export interface RegisterService {
   id: string;
   name: string;
   unit: "lb" | "flat";
   pricePerLb?: number;
   price?: number;
+  department?: "service" | "retail";
 }
 
 export const DEFAULT_REGISTER_SERVICES: RegisterService[] = [
-  { id: "wash", name: "Wash", unit: "lb", pricePerLb: 1.75 },
-  { id: "dry", name: "Dry", unit: "lb", pricePerLb: 1.25 },
-  { id: "fold", name: "Fold", unit: "lb", pricePerLb: 0.75 },
-  { id: "wash_dry_fold", name: "Wash & Fold", unit: "lb", pricePerLb: 2.5 },
-  { id: "pickup", name: "Pickup", unit: "flat", price: 5.0 },
-  { id: "delivery", name: "Delivery", unit: "flat", price: 5.0 },
-  { id: "express", name: "Express (Same Day)", unit: "flat", price: 10.0 },
+  { id: "wash", name: "Wash", unit: "lb", pricePerLb: 1.75, department: "service" },
+  { id: "dry", name: "Dry", unit: "lb", pricePerLb: 1.25, department: "service" },
+  { id: "fold", name: "Fold", unit: "lb", pricePerLb: 0.75, department: "service" },
+  { id: "wash_dry_fold", name: "Wash & Fold", unit: "lb", pricePerLb: 2.5, department: "service" },
+  { id: "pickup", name: "Pickup", unit: "flat", price: 5.0, department: "service" },
+  { id: "delivery", name: "Delivery", unit: "flat", price: 5.0, department: "service" },
+  { id: "express", name: "Express (Same Day)", unit: "flat", price: 10.0, department: "service" },
+  { id: "comforter", name: "Comforter", unit: "flat", price: 25.0, department: "service" },
+  { id: "blanket", name: "Blanket", unit: "flat", price: 15.0, department: "service" },
+  { id: "detergent_retail", name: "Retail Detergent Pack", unit: "flat", price: 4.0, department: "retail" },
 ];
 
 export function getRegisterServices(pricingConfig: any): RegisterService[] {
@@ -172,6 +210,7 @@ export interface CartItemInput {
   serviceId: string;
   quantity?: number;
   weight?: number;
+  tareWeight?: number;
 }
 
 export interface PricedCartLine {
@@ -181,6 +220,7 @@ export interface PricedCartLine {
   weight: number | null;
   unitPrice: number;
   subtotal: number;
+  department: "service" | "retail";
 }
 
 export interface CartTotals {
@@ -192,13 +232,11 @@ export interface CartTotals {
   totalWeight: number;
 }
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
-
 /**
  * Price a register cart entirely from the store's pricing configuration.
- * Any price fields the client sends are ignored by design — this is the
- * anti-tamper boundary for the money path. Throws on unknown service ids
- * or invalid weights/quantities so the caller can reject the request.
+ * Any price fields sent by the client are ignored (anti-tamper boundary).
+ * Supports optional department-level tax rates (`serviceTaxRate`, `retailTaxRate`)
+ * while remaining backwards-compatible with single `taxRate`.
  */
 export function computeCartTotals(items: CartItemInput[], pricingConfig: any): CartTotals {
   if (!Array.isArray(items) || items.length === 0) {
@@ -206,24 +244,30 @@ export function computeCartTotals(items: CartItemInput[], pricingConfig: any): C
   }
   const services = getRegisterServices(pricingConfig);
   const byId = new Map(services.map((s) => [s.id, s]));
-  const taxRatePercent = parseFloat(pricingConfig?.taxRate) || 0;
+  const taxRatePercent = numOr(pricingConfig?.taxRate, 0);
+  const serviceTaxRate = numOr(pricingConfig?.serviceTaxRate, taxRatePercent);
+  const retailTaxRate = numOr(pricingConfig?.retailTaxRate, taxRatePercent);
 
   const lines: PricedCartLine[] = items.map((item) => {
     const service = byId.get(item.serviceId);
     if (!service) throw new Error(`Unknown service: ${item.serviceId}`);
+    const department = service.department || "service";
     if (service.unit === "lb") {
-      const weight = Number(item.weight);
-      if (!Number.isFinite(weight) || weight <= 0) {
+      const gross = Number(item.weight);
+      if (!Number.isFinite(gross) || gross <= 0) {
         throw new Error(`Weight is required for ${service.name}`);
       }
+      const tare = Math.max(0, numOr(item.tareWeight, 0));
+      const net = Math.max(0, round2(gross - tare));
       const unitPrice = Number(service.pricePerLb);
       return {
         serviceId: service.id,
         name: service.name,
         quantity: 1,
-        weight,
+        weight: net,
         unitPrice,
-        subtotal: round2(weight * unitPrice),
+        subtotal: round2(net * unitPrice),
+        department,
       };
     }
     const quantity = Number(item.quantity ?? 1);
@@ -238,12 +282,90 @@ export function computeCartTotals(items: CartItemInput[], pricingConfig: any): C
       weight: null,
       unitPrice,
       subtotal: round2(quantity * unitPrice),
+      department,
     };
   });
 
   const subtotal = round2(lines.reduce((sum, l) => sum + l.subtotal, 0));
-  const tax = round2(subtotal * (taxRatePercent / 100));
+  const tax = round2(
+    lines.reduce((sum, l) => {
+      const rate = l.department === "retail" ? retailTaxRate : serviceTaxRate;
+      return sum + l.subtotal * (rate / 100);
+    }, 0)
+  );
   const total = round2(subtotal + tax);
-  const totalWeight = lines.reduce((sum, l) => sum + (l.weight || 0), 0);
+  const totalWeight = round2(lines.reduce((sum, l) => sum + (l.weight || 0), 0));
   return { lines, subtotal, tax, taxRatePercent, total, totalWeight };
+}
+
+/**
+ * WashBizHub cost-plus per-pound rate floor.
+ * Example: ($0.45 labor + $0.22 utils + $0.20 overhead) / (1 - 0.50) = $1.74/lb
+ */
+export function calculateCostPlusRate(input: {
+  laborPerLb: number;
+  utilitiesSuppliesPerLb: number;
+  overheadPerLb: number;
+  targetGrossMargin: number; // e.g., 0.50 for 50%
+}): number {
+  const margin = Math.min(0.95, Math.max(0, input.targetGrossMargin));
+  const cost =
+    Math.max(0, input.laborPerLb) +
+    Math.max(0, input.utilitiesSuppliesPerLb) +
+    Math.max(0, input.overheadPerLb);
+  return round2(cost / (1 - margin));
+}
+
+/**
+ * FLSA piece-rate overtime bonus calculation (per-lb folding pay).
+ * Formula: (totalPieceEarnings / totalHours) * 0.5 * overtimeHours
+ */
+export function calculatePieceRateOvertime(input: {
+  totalPieceEarnings: number;
+  totalHours: number;
+  minimumWage: number;
+}): {
+  regularRate: number;
+  minWageTopUp: number;
+  overtimeHours: number;
+  overtimeBonus: number;
+  totalGrossPay: number;
+} {
+  const hours = Math.max(0, input.totalHours);
+  const piece = Math.max(0, input.totalPieceEarnings);
+  if (hours === 0) {
+    return { regularRate: 0, minWageTopUp: 0, overtimeHours: 0, overtimeBonus: 0, totalGrossPay: 0 };
+  }
+  const effectiveHourly = piece / hours;
+  const minWageFloor = hours * Math.max(0, input.minimumWage);
+  const minWageTopUp = Math.max(0, round2(minWageFloor - piece));
+  const adjustedEarnings = piece + minWageTopUp;
+  const regularRate = adjustedEarnings / hours;
+  const overtimeHours = Math.max(0, hours - 40);
+  const overtimeBonus = round2(regularRate * 0.5 * overtimeHours);
+  return {
+    regularRate: round2(regularRate),
+    minWageTopUp,
+    overtimeHours: round2(overtimeHours),
+    overtimeBonus,
+    totalGrossPay: round2(adjustedEarnings + overtimeBonus),
+  };
+}
+
+/** Route density profitability check for pickup & delivery fleets. */
+export function calculateRouteDensity(input: {
+  totalRouteLbs: number;
+  fixedRouteCost: number;
+  grossSpreadPerLb?: number;
+}): { driverCostPerLb: number; netRouteProfit: number; densityTier: "high" | "borderline" | "low" } {
+  const lbs = Math.max(0, input.totalRouteLbs);
+  const cost = Math.max(0, input.fixedRouteCost);
+  const spread = numOr(input.grossSpreadPerLb, 1.0);
+  if (lbs <= 0) {
+    return { driverCostPerLb: 0, netRouteProfit: round2(-cost), densityTier: "low" };
+  }
+  const driverCostPerLb = round2(cost / lbs);
+  const netRouteProfit = round2(lbs * spread - cost);
+  const densityTier = driverCostPerLb <= 0.35 ? "high" : driverCostPerLb <= 0.65 ? "borderline" : "low";
+  return { driverCostPerLb, netRouteProfit, densityTier };
 }

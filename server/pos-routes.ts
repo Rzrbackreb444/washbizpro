@@ -4274,40 +4274,8 @@ Format your response as JSON with these fields:
     }
   });
 
-  // GET /api/pos/customers - Get customers list
-  app.get("/api/pos/customers", async (req: AuthenticatedRequest, res: Response) => {
-    try {
-      const userId = await getUserId(req);
-      if (!userId) {
-        return res.json([]);
-      }
+  // (Duplicate GET /api/pos/customers removed — canonical handler lives at line 758.)
 
-      const userLaundromatIds = await getUserLaundromats(userId);
-      if (userLaundromatIds.length === 0) {
-        return res.json([]);
-      }
-
-      const customers = await db
-        .select({
-          id: householdAccounts.id,
-          accountName: householdAccounts.accountName,
-          contactName: householdAccounts.contactName,
-          phone: householdAccounts.phone,
-          email: householdAccounts.email,
-          currentBalance: householdAccounts.currentBalance,
-          loyaltyPoints: sql<number>`COALESCE(0, 0)`,
-        })
-        .from(householdAccounts)
-        .where(inArray(householdAccounts.laundromatId, userLaundromatIds))
-        .orderBy(desc(householdAccounts.createdAt))
-        .limit(100);
-
-      res.json(customers);
-    } catch (error) {
-      console.error("Error fetching customers:", error);
-      res.status(500).json({ error: "Failed to fetch customers" });
-    }
-  });
 
   // GET /api/pos/transactions/today - Get today's transactions
   app.get("/api/pos/transactions/today", async (req: AuthenticatedRequest, res: Response) => {

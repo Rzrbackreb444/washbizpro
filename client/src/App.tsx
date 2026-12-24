@@ -9,6 +9,11 @@ import PosLanding from "@/pages/landing/pos-landing";
 import PosSuite from "@/pages/pos-suite";
 import POSCommandCenter from "@/pages/pos-command-center";
 import LaundryOrderPortal from "@/pages/laundry-order-portal";
+import WebsiteBuilderPage from "@/pages/website-builder";
+import PublicStorefrontPage from "@/pages/public-storefront";
+import WdfFloorPage from "@/pages/wdf-floor";
+import DriverDispatchPage from "@/pages/driver-dispatch";
+import PublicDemoPage from "@/pages/public-demo";
 import Login from "@/pages/login";
 import Signup from "@/pages/signup";
 import Onboarding from "@/pages/onboarding";
@@ -22,8 +27,11 @@ export default function App() {
           <Switch>
             <Route path="/" component={PosLanding} />
             <Route path="/pos-landing" component={PosLanding} />
+            <Route path="/demo" component={PublicDemoPage} />
             <Route path="/login" component={Login} />
             <Route path="/signup" component={Signup} />
+            <Route path="/site/:slugOrId" component={PublicStorefrontPage} />
+            <Route path="/laundry-order" component={LaundryOrderPortal} />
             <Route path="/onboarding">
               <RequireAuth>
                 <Onboarding />
@@ -42,12 +50,26 @@ export default function App() {
             <Route path="/pos">
               <Redirect to="/pos-suite" />
             </Route>
+            <Route path="/wdf-floor">
+              <RequireAuth>
+                <WdfFloorPage />
+              </RequireAuth>
+            </Route>
+            <Route path="/driver-dispatch">
+              <RequireAuth>
+                <DriverDispatchPage />
+              </RequireAuth>
+            </Route>
+            <Route path="/website-builder">
+              <RequireAuth>
+                <WebsiteBuilderPage />
+              </RequireAuth>
+            </Route>
             <Route path="/pos-command-center">
               <RequireAuth>
                 <POSCommandCenter />
               </RequireAuth>
             </Route>
-            <Route path="/laundry-order" component={LaundryOrderPortal} />
             <Route>
               <Redirect to="/" />
             </Route>

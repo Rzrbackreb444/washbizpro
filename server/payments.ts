@@ -7,19 +7,22 @@ import { awardLoyaltyForTransaction } from "./loyalty";
 import { createDefaultBillingDeps, handleBillingWebhookEvent } from "./billing";
 
 /**
- * Card payments — the fixed money path.
+ * Card payments — the fixed money path + Weigh-After Pre-Auth Hold/Capture & SetupIntent.
  *
  * Rules (audit §5, Dec 24 2026):
- *  - The amount charged is ALWAYS the transaction's server-computed total
- *    (see the register endpoint in pos-routes.ts + server/pricing.ts).
+ *  - The amount charged/captured is ALWAYS the transaction's server-computed total.
  *    Nothing the client sends can change it.
  *  - A transaction becomes "paid" ONLY here, and only after the server has
  *    confirmed with Stripe that the PaymentIntent succeeded for the exact
- *    amount — either synchronously (confirm endpoint) or via a
+ *    amount — either synchronously (confirm / capture endpoint) or via a
  *    signature-verified webhook. Both paths funnel through
  *    markTransactionPaid, which is idempotent: paid is applied exactly once.
- *  - Keys come from env only: STRIPE_SECRET_KEY / STRIPE_WEBHOOK_SECRET
- *    (publishable key reaches the client as VITE_STRIPE_PUBLISHABLE_KEY).
+ *  - Pre-Auth Hold (`capture_method: "manual"`): holds an estimated buffer
+ *    within Stripe's 7-day card authorization window for online / pickup &
+ *    delivery orders before weighing, then captures the exact server-weighed
+ *    final total (releasing any excess hold automatically).
+ *  - Off-Session `SetupIntent`: saves cards-on-file for recurring WDF
+ *    subscriptions and Net-15 / Net-30 commercial B2B accounts (> 7-day window).
  */
 
 export interface PaymentDeps {
@@ -31,11 +34,6 @@ export interface PaymentDeps {
   applyPaid: (tx: any, method: string) => Promise<{ alreadyPaid: boolean }>;
   constructWebhookEvent: (payload: Buffer | string, signature: string) => any;
   webhookConfigured: () => boolean;
-  /**
-   * Optional: SaaS billing events (checkout.session.completed,
-   * customer.subscription.*) are delegated here. The register money path
-   * doesn't depend on it; billing writes subscriptionTier from it.
-   */
   onBillingEvent?: (event: any) => Promise<void>;
 }
 
@@ -55,7 +53,7 @@ function defaultDeps(): PaymentDeps {
       return tx || null;
     },
     userOwnsTransaction: async (req, tx) => {
-      const sub = (req as any).user?.claims?.sub;
+      const sub = (req as any).user?.claims?.sub || (req as any).session?.userId;
       if (!sub) return false;
       const [user] = await db.select().from(users).where(eq(users.id, sub));
       if (!user) return false;
@@ -98,7 +96,7 @@ function defaultDeps(): PaymentDeps {
 export async function markTransactionPaid(
   deps: PaymentDeps,
   tx: any,
-  intent: { id: string; status: string; amount: number; metadata?: Record<string, string> }
+  intent: { id: string; status: string; amount: number; amount_received?: number; metadata?: Record<string, string> }
 ): Promise<{ ok: boolean; reason?: string; alreadyPaid?: boolean }> {
   if (!tx) return { ok: false, reason: "transaction_not_found" };
   if (intent.status !== "succeeded") return { ok: false, reason: "intent_not_succeeded" };
@@ -106,15 +104,16 @@ export async function markTransactionPaid(
     return { ok: false, reason: "intent_transaction_mismatch" };
   }
   const expectedCents = Math.round(parseFloat(tx.total || "0") * 100);
-  if (intent.amount !== expectedCents) return { ok: false, reason: "amount_mismatch" };
+  // For manual-capture holds, amount_received reflects the final captured total
+  const settledCents = typeof intent.amount_received === "number" && intent.amount_received > 0
+    ? intent.amount_received
+    : intent.amount;
+  if (settledCents !== expectedCents) return { ok: false, reason: "amount_mismatch" };
   const { alreadyPaid } = await deps.applyPaid(tx, "card");
   return { ok: true, alreadyPaid };
 }
 
 export function registerPaymentRoutes(app: Express, deps: PaymentDeps = defaultDeps()) {
-  // Create (or reuse) a PaymentIntent for a transaction's server-side total.
-  // Keeps the original /api/pos/orders/:id/payment path the order flow used,
-  // and adds the register path. Cash keeps its truthful immediate-paid path.
   const createIntentHandler = async (req: Request, res: Response) => {
     try {
       const { id } = req.params;
@@ -164,9 +163,120 @@ export function registerPaymentRoutes(app: Express, deps: PaymentDeps = defaultD
   app.post("/api/pos/orders/:id/payment", createIntentHandler);
   app.post("/api/pos/transactions/:id/payment", createIntentHandler);
 
-  // Synchronous confirmation: the client calls this after Stripe.js confirms.
-  // The server re-reads the intent from Stripe — a client claim of success
-  // is never trusted on its own.
+  // Weigh-After Pre-Authorization Hold (manual capture within Stripe's 7-day hold window).
+  // Places a 1.25x buffer hold on the estimated server order total so final weighed pounds
+  // can be captured accurately at counter weigh-in without re-prompting the customer.
+  app.post("/api/pos/transactions/:id/preauth", async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const tx = await deps.loadTransaction(id);
+      if (!tx) return res.status(404).json({ error: "Transaction not found" });
+      if (!(await deps.userOwnsTransaction(req, tx))) {
+        return res.status(403).json({ error: "Access denied to this transaction" });
+      }
+      const stripe = deps.getStripe();
+      if (!stripe) {
+        return res.status(503).json({ error: "Card payments are not configured for this store" });
+      }
+      const baseCents = Math.round(parseFloat(tx.total || "0") * 100);
+      if (baseCents <= 0) {
+        return res.status(400).json({ error: "Transaction total must be greater than zero for pre-authorization" });
+      }
+      const bufferMultiplier = Math.min(1.5, Math.max(1.0, Number(req.body?.bufferMultiplier) || 1.25));
+      const holdCents = Math.round(baseCents * bufferMultiplier);
+
+      const paymentIntent = await stripe.paymentIntents.create(
+        {
+          amount: holdCents,
+          currency: "usd",
+          capture_method: "manual",
+          metadata: {
+            transactionId: tx.id,
+            laundromatId: tx.laundromatId,
+            flow: "weigh_after_preauth",
+          },
+          automatic_payment_methods: { enabled: true },
+        },
+        { idempotencyKey: `wbp-preauth-${tx.id}-${holdCents}` }
+      );
+
+      await deps.savePaymentIntentId(tx.id, paymentIntent.id);
+      return res.json({
+        clientSecret: paymentIntent.client_secret,
+        paymentIntentId: paymentIntent.id,
+        holdAmountCents: holdCents,
+        holdWindowDays: 7,
+      });
+    } catch (error) {
+      console.error("Error creating pre-auth hold:", error);
+      return res.status(500).json({ error: "Failed to create pre-authorization hold" });
+    }
+  });
+
+  // Capture Final Weighed Total on a Manual-Capture Pre-Auth Intent
+  app.post("/api/pos/transactions/:id/capture", async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const tx = await deps.loadTransaction(id);
+      if (!tx) return res.status(404).json({ error: "Transaction not found" });
+      if (!(await deps.userOwnsTransaction(req, tx))) {
+        return res.status(403).json({ error: "Access denied to this transaction" });
+      }
+      if (tx.paymentStatus === "paid") {
+        return res.json({ success: true, alreadyPaid: true });
+      }
+      const stripe = deps.getStripe();
+      if (!stripe) {
+        return res.status(503).json({ error: "Card payments are not configured for this store" });
+      }
+      if (!tx.stripePaymentIntentId) {
+        return res.status(400).json({ error: "No pre-authorized payment intent on this transaction" });
+      }
+      const finalCents = Math.round(parseFloat(tx.total || "0") * 100);
+      if (finalCents <= 0) {
+        return res.status(400).json({ error: "Final weighed total must be greater than zero" });
+      }
+
+      const captured = await stripe.paymentIntents.capture(tx.stripePaymentIntentId, {
+        amount_to_capture: finalCents,
+      });
+      const result = await markTransactionPaid(deps, tx, captured as any);
+      if (!result.ok) {
+        return res.status(409).json({ error: "Capture did not settle transaction", reason: result.reason });
+      }
+      return res.json({ success: true, capturedCents: finalCents, alreadyPaid: result.alreadyPaid });
+    } catch (error) {
+      console.error("Error capturing pre-auth payment:", error);
+      return res.status(500).json({ error: "Failed to capture weighed payment" });
+    }
+  });
+
+  // Off-Session SetupIntent for Weekly Subscriptions & Net-15 / Net-30 Commercial B2B Accounts
+  app.post("/api/pos/billing/setup-intent", async (req: Request, res: Response) => {
+    try {
+      const userId = (req as any).user?.claims?.sub || (req as any).session?.userId;
+      if (!userId) return res.status(401).json({ error: "Authentication required" });
+      const stripe = deps.getStripe();
+      if (!stripe || !(stripe as any).setupIntents) {
+        return res.status(503).json({ error: "Stripe SetupIntents are not configured" });
+      }
+      const customerRef = String(req.body?.householdAccountId || "");
+      const setupIntent = await stripe.setupIntents.create({
+        usage: "off_session",
+        automatic_payment_methods: { enabled: true },
+        metadata: { operatorUserId: String(userId), householdAccountId: customerRef },
+      });
+      return res.json({
+        setupIntentId: setupIntent.id,
+        clientSecret: setupIntent.client_secret,
+      });
+    } catch (error) {
+      console.error("Error creating SetupIntent:", error);
+      return res.status(500).json({ error: "Failed to initialize card-on-file setup" });
+    }
+  });
+
+  // Synchronous confirmation
   app.post("/api/pos/transactions/:id/confirm-payment", async (req: Request, res: Response) => {
     try {
       const { id } = req.params;
@@ -198,8 +308,7 @@ export function registerPaymentRoutes(app: Express, deps: PaymentDeps = defaultD
     }
   });
 
-  // Stripe webhook — the backstop that marks paid exactly once even if the
-  // customer's browser never comes back. Signature verification is mandatory.
+  // Stripe webhook — signature verification mandatory
   app.post("/api/stripe/webhook", async (req: Request, res: Response) => {
     if (!deps.webhookConfigured()) {
       return res.status(503).json({ error: "Stripe webhook is not configured" });
@@ -225,16 +334,11 @@ export function registerPaymentRoutes(app: Express, deps: PaymentDeps = defaultD
           await markTransactionPaid(deps, tx, intent);
         }
       }
-      // payment_intent.payment_failed / canceled: the transaction simply
-      // stays unpaid — nothing to write, and never mark paid.
       if (
         event.type === "checkout.session.completed" ||
         event.type === "customer.subscription.updated" ||
         event.type === "customer.subscription.deleted"
       ) {
-        // SaaS billing: this is the only path that writes subscriptionTier
-        // from a Stripe event, and it runs on the same signature-verified
-        // event as the register money path above.
         await deps.onBillingEvent?.(event);
       }
       return res.json({ received: true });

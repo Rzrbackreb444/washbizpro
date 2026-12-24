@@ -1,4 +1,4 @@
-// WashBizPro server entry — standalone POS (extracted from washbizhub3).
+// WashBizPro server entry — standalone POS + Website Builder + CVRPTW Logistics + Floor Ops.
 import express from "express";
 import path from "path";
 import fs from "fs";
@@ -8,6 +8,9 @@ import { registerPaymentRoutes } from "./payments";
 import { registerWdfRoutes } from "./wdf-routes";
 import { registerPortalRoutes } from "./portal-routes";
 import { registerBillingRoutes } from "./billing";
+import { registerWebsiteRoutes } from "./website-routes";
+import { registerFloorOpsRoutes } from "./floor-ops-routes";
+import { registerLogisticsRoutes } from "./logistics-routes";
 
 const app = express();
 
@@ -24,16 +27,19 @@ registerPaymentRoutes(app);
 registerWdfRoutes(app);
 registerPortalRoutes(app);
 registerBillingRoutes(app);
+registerWebsiteRoutes(app);
+registerFloorOpsRoutes(app);
+registerLogisticsRoutes(app);
 
 app.get("/api/health", (_req, res) => {
-  res.json({ ok: true, service: "washbizpro" });
+  res.json({
+    ok: true,
+    service: "washbizpro",
+    modules: ["pos", "payments", "wdf", "portal", "website-builder", "floor-ops", "cvrptw-logistics"],
+  });
 });
 
 if (process.env.NODE_ENV === "development") {
-  // Development (npm run dev, Google AI Studio preview): there is no built
-  // client on disk, so serve it through Vite in middleware mode — otherwise
-  // GET / falls through to Express's "Cannot GET /". Vite is loaded lazily
-  // via dynamic import so the bundled production server never pulls it in.
   const { createServer: createViteServer } = await import("vite");
   const clientDir = path.resolve(import.meta.dirname, "../client");
   const vite = await createViteServer({
@@ -53,7 +59,6 @@ if (process.env.NODE_ENV === "development") {
     }
   });
 } else {
-  // Production: serve the built client.
   const publicDir = path.resolve(import.meta.dirname, "public");
   if (fs.existsSync(publicDir)) {
     app.use(express.static(publicDir));
