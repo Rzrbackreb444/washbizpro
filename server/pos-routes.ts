@@ -70,7 +70,7 @@ function requiresSubscriptionTier(minTier: TierName) {
         message: `This feature requires the WashBizPro ${planLabel} plan or higher`,
         currentTier: userTier,
         requiredTier: minTier,
-        upgradeUrl: `/pos-landing`
+        upgradeUrl: `/upgrade`
       });
     } catch (error) {
       console.error("Subscription check error:", error);

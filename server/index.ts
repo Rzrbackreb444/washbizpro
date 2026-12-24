@@ -7,6 +7,7 @@ import { registerPosRoutes } from "./pos-routes";
 import { registerPaymentRoutes } from "./payments";
 import { registerWdfRoutes } from "./wdf-routes";
 import { registerPortalRoutes } from "./portal-routes";
+import { registerBillingRoutes } from "./billing";
 
 const app = express();
 
@@ -22,6 +23,7 @@ registerPosRoutes(app);
 registerPaymentRoutes(app);
 registerWdfRoutes(app);
 registerPortalRoutes(app);
+registerBillingRoutes(app);
 
 app.get("/api/health", (_req, res) => {
   res.json({ ok: true, service: "washbizpro" });

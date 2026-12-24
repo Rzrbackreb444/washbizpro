@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { db } from "./db";
 import { posTransactions, users, laundromats } from "@shared/schema";
 import { awardLoyaltyForTransaction } from "./loyalty";
+import { createDefaultBillingDeps, handleBillingWebhookEvent } from "./billing";
 
 /**
  * Card payments — the fixed money path.
@@ -30,6 +31,12 @@ export interface PaymentDeps {
   applyPaid: (tx: any, method: string) => Promise<{ alreadyPaid: boolean }>;
   constructWebhookEvent: (payload: Buffer | string, signature: string) => any;
   webhookConfigured: () => boolean;
+  /**
+   * Optional: SaaS billing events (checkout.session.completed,
+   * customer.subscription.*) are delegated here. The register money path
+   * doesn't depend on it; billing writes subscriptionTier from it.
+   */
+  onBillingEvent?: (event: any) => Promise<void>;
 }
 
 function defaultDeps(): PaymentDeps {
@@ -83,6 +90,7 @@ function defaultDeps(): PaymentDeps {
       return client.webhooks.constructEvent(payload, signature, secret);
     },
     webhookConfigured: () => !!process.env.STRIPE_WEBHOOK_SECRET && !!process.env.STRIPE_SECRET_KEY,
+    onBillingEvent: (event) => handleBillingWebhookEvent(createDefaultBillingDeps(), event),
   };
 }
 
@@ -219,6 +227,16 @@ export function registerPaymentRoutes(app: Express, deps: PaymentDeps = defaultD
       }
       // payment_intent.payment_failed / canceled: the transaction simply
       // stays unpaid — nothing to write, and never mark paid.
+      if (
+        event.type === "checkout.session.completed" ||
+        event.type === "customer.subscription.updated" ||
+        event.type === "customer.subscription.deleted"
+      ) {
+        // SaaS billing: this is the only path that writes subscriptionTier
+        // from a Stripe event, and it runs on the same signature-verified
+        // event as the register money path above.
+        await deps.onBillingEvent?.(event);
+      }
       return res.json({ received: true });
     } catch (error) {
       console.error("Error handling Stripe webhook:", error);

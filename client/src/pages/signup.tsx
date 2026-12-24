@@ -6,9 +6,19 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiRequest } from "@/lib/queryClient";
 
+const PLAN_OPTIONS = [
+  { id: "free", name: "Free", price: "$0", blurb: "Try the register" },
+  { id: "standard", name: "Standard", price: "$99/mo", blurb: "Single location, analytics included" },
+  { id: "enterprise", name: "Enterprise", price: "$299/mo", blurb: "Multiple locations" },
+] as const;
+
 export default function Signup() {
   const [, navigate] = useLocation();
   const [form, setForm] = useState({ email: "", password: "", firstName: "", lastName: "", companyName: "" });
+  const [plan, setPlan] = useState<string>(() => {
+    const p = new URLSearchParams(window.location.search).get("plan");
+    return p === "standard" || p === "enterprise" ? p : "free";
+  });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -22,6 +32,23 @@ export default function Signup() {
     setError(null);
     try {
       await apiRequest("POST", "/api/auth/signup", form);
+      if (plan !== "free") {
+        // Paid plan: straight into server-created Stripe Checkout. The
+        // tier itself is only written by the Stripe webhook once payment
+        // is confirmed — never by this page.
+        try {
+          const res = await apiRequest("POST", "/api/billing/checkout", { plan });
+          const data = await res.json();
+          if (data?.url) {
+            window.location.href = data.url;
+            return;
+          }
+        } catch {
+          // Account exists either way; the upgrade page can retry checkout.
+        }
+        navigate("/upgrade");
+        return;
+      }
       // New accounts have no store yet — the register can't work without
       // one, so store setup is the next step, not the register itself.
       navigate("/onboarding");
@@ -63,9 +90,36 @@ export default function Signup() {
               <Label htmlFor="password">Password</Label>
               <Input id="password" type="password" required minLength={8} value={form.password} onChange={set("password")} className="h-12" />
             </div>
+            <div className="space-y-2">
+              <Label>Plan</Label>
+              <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Choose a plan">
+                {PLAN_OPTIONS.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={plan === option.id}
+                    onClick={() => setPlan(option.id)}
+                    className={`rounded-lg border p-3 text-left transition-colors ${
+                      plan === option.id ? "border-[#17b3a6] bg-[#17b3a6]/10" : "border-input hover:bg-muted/50"
+                    }`}
+                  >
+                    <span className="block font-medium text-sm">{option.name}</span>
+                    <span className="block font-bold">{option.price}</span>
+                    <span className="block text-xs text-muted-foreground mt-1">{option.blurb}</span>
+                  </button>
+                ))}
+              </div>
+              {plan !== "free" && (
+                <p className="text-xs text-muted-foreground">
+                  You'll finish at Stripe checkout right after creating the account.
+                  The plan activates when payment confirms.
+                </p>
+              )}
+            </div>
             {error && <p className="text-sm text-red-600">{error}</p>}
             <Button type="submit" disabled={busy} className="w-full h-12 bg-[#17b3a6] hover:bg-[#0e8f84] text-white">
-              {busy ? "Creating account…" : "Create account"}
+              {busy ? "Creating account…" : plan === "free" ? "Create account" : "Create account & continue to payment"}
             </Button>
             <p className="text-sm text-center text-muted-foreground">
               Already have an account?{" "}
