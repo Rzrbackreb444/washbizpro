@@ -27,38 +27,13 @@ app.get("/api/health", (_req, res) => {
   res.json({ ok: true, service: "washbizpro" });
 });
 
-if (process.env.NODE_ENV === "development") {
-  // Development (npm run dev, Google AI Studio preview): there is no built
-  // client on disk, so serve it through Vite in middleware mode — otherwise
-  // GET / falls through to Express's "Cannot GET /". Vite is loaded lazily
-  // via dynamic import so the bundled production server never pulls it in.
-  const { createServer: createViteServer } = await import("vite");
-  const clientDir = path.resolve(import.meta.dirname, "../client");
-  const vite = await createViteServer({
-    configFile: path.resolve(import.meta.dirname, "../vite.config.ts"),
-    server: { middlewareMode: true },
-    appType: "custom",
+// Production: serve the built client.
+const publicDir = path.resolve(import.meta.dirname, "public");
+if (fs.existsSync(publicDir)) {
+  app.use(express.static(publicDir));
+  app.get("*", (_req, res) => {
+    res.sendFile(path.join(publicDir, "index.html"));
   });
-  app.use(vite.middlewares);
-  app.use("*", async (req, res, next) => {
-    try {
-      const template = fs.readFileSync(path.join(clientDir, "index.html"), "utf-8");
-      const html = await vite.transformIndexHtml(req.originalUrl, template);
-      res.status(200).set({ "Content-Type": "text/html" }).end(html);
-    } catch (e) {
-      vite.ssrFixStacktrace(e as Error);
-      next(e);
-    }
-  });
-} else {
-  // Production: serve the built client.
-  const publicDir = path.resolve(import.meta.dirname, "public");
-  if (fs.existsSync(publicDir)) {
-    app.use(express.static(publicDir));
-    app.get("*", (_req, res) => {
-      res.sendFile(path.join(publicDir, "index.html"));
-    });
-  }
 }
 
 const port = Number(process.env.PORT || 5000);
