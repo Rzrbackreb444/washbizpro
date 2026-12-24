@@ -16,8 +16,11 @@ export default defineConfig({
     emptyOutDir: true,
   },
   server: {
+    fs: {
+      allow: [path.resolve(import.meta.dirname)],
+    },
     proxy: {
-      "/api": "http://localhost:5000",
+      "/api": "http://localhost:3000",
     },
   },
 });

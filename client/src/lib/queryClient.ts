@@ -1,10 +1,19 @@
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
+import { getFirebaseIdToken } from "@/lib/firebase";
 
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
     const text = (await res.text()) || res.statusText;
     throw new Error(`${res.status}: ${text}`);
   }
+}
+
+async function buildAuthHeaders(extra?: Record<string, string>): Promise<Record<string, string>> {
+  const token = await getFirebaseIdToken();
+  return {
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(extra || {}),
+  };
 }
 
 export async function apiRequest(
@@ -23,12 +32,13 @@ export async function apiRequest(
 ): Promise<Response> {
   // Fetch-style overload: apiRequest("/api/...", { method, body })
   if (typeof urlOrInit === "object") {
+    const headers = await buildAuthHeaders({
+      ...(urlOrInit.body ? { "Content-Type": "application/json" } : {}),
+      ...(urlOrInit.headers || {}),
+    });
     const res = await fetch(methodOrUrl, {
       method: urlOrInit.method,
-      headers: {
-        ...(urlOrInit.body ? { "Content-Type": "application/json" } : {}),
-        ...(urlOrInit.headers || {}),
-      },
+      headers,
       body: urlOrInit.body,
       credentials: "include",
     });
@@ -40,9 +50,10 @@ export async function apiRequest(
   }
   const method = methodOrUrl;
   const url = urlOrInit;
+  const headers = await buildAuthHeaders(data ? { "Content-Type": "application/json" } : undefined);
   const res = await fetch(url, {
     method,
-    headers: data ? { "Content-Type": "application/json" } : {},
+    headers,
     body: data ? JSON.stringify(data) : undefined,
     credentials: "include",
   });
@@ -57,7 +68,9 @@ export const getQueryFn: <T>(options: {
 }) => QueryFunction<T> =
   ({ on401: unauthorizedBehavior }) =>
   async ({ queryKey }) => {
+    const headers = await buildAuthHeaders();
     const res = await fetch(queryKey.join("/") as string, {
+      headers,
       credentials: "include",
     });
 

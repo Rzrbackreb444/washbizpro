@@ -40,7 +40,8 @@ export const users = pgTable("users", {
   passwordResetToken: text("password_reset_token"),
   passwordResetExpires: timestamp("password_reset_expires"),
   
-  // OAuth Provider IDs
+  // OAuth / Firebase Provider IDs
+  firebaseUid: text("firebase_uid").unique(), // Firebase Auth UID
   googleId: varchar("google_id").unique(), // Google OAuth user ID
   
   // Personal/Contact Information

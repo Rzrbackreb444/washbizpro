@@ -2,7 +2,8 @@
   "include": [
     "client/src/**/*",
     "shared/**/*",
-    "server/**/*"
+    "server/**/*",
+    "src/**/*"
   ],
   "exclude": [
     "node_modules",
@@ -16,6 +17,7 @@
     "noEmit": true,
     "module": "ESNext",
     "strict": true,
+    "resolveJsonModule": true,
     "lib": [
       "esnext",
       "dom",

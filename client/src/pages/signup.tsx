@@ -4,7 +4,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { signInWithGoogle } from "@/lib/firebase";
 
 const PLAN_OPTIONS = [
   { id: "free", name: "Free", price: "$0", blurb: "Try the register" },
@@ -21,9 +22,54 @@ export default function Signup() {
   });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
 
   function set(k: keyof typeof form) {
     return (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  }
+
+  async function continueAfterAccountCreation() {
+    await queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
+    if (plan !== "free") {
+      try {
+        const res = await apiRequest("POST", "/api/billing/checkout", { plan });
+        const data = await res.json();
+        if (data?.url) {
+          window.location.href = data.url;
+          return;
+        }
+      } catch {
+        // Account exists either way; the upgrade page can retry checkout.
+      }
+      navigate("/upgrade");
+      return;
+    }
+    try {
+      const res = await apiRequest("GET", "/api/stores");
+      const stores = await res.json();
+      navigate(Array.isArray(stores) && stores.length > 0 ? "/pos-suite" : "/onboarding");
+    } catch {
+      navigate("/onboarding");
+    }
+  }
+
+  async function onGoogleSignup() {
+    setGoogleBusy(true);
+    setError(null);
+    try {
+      await signInWithGoogle();
+      await apiRequest("POST", "/api/auth/firebase");
+      await continueAfterAccountCreation();
+    } catch (err: any) {
+      const code = err?.code as string | undefined;
+      if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+        setError(null);
+      } else {
+        setError("Google sign-up could not be completed. Please try again.");
+      }
+    } finally {
+      setGoogleBusy(false);
+    }
   }
 
   async function onSubmit(e: React.FormEvent) {
@@ -32,26 +78,7 @@ export default function Signup() {
     setError(null);
     try {
       await apiRequest("POST", "/api/auth/signup", form);
-      if (plan !== "free") {
-        // Paid plan: straight into server-created Stripe Checkout. The
-        // tier itself is only written by the Stripe webhook once payment
-        // is confirmed — never by this page.
-        try {
-          const res = await apiRequest("POST", "/api/billing/checkout", { plan });
-          const data = await res.json();
-          if (data?.url) {
-            window.location.href = data.url;
-            return;
-          }
-        } catch {
-          // Account exists either way; the upgrade page can retry checkout.
-        }
-        navigate("/upgrade");
-        return;
-      }
-      // New accounts have no store yet — the register can't work without
-      // one, so store setup is the next step, not the register itself.
-      navigate("/onboarding");
+      await continueAfterAccountCreation();
     } catch (err: any) {
       setError(err?.message?.includes("409") ? "An account with this email already exists." : "Could not create your account. Please try again.");
     } finally {
@@ -66,7 +93,27 @@ export default function Signup() {
           <CardTitle className="text-2xl">Create your WashBizPro account</CardTitle>
           <CardDescription>Set up the POS for your laundromat in minutes.</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={googleBusy || busy}
+            onClick={onGoogleSignup}
+            className="w-full h-12 font-medium"
+            data-testid="button-google-signup"
+          >
+            {googleBusy ? "Continuing with Google…" : "Continue with Google"}
+          </Button>
+
+          <div className="relative">
+            <div className="absolute inset-0 flex items-center">
+              <span className="w-full border-t" />
+            </div>
+            <div className="relative flex justify-center text-xs uppercase">
+              <span className="bg-card px-2 text-muted-foreground">Or create with email</span>
+            </div>
+          </div>
+
           <form onSubmit={onSubmit} className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
@@ -118,7 +165,7 @@ export default function Signup() {
               )}
             </div>
             {error && <p className="text-sm text-red-600">{error}</p>}
-            <Button type="submit" disabled={busy} className="w-full h-12 bg-[#17b3a6] hover:bg-[#0e8f84] text-white">
+            <Button type="submit" disabled={busy || googleBusy} className="w-full h-12 bg-[#17b3a6] hover:bg-[#0e8f84] text-white">
               {busy ? "Creating account…" : plan === "free" ? "Create account" : "Create account & continue to payment"}
             </Button>
             <p className="text-sm text-center text-muted-foreground">

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { LogOut, ShoppingCart, LayoutDashboard, ArrowUpCircle } from "lucide-react";
 import { apiRequest, getQueryFn, queryClient } from "@/lib/queryClient";
+import { logOut } from "@/lib/firebase";
 
 /**
  * Shared chrome for the operator app (Register + Command Center).
@@ -28,9 +29,9 @@ export default function AppHeader({ surface }: { surface: "register" | "command-
 
   async function onLogout() {
     try {
-      await apiRequest("POST", "/api/auth/logout");
+      await Promise.allSettled([logOut(), apiRequest("POST", "/api/auth/logout")]);
     } catch {
-      // Even if the server call fails, drop local state and go to login.
+      // Even if a sign-out call fails, drop local state and go to login.
     }
     queryClient.clear();
     navigate("/login");
