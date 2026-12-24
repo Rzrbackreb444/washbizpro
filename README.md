@@ -33,7 +33,7 @@ npm install
 npm run db:push        # sync Drizzle schema to Postgres
 npm run dev            # API + Vite middleware on :3000
 npm run check          # strict TypeScript check (tsc)
-npm test               # Vitest suite (11 test files, 81 tests)
+npm test               # Vitest suite (11 test files, 82 tests)
 npm run build          # production client + server bundle (dist/)
 npm start              # run production server
 ```

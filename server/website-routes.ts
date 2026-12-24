@@ -220,6 +220,15 @@ const slugify = (s: string) =>
 
 const digitsOnly = (v: string) => v.replace(/\D/g, "");
 
+/**
+ * One form for comparing phone numbers: the last 10 digits, so "+1 479 555
+ * 0194", "1-479-555-0194" and "(479) 555-0194" are the same customer.
+ */
+export const phoneKey = (v: string) => {
+  const digits = digitsOnly(String(v || ""));
+  return digits.length >= 10 ? digits.slice(-10) : digits;
+};
+
 export function defaultWebsiteConfig(store: any, pricing: any): StoreWebsiteConfig {
   const baseSlug = slugify(`${store?.name || "washbizpro"}-${store?.city || ""}`);
   const rate = Number(pricing?.standardPricePerPound ?? 1.75).toFixed(2);
@@ -720,7 +729,7 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
   app.post("/api/portal/track/request-otp", async (req: Request, res: Response) => {
     try {
       const { laundromatId, phone } = req.body || {};
-      const cleanPhone = digitsOnly(String(phone || ""));
+      const cleanPhone = phoneKey(String(phone || ""));
       if (!laundromatId || cleanPhone.length < 7) {
         return res.status(400).json({ error: "Store and valid phone number are required" });
       }
@@ -781,7 +790,7 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
   app.post("/api/portal/track/verify-otp", async (req: Request, res: Response) => {
     try {
       const { laundromatId, phone, code } = req.body || {};
-      const cleanPhone = digitsOnly(String(phone || ""));
+      const cleanPhone = phoneKey(String(phone || ""));
       const cleanCode = digitsOnly(String(code || ""));
       if (!laundromatId || cleanPhone.length < 7 || cleanCode.length !== 6) {
         return res.status(400).json({ error: "Valid phone number and 6-digit code are required" });
@@ -811,7 +820,7 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
 
       const allOrders = await deps.loadStoreOrders(store.id);
       const matching = allOrders
-        .filter((o) => digitsOnly(String(o.customerPhone || "")) === cleanPhone)
+        .filter((o) => phoneKey(String(o.customerPhone || "")) === cleanPhone)
         .slice(0, 10)
         .map((o) => ({
           id: o.id,

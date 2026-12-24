@@ -51,15 +51,16 @@ export default function DriverDispatchPage() {
   const { data: manifestData } = useQuery<{ routes: any[] }>({
     queryKey: ["/api/pos/logistics/driver/manifest"],
   });
-  const { data: lockerData } = useQuery<{ lockers: any[] }>({
-    queryKey: ["/api/pos/logistics/lockers"],
-  });
-  // A route belongs to a store, so the create call has to say which one.
+  // Routes and lockers belong to a store, so every call says which one.
   const { data: storeList } = useQuery<any[]>({ queryKey: ["/api/stores"] });
   const [chosenStoreId, setChosenStoreId] = useState<string>("");
-  // With several locations the dispatcher picks which store the route is for.
+  // With several locations the dispatcher picks the store they are working in.
   const storeId: string | undefined =
     storeList?.find((s) => s.id === chosenStoreId)?.id || storeList?.[0]?.id;
+  const lockersKey = storeId
+    ? `/api/pos/logistics/lockers?laundromatId=${encodeURIComponent(storeId)}`
+    : "/api/pos/logistics/lockers";
+  const { data: lockerData } = useQuery<{ lockers: any[] }>({ queryKey: [lockersKey] });
 
   // apiRequest throws "<status>: <body>"; show the server's own sentence.
   const errorText = (err: unknown) => {
@@ -172,6 +173,7 @@ export default function DriverDispatchPage() {
   const assignLockerMutation = useMutation({
     mutationFn: async () => {
       const res = await apiRequest("POST", "/api/pos/logistics/lockers/assign", {
+        laundromatId: storeId,
         doorNumber: Number(doorNum),
         transactionNumber: lockerTicket,
         customerPhone: lockerPhone,
@@ -179,7 +181,7 @@ export default function DriverDispatchPage() {
       return res.json();
     },
     onSuccess: (res) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/pos/logistics/lockers"] });
+      queryClient.invalidateQueries({ queryKey: [lockersKey] });
       toast({
         title: `Locker #${res.doorNumber} Assigned (PIN: ${res.pinCode})`,
         description: res.customerMessage,
@@ -234,7 +236,7 @@ export default function DriverDispatchPage() {
                   <CardContent className="space-y-3">
                     {(storeList?.length || 0) > 1 && (
                       <div>
-                        <Label className="text-xs">Store for this route</Label>
+                        <Label className="text-xs">Store (routes and lockers)</Label>
                         <select
                           value={storeId || ""}
                           onChange={(e) => setChosenStoreId(e.target.value)}
@@ -516,7 +518,7 @@ export default function DriverDispatchPage() {
                             }
                           >
                             <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
-                            Complete w/ Photo
+                            Complete Stop
                           </Button>
                           <Button
                             size="sm"

@@ -75,7 +75,21 @@ beforeAll(async () => {
       const target = allStores.find((s) => s.id === id);
       if (target) target.wdfPricingConfig = nextJson;
     },
-    loadStoreOrders: async () => [],
+    loadStoreOrders: async (storeId) =>
+      storeId === "store-a"
+        ? [
+            {
+              id: "ord-9",
+              transactionNumber: "WB-ARK-2001",
+              orderType: "wash_dry_fold",
+              status: "ready",
+              paymentStatus: "paid",
+              total: "28.10",
+              customerPhone: "(479) 555-0166",
+              createdAt: new Date(),
+            },
+          ]
+        : [],
     createCommercialAccount: async (acc) => acc,
   };
   registerWebsiteRoutes(app, deps);
@@ -339,5 +353,19 @@ describe("tracking-code challenges do not pile up", () => {
     const res = await post("/api/portal/track/request-otp", { laundromatId: "store-a", phone: "479-555-0142" });
     expect(res.status).toBe(200);
     expect(otpChallengeCount()).toBeLessThan(50);
+  });
+});
+
+// ---- Third review round ----
+
+describe("order tracking finds the customer however the number is typed", () => {
+  it("matches an order saved as (479) 555-0166 when the customer enters +1 479 555 0166", async () => {
+    const typed = "+1 479 555 0166";
+    const ask = await post("/api/portal/track/request-otp", { laundromatId: "store-a", phone: typed });
+    const { demoCode } = await ask.json();
+    const verify = await post("/api/portal/track/verify-otp", { laundromatId: "store-a", phone: typed, code: demoCode });
+    expect(verify.status).toBe(200);
+    const body = await verify.json();
+    expect(body.orders.map((o: any) => o.transactionNumber)).toEqual(["WB-ARK-2001"]);
   });
 });

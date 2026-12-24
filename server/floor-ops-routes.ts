@@ -1,5 +1,5 @@
 import type { Express, Request, Response, NextFunction } from "express";
-import { eq, desc, inArray } from "drizzle-orm";
+import { eq, desc, inArray, and, notInArray } from "drizzle-orm";
 import { db } from "./db";
 import { sendSms, smsConfigured } from "./notify";
 import { laundromats, posTransactions, posShifts, machines, repairTickets } from "@shared/schema";
@@ -181,12 +181,29 @@ export function registerFloorOpsRoutes(app: Express) {
       if (stores.length === 0) return res.json({ columns: {}, orders: [] });
       const storeIds = stores.map((s) => s.id);
 
-      const orders = await db
-        .select()
-        .from(posTransactions)
-        .where(inArray(posTransactions.laundromatId, storeIds))
-        .orderBy(desc(posTransactions.createdAt))
-        .limit(150);
+      // Orders still being worked must never fall off the board, however
+      // many newer tickets have already been picked up. So the open orders
+      // are loaded on their own, and finished ones are a short recent tail.
+      const [openOrders, recentlyFinished] = await Promise.all([
+        db
+          .select()
+          .from(posTransactions)
+          .where(
+            and(
+              inArray(posTransactions.laundromatId, storeIds),
+              notInArray(posTransactions.status, ["completed", "cancelled"])
+            )
+          )
+          .orderBy(desc(posTransactions.createdAt))
+          .limit(500),
+        db
+          .select()
+          .from(posTransactions)
+          .where(and(inArray(posTransactions.laundromatId, storeIds), eq(posTransactions.status, "completed")))
+          .orderBy(desc(posTransactions.createdAt))
+          .limit(40),
+      ]);
+      const orders = [...openOrders, ...recentlyFinished];
 
       const activeOrders = orders
         .filter((o) => o.status !== "cancelled")

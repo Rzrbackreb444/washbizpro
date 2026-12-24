@@ -280,6 +280,18 @@ function resolveLockers(store: any): SmartLockerDoor[] {
   return defaultLockerBank();
 }
 
+/**
+ * The store a locker call is about. An operator with several locations says
+ * which one; the PIN a customer types on that store's page is looked up in
+ * that store's locker bank, so the two have to agree. With no id given, a
+ * single-store operator gets their store.
+ */
+function pickOperatorStore<T extends { id: string }>(stores: T[], requestedId: unknown): T | null {
+  const wanted = typeof requestedId === "string" ? requestedId.trim() : "";
+  if (!wanted) return stores[0] || null;
+  return stores.find((s) => s.id === wanted) || null;
+}
+
 function getOperatorUserId(req: Request): string | null {
   return ((req as any).user?.claims?.sub as string) || ((req as any).session?.userId as string) || null;
 }
@@ -510,7 +522,8 @@ export function registerLogisticsRoutes(app: Express) {
         .from(laundromats)
         .where(eq(laundromats.userId, getOperatorUserId(req)!));
       if (stores.length === 0) return res.json({ lockers: [] });
-      const store = stores[0];
+      const store = pickOperatorStore(stores, req.query.laundromatId);
+      if (!store) return res.status(403).json({ error: "Access denied to this store" });
       return res.json({ laundromatId: store.id, storeName: store.name, lockers: resolveLockers(store) });
     } catch (error) {
       console.error("Lockers fetch failed:", error);
@@ -526,7 +539,8 @@ export function registerLogisticsRoutes(app: Express) {
         .from(laundromats)
         .where(eq(laundromats.userId, getOperatorUserId(req)!));
       if (stores.length === 0) return res.status(404).json({ error: "Store not found" });
-      const store = stores[0];
+      const store = pickOperatorStore(stores, req.body?.laundromatId);
+      if (!store) return res.status(403).json({ error: "Access denied to this store" });
 
       const doorNumber = Number(req.body?.doorNumber);
       const transactionNumber = String(req.body?.transactionNumber || "").trim();
