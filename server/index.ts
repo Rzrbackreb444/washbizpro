@@ -8,15 +8,16 @@ import { registerPaymentRoutes } from "./payments";
 
 const app = express();
 
-// Stripe webhook needs the raw body for signature verification — mount it
-// before the JSON body parser.
-registerPaymentRoutes(app);
+// Stripe webhook needs the raw body for signature verification — parse that
+// path raw before the JSON body parser touches it.
+app.use("/api/stripe/webhook", express.raw({ type: "application/json" }));
 
 app.use(express.json({ limit: "2mb" }));
 app.use(express.urlencoded({ extended: false }));
 
 setupAuth(app);
 registerPosRoutes(app);
+registerPaymentRoutes(app);
 
 app.get("/api/health", (_req, res) => {
   res.json({ ok: true, service: "washbizpro" });

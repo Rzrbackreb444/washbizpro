@@ -134,6 +134,8 @@ function formatTime(date: Date): string {
   return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
 }
 
+import CardPaymentForm from "@/components/pos/CardPaymentForm";
+
 export default function PosSuite() {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("register");
@@ -150,6 +152,8 @@ export default function PosSuite() {
   const [showStartShiftDialog, setShowStartShiftDialog] = useState(false);
   const [showEndShiftDialog, setShowEndShiftDialog] = useState(false);
   const [showReceiptDialog, setShowReceiptDialog] = useState(false);
+  const [showCardDialog, setShowCardDialog] = useState(false);
+  const [cardTransaction, setCardTransaction] = useState<any>(null);
   const [lastTransaction, setLastTransaction] = useState<any>(null);
   
   const [cashBreakdown, setCashBreakdown] = useState({
@@ -238,12 +242,22 @@ export default function PosSuite() {
       });
     },
     onSuccess: (data) => {
+      // Card sales are created unpaid; the card dialog collects the card and
+      // the server confirms before anything is treated as paid.
+      if (data.paymentMethod === "card" && data.paymentStatus !== "paid") {
+        setCardTransaction(data);
+        setShowCardDialog(true);
+        return;
+      }
       setLastTransaction(data);
       setShowReceiptDialog(true);
       clearCart();
       queryClient.invalidateQueries({ queryKey: ['/api/pos/transactions/today'] });
       queryClient.invalidateQueries({ queryKey: ['/api/pos/summary/today'] });
-      toast({ title: "Transaction Complete", description: "Payment processed successfully" });
+      toast({
+        title: data.paymentStatus === "paid" ? "Transaction Complete" : "Charged to Account",
+        description: data.paymentStatus === "paid" ? "Payment processed successfully" : "Balance added to the customer account",
+      });
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to process transaction", variant: "destructive" });
@@ -275,6 +289,27 @@ export default function PosSuite() {
     };
 
     createTransactionMutation.mutate(transactionData);
+  };
+
+  const handleCardPaid = () => {
+    if (cardTransaction) {
+      setLastTransaction({ ...cardTransaction, paymentStatus: "paid" });
+    }
+    setShowCardDialog(false);
+    setCardTransaction(null);
+    setShowReceiptDialog(true);
+    clearCart();
+    queryClient.invalidateQueries({ queryKey: ['/api/pos/transactions/today'] });
+    queryClient.invalidateQueries({ queryKey: ['/api/pos/summary/today'] });
+    toast({ title: "Payment Complete", description: "Card payment confirmed by the server" });
+  };
+
+  const handleCardCancel = () => {
+    setShowCardDialog(false);
+    setCardTransaction(null);
+    clearCart();
+    queryClient.invalidateQueries({ queryKey: ['/api/pos/transactions/today'] });
+    toast({ title: "Card Payment Cancelled", description: "The order was saved as unpaid", variant: "destructive" });
   };
 
   const startShiftMutation = useMutation({
@@ -1330,6 +1365,25 @@ export default function PosSuite() {
               End Shift
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showCardDialog} onOpenChange={(open) => { if (!open) handleCardCancel(); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <CreditCard className="h-5 w-5 text-[#17b3a6]" />
+              Card Payment
+            </DialogTitle>
+          </DialogHeader>
+          {cardTransaction && (
+            <CardPaymentForm
+              transactionId={cardTransaction.id}
+              total={Number(cardTransaction.total)}
+              onPaid={handleCardPaid}
+              onCancel={handleCardCancel}
+            />
+          )}
         </DialogContent>
       </Dialog>
 
