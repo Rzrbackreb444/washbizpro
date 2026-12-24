@@ -36,7 +36,7 @@ export function FuturisticCard({
   animated = false 
 }: FuturisticCardProps) {
   const glowStyles = {
-    gold: "shadow-[0_0_30px_rgba(200,166,97,0.15)] hover:shadow-[0_0_40px_rgba(200,166,97,0.25)]",
+    gold: "shadow-[0_0_30px_rgba(23,179,166,0.15)] hover:shadow-[0_0_40px_rgba(23,179,166,0.25)]",
     cyan: "shadow-[0_0_30px_rgba(34,211,238,0.15)] hover:shadow-[0_0_40px_rgba(34,211,238,0.25)]",
     orange: "shadow-[0_0_30px_rgba(249,115,22,0.15)] hover:shadow-[0_0_40px_rgba(249,115,22,0.25)]"
   };
@@ -451,7 +451,7 @@ export function HexGrid({ opacity = 0.05 }: { opacity?: number }) {
       className="absolute inset-0 pointer-events-none"
       style={{
         opacity,
-        backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='49' viewBox='0 0 28 49'%3E%3Cg fill-rule='evenodd'%3E%3Cg fill='%23C8A661' fill-opacity='0.4'%3E%3Cpath d='M13.99 9.25l13 7.5v15l-13 7.5L1 31.75v-15l12.99-7.5zM3 17.9v12.7l10.99 6.34 11-6.35V17.9l-11-6.34L3 17.9z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
+        backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='49' viewBox='0 0 28 49'%3E%3Cg fill-rule='evenodd'%3E%3Cg fill='%2317b3a6' fill-opacity='0.4'%3E%3Cpath d='M13.99 9.25l13 7.5v15l-13 7.5L1 31.75v-15l12.99-7.5zM3 17.9v12.7l10.99 6.34 11-6.35V17.9l-11-6.34L3 17.9z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
       }}
     />
   );
@@ -550,7 +550,7 @@ export function DataPanel({
   };
 
   const glowStyles = {
-    gold: "shadow-[inset_0_1px_0_0_rgba(200,166,97,0.2)]",
+    gold: "shadow-[inset_0_1px_0_0_rgba(23,179,166,0.2)]",
     cyan: "shadow-[inset_0_1px_0_0_rgba(34,211,238,0.2)]",
     orange: "shadow-[inset_0_1px_0_0_rgba(249,115,22,0.2)]"
   };
@@ -1756,7 +1756,7 @@ export function GlassmorphismCard({
   };
 
   const borderGlowStyles = {
-    gold: "border-[#17b3a6]/30 shadow-[0_0_20px_rgba(200,166,97,0.1)]",
+    gold: "border-[#17b3a6]/30 shadow-[0_0_20px_rgba(23,179,166,0.1)]",
     cyan: "border-cyan-400/30 shadow-[0_0_20px_rgba(34,211,238,0.1)]",
     white: "border-white/20 shadow-[0_0_20px_rgba(255,255,255,0.05)]"
   };
