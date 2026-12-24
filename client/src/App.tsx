@@ -12,6 +12,7 @@ import LaundryOrderPortal from "@/pages/laundry-order-portal";
 import Login from "@/pages/login";
 import Signup from "@/pages/signup";
 import Onboarding from "@/pages/onboarding";
+import Upgrade from "@/pages/upgrade";
 
 export default function App() {
   return (
@@ -26,6 +27,11 @@ export default function App() {
             <Route path="/onboarding">
               <RequireAuth>
                 <Onboarding />
+              </RequireAuth>
+            </Route>
+            <Route path="/upgrade">
+              <RequireAuth>
+                <Upgrade />
               </RequireAuth>
             </Route>
             <Route path="/pos-suite">
