@@ -2668,14 +2668,31 @@ export function registerPosRoutes(app: Express) {
       if (!machineId || !title || !description) {
         return res.status(400).json({ error: "Machine ID, title, and description are required" });
       }
-      
+
+      // The ticket belongs to the machine's real store. This handler used
+      // to fall back to the literal string "default-laundromat", writing
+      // tickets against a store that doesn't exist; resolve the store
+      // from the machine instead, and fail honestly if either is missing.
+      let resolvedLaundromatId = laundromatId as string | undefined;
+      if (!resolvedLaundromatId) {
+        const [machine] = await db
+          .select({ laundromatId: machineAssets.laundromatId })
+          .from(machineAssets)
+          .where(eq(machineAssets.id, machineId))
+          .limit(1);
+        if (!machine) {
+          return res.status(404).json({ error: "Machine not found" });
+        }
+        resolvedLaundromatId = machine.laundromatId;
+      }
+
       const ticketNumber = `TKT-${Date.now()}`;
-      
+
       const [ticket] = await db
         .insert(repairTickets)
         .values({
           machineId,
-          laundromatId: laundromatId || "default-laundromat",
+          laundromatId: resolvedLaundromatId,
           ticketNumber,
           title,
           description,
