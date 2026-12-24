@@ -376,36 +376,62 @@ export default function PosSuite() {
     );
   };
 
+  // Reports are computed from today's REAL transactions and the server's
+  // daily summary. (These charts used to render Math.random() revenue and
+  // invented breakdowns.)
   const hourlyData = useMemo(() => {
     const hours = Array.from({ length: 12 }, (_, i) => ({
       hour: `${i + 8}:00`,
-      revenue: Math.floor(Math.random() * 500 + 100),
-      transactions: Math.floor(Math.random() * 15 + 3),
+      revenue: 0,
+      transactions: 0,
     }));
-    return hours;
-  }, []);
+    for (const txn of todayTransactions as Transaction[]) {
+      const h = new Date(txn.createdAt).getHours();
+      if (h >= 8 && h < 20) {
+        hours[h - 8].revenue += Number(txn.total) || 0;
+        hours[h - 8].transactions += 1;
+      }
+    }
+    return hours.map((x) => ({ ...x, revenue: Math.round(x.revenue * 100) / 100 }));
+  }, [todayTransactions]);
 
   const paymentBreakdown = useMemo(() => {
+    const s: any = dailySummary || {};
+    const total = Number(s.totalSales) || 0;
+    const pct = (v: any) => (total > 0 ? Math.round(((Number(v) || 0) / total) * 100) : 0);
     return [
-      { name: "Cash", value: 45, color: "#10B981" },
-      { name: "Card", value: 40, color: "#3B82F6" },
-      { name: "Account", value: 15, color: "#C8A661" },
+      { name: "Cash", value: pct(s.totalCashSales), color: "#10B981" },
+      { name: "Card", value: pct(s.totalCardSales), color: "#3B82F6" },
+      { name: "Account", value: pct(s.totalAccountSales), color: "#C8A661" },
     ];
-  }, []);
+  }, [dailySummary]);
 
   const serviceBreakdown = useMemo(() => {
-    return [
-      { name: "Wash & Fold", count: 45, revenue: 1250 },
-      { name: "Dry Cleaning", count: 22, revenue: 880 },
-      { name: "Pickup/Delivery", count: 18, revenue: 450 },
-      { name: "Express", count: 8, revenue: 320 },
-    ];
-  }, []);
+    const names: Record<string, string> = {
+      wash_dry_fold: "Wash & Fold",
+      dry_cleaning: "Dry Cleaning",
+      pickup_delivery: "Pickup/Delivery",
+      alterations: "Alterations",
+      self_service: "Self Service",
+    };
+    const byType = new Map<string, { name: string; count: number; revenue: number }>();
+    for (const txn of todayTransactions as Transaction[]) {
+      const key = txn.orderType || "wash_dry_fold";
+      const entry = byType.get(key) || { name: names[key] || key, count: 0, revenue: 0 };
+      entry.count += 1;
+      entry.revenue += Number(txn.total) || 0;
+      byType.set(key, entry);
+    }
+    return Array.from(byType.values()).map((e) => ({
+      ...e,
+      revenue: Math.round(e.revenue * 100) / 100,
+    }));
+  }, [todayTransactions]);
 
   return (
     <>
       <Helmet>
-        <title>POS Suite - Transaction Register | WashBizHub</title>
+        <title>POS Suite - Transaction Register | WashBizPro</title>
         <meta name="description" content="Enterprise-grade Point of Sale system for laundromat operations" />
       </Helmet>
 
@@ -1416,9 +1442,9 @@ export default function PosSuite() {
           </DialogHeader>
           <div className="space-y-4 py-4">
             {lastTransaction && (
-              <div className="border rounded-lg p-4 space-y-3">
+              <div className="border rounded-lg p-4 space-y-3 receipt-print-area">
                 <div className="text-center border-b pb-3">
-                  <p className="font-bold">WashBizHub Laundry</p>
+                  <p className="font-bold">{lastTransaction.storeName || "WashBizPro"}</p>
                   <p className="text-sm text-muted-foreground">{lastTransaction.transactionNumber}</p>
                 </div>
                 <div className="space-y-1 text-sm">
@@ -1443,9 +1469,10 @@ export default function PosSuite() {
             )}
           </div>
           <DialogFooter className="flex-col gap-2">
-            <Button 
+            <Button
               className="w-full"
               variant="outline"
+              onClick={() => window.print()}
               data-testid="button-print-receipt"
             >
               <Printer className="h-4 w-4 mr-2" />
