@@ -4,12 +4,14 @@ import { Switch, Route, Redirect } from "wouter";
 import { queryClient } from "@/lib/queryClient";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/toaster";
+import RequireAuth from "@/components/RequireAuth";
 import PosLanding from "@/pages/landing/pos-landing";
 import PosSuite from "@/pages/pos-suite";
 import POSCommandCenter from "@/pages/pos-command-center";
 import LaundryOrderPortal from "@/pages/laundry-order-portal";
 import Login from "@/pages/login";
 import Signup from "@/pages/signup";
+import Onboarding from "@/pages/onboarding";
 
 export default function App() {
   return (
@@ -21,11 +23,24 @@ export default function App() {
             <Route path="/pos-landing" component={PosLanding} />
             <Route path="/login" component={Login} />
             <Route path="/signup" component={Signup} />
-            <Route path="/pos-suite" component={PosSuite} />
+            <Route path="/onboarding">
+              <RequireAuth>
+                <Onboarding />
+              </RequireAuth>
+            </Route>
+            <Route path="/pos-suite">
+              <RequireAuth>
+                <PosSuite />
+              </RequireAuth>
+            </Route>
             <Route path="/pos">
               <Redirect to="/pos-suite" />
             </Route>
-            <Route path="/pos-command-center" component={POSCommandCenter} />
+            <Route path="/pos-command-center">
+              <RequireAuth>
+                <POSCommandCenter />
+              </RequireAuth>
+            </Route>
             <Route path="/laundry-order" component={LaundryOrderPortal} />
             <Route>
               <Redirect to="/" />

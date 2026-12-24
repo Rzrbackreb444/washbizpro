@@ -22,7 +22,9 @@ export default function Signup() {
     setError(null);
     try {
       await apiRequest("POST", "/api/auth/signup", form);
-      navigate("/pos-suite");
+      // New accounts have no store yet — the register can't work without
+      // one, so store setup is the next step, not the register itself.
+      navigate("/onboarding");
     } catch (err: any) {
       setError(err?.message?.includes("409") ? "An account with this email already exists." : "Could not create your account. Please try again.");
     } finally {

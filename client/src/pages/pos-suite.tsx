@@ -145,6 +145,8 @@ function formatTime(date: Date): string {
 
 import CardPaymentForm from "@/components/pos/CardPaymentForm";
 import WeightKeypad from "@/components/pos/WeightKeypad";
+import AppHeader from "@/components/AppHeader";
+import { Link } from "wouter";
 
 export default function PosSuite() {
   const { toast } = useToast();
@@ -172,7 +174,7 @@ export default function PosSuite() {
     quarters: 0, dimes: 0, nickels: 0, pennies: 0
   });
 
-  const { data: customers = [] } = useQuery<Customer[]>({
+  const { data: customers = [], isError: customersError, refetch: refetchCustomers } = useQuery<Customer[]>({
     queryKey: ['/api/pos/customers'],
   });
 
@@ -188,9 +190,17 @@ export default function PosSuite() {
     queryKey: ['/api/pos/summary/today'],
   });
 
-  const { data: catalog } = useQuery<{ services: RegisterService[]; taxRatePercent: number }>({
+  const {
+    data: catalog,
+    isLoading: catalogLoading,
+    isError: catalogError,
+    error: catalogErrorObj,
+    refetch: refetchCatalog,
+  } = useQuery<{ services: RegisterService[]; taxRatePercent: number }>({
     queryKey: ['/api/pos/register-catalog'],
   });
+  const catalogErrorText = catalogError ? String((catalogErrorObj as any)?.message || "") : "";
+  const catalogNoStore = catalogErrorText.includes("No laundromat associated");
   const services: RegisterService[] = catalog?.services ?? [];
   const taxRatePercent = catalog?.taxRatePercent ?? 0;
   const taxRate = taxRatePercent / 100;
@@ -438,6 +448,7 @@ export default function PosSuite() {
       </Helmet>
 
       <div className="min-h-screen bg-background">
+        <AppHeader surface="register" />
         <div className="border-b bg-card">
           <div className="max-w-7xl mx-auto px-4 py-4">
             <div className="flex items-center justify-between gap-4">
@@ -527,8 +538,41 @@ export default function PosSuite() {
                       </CardTitle>
                     </CardHeader>
                     <CardContent>
-                      {services.length === 0 && (
+                      {catalogLoading && (
                         <p className="text-sm text-muted-foreground py-4">Loading services from your store pricing…</p>
+                      )}
+                      {!catalogLoading && catalogError && catalogNoStore && (
+                        <div className="py-6 text-center space-y-3">
+                          <p className="font-medium">No store is set up yet</p>
+                          <p className="text-sm text-muted-foreground max-w-md mx-auto">
+                            The register sells from a store's pricing, and this account doesn't
+                            have a store yet. Set one up and this screen fills in.
+                          </p>
+                          <Button className="bg-[#17b3a6] hover:bg-[#0e8f84] text-white" asChild>
+                            <Link href="/onboarding">Set up your store</Link>
+                          </Button>
+                        </div>
+                      )}
+                      {!catalogLoading && catalogError && !catalogNoStore && (
+                        <div className="py-6 text-center space-y-3">
+                          <p className="font-medium">Couldn't load your services</p>
+                          <p className="text-sm text-muted-foreground">
+                            Something went wrong reaching the server — this isn't an empty price book.
+                          </p>
+                          <Button variant="outline" onClick={() => refetchCatalog()}>Retry</Button>
+                        </div>
+                      )}
+                      {!catalogLoading && !catalogError && services.length === 0 && (
+                        <div className="py-6 text-center space-y-3">
+                          <p className="font-medium">No services configured yet</p>
+                          <p className="text-sm text-muted-foreground max-w-md mx-auto">
+                            Services come from your store's wash-dry-fold pricing. Add your
+                            per-pound price and services in the Settings tab and they'll appear here.
+                          </p>
+                          <Button variant="outline" onClick={() => setActiveTab("settings")}>
+                            Open pricing settings
+                          </Button>
+                        </div>
                       )}
                       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
                         {services.map((service) => { const ServiceIcon = SERVICE_ICONS[service.id] || Package; return (
@@ -1201,7 +1245,14 @@ export default function PosSuite() {
                         </div>
                       </div>
                     ))}
-                    {(customers as Customer[]).length === 0 && (
+                    {customersError && (
+                      <div className="text-center py-12 space-y-3">
+                        <p className="font-medium">Couldn't load customers</p>
+                        <p className="text-sm text-muted-foreground">The server didn't answer — your customer list may not be empty.</p>
+                        <Button variant="outline" onClick={() => refetchCustomers()}>Retry</Button>
+                      </div>
+                    )}
+                    {!customersError && (customers as Customer[]).length === 0 && (
                       <p className="text-center text-muted-foreground py-12">
                         No customers found. Add your first customer to get started.
                       </p>
