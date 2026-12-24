@@ -76,17 +76,26 @@ import {
   Legend,
 } from "recharts";
 
-const TAX_RATE = 0.0825;
+// Register services and tax come from the server (GET /api/pos/register-catalog),
+// priced from the store's own pricing configuration. Nothing is hardcoded
+// here anymore — the server re-prices every sale from the same source.
+type RegisterService = {
+  id: string;
+  name: string;
+  unit: "lb" | "flat";
+  pricePerLb?: number;
+  price?: number;
+};
 
-const SERVICES = [
-  { id: "wash", name: "Wash", icon: Droplets, pricePerLb: 1.75, unit: "lb" },
-  { id: "dry", name: "Dry", icon: Wind, pricePerLb: 1.25, unit: "lb" },
-  { id: "fold", name: "Fold", icon: Shirt, pricePerLb: 0.75, unit: "lb" },
-  { id: "wash_dry_fold", name: "Wash & Fold", icon: Shirt, pricePerLb: 2.50, unit: "lb" },
-  { id: "pickup", name: "Pickup", icon: Truck, price: 5.00, unit: "flat" },
-  { id: "delivery", name: "Delivery", icon: Truck, price: 5.00, unit: "flat" },
-  { id: "express", name: "Express (Same Day)", icon: Clock, price: 10.00, unit: "flat" },
-];
+const SERVICE_ICONS: Record<string, typeof Droplets> = {
+  wash: Droplets,
+  dry: Wind,
+  fold: Shirt,
+  wash_dry_fold: Shirt,
+  pickup: Truck,
+  delivery: Truck,
+  express: Clock,
+};
 
 const PAYMENT_METHODS = [
   { id: "cash", name: "Cash", icon: Banknote },
@@ -177,6 +186,13 @@ export default function PosSuite() {
     queryKey: ['/api/pos/summary/today'],
   });
 
+  const { data: catalog } = useQuery<{ services: RegisterService[]; taxRatePercent: number }>({
+    queryKey: ['/api/pos/register-catalog'],
+  });
+  const services: RegisterService[] = catalog?.services ?? [];
+  const taxRatePercent = catalog?.taxRatePercent ?? 0;
+  const taxRate = taxRatePercent / 100;
+
   const filteredCustomers = useMemo(() => {
     if (!customerSearch) return [];
     const search = customerSearch.toLowerCase();
@@ -189,12 +205,12 @@ export default function PosSuite() {
 
   const cartTotals = useMemo(() => {
     const subtotal = cart.reduce((sum, item) => sum + item.subtotal, 0);
-    const tax = subtotal * TAX_RATE;
+    const tax = subtotal * taxRate;
     const total = subtotal + tax;
     return { subtotal, tax, total };
   }, [cart]);
 
-  const addToCart = (service: typeof SERVICES[0]) => {
+  const addToCart = (service: RegisterService) => {
     const weight = parseFloat(weightInput[service.id] || "0");
     const quantity = quantityInput[service.id] || 1;
     
@@ -483,8 +499,11 @@ export default function PosSuite() {
                       </CardTitle>
                     </CardHeader>
                     <CardContent>
+                      {services.length === 0 && (
+                        <p className="text-sm text-muted-foreground py-4">Loading services from your store pricing…</p>
+                      )}
                       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {SERVICES.map((service) => (
+                        {services.map((service) => { const ServiceIcon = SERVICE_ICONS[service.id] || Package; return (
                           <div 
                             key={service.id}
                             className="border rounded-lg p-4 hover-elevate cursor-pointer"
@@ -492,7 +511,7 @@ export default function PosSuite() {
                           >
                             <div className="flex items-center gap-3 mb-3">
                               <div className="h-10 w-10 rounded-lg bg-muted flex items-center justify-center">
-                                <service.icon className="h-5 w-5 text-foreground" />
+                                <ServiceIcon className="h-5 w-5 text-foreground" />
                               </div>
                               <div>
                                 <h4 className="font-semibold">{service.name}</h4>
@@ -548,7 +567,7 @@ export default function PosSuite() {
                               </Button>
                             </div>
                           </div>
-                        ))}
+                        ); })}
                       </div>
                     </CardContent>
                   </Card>
@@ -745,7 +764,7 @@ export default function PosSuite() {
                               <span>{formatCurrency(cartTotals.subtotal)}</span>
                             </div>
                             <div className="flex justify-between text-sm">
-                              <span>Tax ({(TAX_RATE * 100).toFixed(2)}%)</span>
+                              <span>Tax ({taxRatePercent.toFixed(2)}%)</span>
                               <span>{formatCurrency(cartTotals.tax)}</span>
                             </div>
                             <div className="flex justify-between font-bold text-lg">

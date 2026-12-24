@@ -5,6 +5,7 @@ import fs from "fs";
 import { setupAuth } from "./auth";
 import { registerPosRoutes } from "./pos-routes";
 import { registerPaymentRoutes } from "./payments";
+import { registerWdfRoutes } from "./wdf-routes";
 
 const app = express();
 
@@ -18,6 +19,7 @@ app.use(express.urlencoded({ extended: false }));
 setupAuth(app);
 registerPosRoutes(app);
 registerPaymentRoutes(app);
+registerWdfRoutes(app);
 
 app.get("/api/health", (_req, res) => {
   res.json({ ok: true, service: "washbizpro" });
