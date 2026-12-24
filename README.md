@@ -33,7 +33,13 @@ npm install
 npm run db:push        # sync Drizzle schema to Postgres
 npm run dev            # API + Vite middleware on :5000
 npm run check          # strict TypeScript check (tsc)
-npm test               # Vitest suite (9 test files, 55 tests)
+npm test               # Vitest suite (10 test files, 64 tests)
 npm run build          # production client + server bundle (dist/)
 npm start              # run production server
 ```
+
+## Going Live Checklist
+
+- **Order-tracking texts need Twilio.** Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM_NUMBER`. Without them the storefront order tracker is switched off in production (it answers 503), because the 6-digit code must only ever reach the customer's phone. In development the code is shown on screen as a preview.
+- **Password reset has no email delivery yet.** `/api/auth/forgot-password` creates a 1-hour token, but nothing sends it in production. Until an email provider is wired in, reset a password by hand or run the flow in development, where the token is returned for testing.
+- **Public endpoints are rate limited in memory** (`server/rate-limit.ts`): tracking-code requests, locker PIN attempts, B2B quote requests and marketing sign-ups. The counters are per server process.

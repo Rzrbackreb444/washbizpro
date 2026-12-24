@@ -9,7 +9,7 @@
 
 import type { Express, Request, Response, NextFunction } from "express";
 import { db } from "./db";
-import { calculateWdfPrice, resolvePricingConfig, computeCartTotals, getRegisterServices } from "./pricing";
+import { calculateWdfPrice, resolvePricingConfig, splitStoredPricingJson, computeCartTotals, getRegisterServices } from "./pricing";
 import { awardLoyaltyForTransaction } from "./loyalty";
 import { getOpenAI, AI_MODEL, AI_NOT_CONFIGURED_ERROR } from "./ai";
 import { tierLevel, canonicalTier, TIER_PRICES, type TierName } from "./tiers";
@@ -637,17 +637,33 @@ export function registerPosRoutes(app: Express) {
         return res.status(403).json({ error: "Access denied to this laundromat" });
       }
       
+      // The same JSON column also holds the website builder's config (leads,
+      // subscribers) and the smart locker bank. Saving pricing must not wipe
+      // or overwrite them, so keep whatever the database holds for those
+      // keys and take only pricing keys from the request.
+      const [existing] = await db
+        .select({ wdfPricingConfig: laundromats.wdfPricingConfig })
+        .from(laundromats)
+        .where(eq(laundromats.id, laundromatId));
+
+      if (!existing) {
+        return res.status(404).json({ error: "Laundromat not found" });
+      }
+
+      const { extras } = splitStoredPricingJson(existing.wdfPricingConfig);
+      const { pricing } = splitStoredPricingJson(pricingConfig);
+
       const [updated] = await db
         .update(laundromats)
-        .set({ wdfPricingConfig: pricingConfig })
+        .set({ wdfPricingConfig: { ...pricing, ...extras } })
         .where(eq(laundromats.id, laundromatId))
         .returning();
-      
+
       if (!updated) {
         return res.status(404).json({ error: "Laundromat not found" });
       }
-      
-      res.json({ success: true, pricingConfig: updated.wdfPricingConfig });
+
+      res.json({ success: true, pricingConfig: splitStoredPricingJson(updated.wdfPricingConfig).pricing });
     } catch (error) {
       console.error("Error updating pricing config:", error);
       res.status(500).json({ error: "Failed to update pricing configuration" });

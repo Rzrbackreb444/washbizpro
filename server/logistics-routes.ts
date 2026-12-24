@@ -4,6 +4,7 @@ import { eq, inArray, asc } from "drizzle-orm";
 import { db } from "./db";
 import { laundromats, routes, routeStops, posTransactions } from "@shared/schema";
 import { calculateRouteDensity } from "./pricing";
+import { retryAfterSeconds, recordHit, clientIp } from "./rate-limit";
 
 /**
  * Zero-Rebill CVRPTW + 2-Opt Route Optimizer, Hybrid Fleet vs. Gig Courier
@@ -548,9 +549,23 @@ export function registerLogisticsRoutes(app: Express) {
       const [store] = await db.select().from(laundromats).where(eq(laundromats.id, String(laundromatId)));
       if (!store) return res.status(404).json({ error: "Store not found" });
 
+      // A 6-digit PIN on a no-login endpoint can be guessed by trying them
+      // all, and a hit releases someone else's laundry. Only wrong PINs are
+      // counted, so a busy kiosk with correct PINs is never slowed down:
+      // 5 wrong tries per caller, 30 per store, in any 15 minutes.
+      const callerKey = `locker-unlock:${store.id}:${clientIp(req)}`;
+      const storeKey = `locker-unlock:${store.id}`;
+      const wait = retryAfterSeconds(callerKey, 5) || retryAfterSeconds(storeKey, 30);
+      if (wait > 0) {
+        res.setHeader("Retry-After", String(wait));
+        return res.status(429).json({ error: "Too many wrong PINs. Please wait a few minutes or ask the store for help." });
+      }
+
       const lockers = resolveLockers(store);
       const match = lockers.find((d) => d.status === "occupied_ready" && d.pinCode === cleanPin);
       if (!match) {
+        recordHit(callerKey, 15 * 60 * 1000);
+        recordHit(storeKey, 15 * 60 * 1000);
         return res.status(401).json({ error: "Invalid or expired locker PIN" });
       }
 

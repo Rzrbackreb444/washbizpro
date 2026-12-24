@@ -4,6 +4,7 @@ import { eq, desc } from "drizzle-orm";
 import { db } from "./db";
 import { laundromats, posTransactions, householdAccounts } from "@shared/schema";
 import { resolvePricingConfig } from "./pricing";
+import { takeAttempt, clientIp } from "./rate-limit";
 
 /**
  * Full-Stack 7-Archetype Website Builder, Public Storefront API,
@@ -513,10 +514,23 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
       const validIds = new Set(WEBSITE_TEMPLATES.map((t) => t.id));
       const archetypeId = validIds.has(incoming.archetypeId) ? incoming.archetypeId : currentWeb.archetypeId;
 
+      // A slug is a public address (/site/:slug). One store must not be able
+      // to claim an address another store is already published under.
+      const nextSlug = incoming.slug ? slugify(String(incoming.slug)) : currentWeb.slug;
+      if (nextSlug !== currentWeb.slug) {
+        const everyStore = await deps.loadAllStores();
+        const taken = everyStore.some(
+          (s) => s.id !== store.id && (s.id === nextSlug || resolveWebsiteConfig(s).slug.toLowerCase() === nextSlug)
+        );
+        if (taken) {
+          return res.status(409).json({ error: "That web address is already taken. Please choose another." });
+        }
+      }
+
       const updatedWeb: StoreWebsiteConfig = {
         ...currentWeb,
         ...incoming,
-        slug: incoming.slug ? slugify(String(incoming.slug)) : currentWeb.slug,
+        slug: nextSlug,
         archetypeId,
         serviceZipCodes: Array.isArray(incoming.serviceZipCodes)
           ? incoming.serviceZipCodes.map((z: unknown) => String(z).trim()).filter(Boolean)
@@ -665,8 +679,18 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
       const store = await findStoreBySlugOrId(String(laundromatId), deps.loadAllStores);
       if (!store) return res.status(404).json({ error: "Store not found" });
 
-      const code = String(crypto.randomInt(100000, 999999));
+      // Each request can text a real phone at the store's expense, so cap
+      // how often one phone and one caller can ask for a code.
       const key = `${store.id}:${cleanPhone}`;
+      const wait =
+        takeAttempt(`otp-request:phone:${key}`, 3, 10 * 60 * 1000) ||
+        takeAttempt(`otp-request:ip:${clientIp(req)}`, 10, 10 * 60 * 1000);
+      if (wait > 0) {
+        res.setHeader("Retry-After", String(wait));
+        return res.status(429).json({ error: "Too many code requests. Please wait a few minutes and try again." });
+      }
+
+      const code = String(crypto.randomInt(100000, 999999));
       otpChallenges.set(key, {
         codeHash: hashOtp(cleanPhone, store.id, code),
         expiresAt: Date.now() + 10 * 60 * 1000,
@@ -678,10 +702,21 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
         `${store.name}: Your WashBizPro order tracking code is ${code} (expires in 10 min).`
       );
 
+      // The code is what proves the caller holds the phone. Handing it back
+      // in the response would let anyone read any customer's orders by
+      // typing their number, so on a live site it only ever travels by SMS.
+      // Outside production the code is returned so the tracker can be tried
+      // without a Twilio account.
+      if (!smsSent && process.env.NODE_ENV === "production") {
+        otpChallenges.delete(key);
+        return res.status(503).json({
+          error: "Text-message order tracking isn't available right now. Please call the store for your order status.",
+        });
+      }
+
       return res.json({
         ok: true,
         deliveryChannel: smsSent ? "sms_twilio" : "demo_preview",
-        // Returned ONLY when live Twilio env vars are not configured so operators/demos work out-of-the-box
         ...(smsSent ? {} : { demoCode: code }),
         expiresInSeconds: 600,
       });
@@ -756,6 +791,14 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
     try {
       const store = await findStoreBySlugOrId(req.params.slugOrId, deps.loadAllStores);
       if (!store) return res.status(404).json({ error: "Store not found" });
+
+      // Public form that writes to the store's lead list (capped at 200):
+      // without a limit one caller could flood it and push real leads out.
+      const wait = takeAttempt(`b2b-quote:${store.id}:${clientIp(req)}`, 5, 10 * 60 * 1000);
+      if (wait > 0) {
+        res.setHeader("Retry-After", String(wait));
+        return res.status(429).json({ error: "Too many quote requests. Please wait a few minutes and try again." });
+      }
 
       const {
         businessName,
@@ -872,6 +915,14 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
     try {
       const store = await findStoreBySlugOrId(req.params.slugOrId, deps.loadAllStores);
       if (!store) return res.status(404).json({ error: "Store not found" });
+
+      // Generous on purpose: the counter QR sign means many customers can
+      // sign up from the store's one shared Wi-Fi address.
+      const wait = takeAttempt(`subscribe:${store.id}:${clientIp(req)}`, 30, 10 * 60 * 1000);
+      if (wait > 0) {
+        res.setHeader("Retry-After", String(wait));
+        return res.status(429).json({ error: "Too many sign-ups from this device. Please wait a few minutes and try again." });
+      }
 
       const email = String(req.body?.email || "").trim().toLowerCase();
       const phone = String(req.body?.phone || "").trim();

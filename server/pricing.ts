@@ -170,10 +170,35 @@ export const DEFAULT_PRICING_CONFIG = {
   taxRate: 8.25,
 };
 
-/** Merge a store's stored config over the defaults. */
+/**
+ * Other modules park their own state on the same laundromats.wdfPricingConfig
+ * JSON column: the website builder (B2B leads and marketing subscribers, with
+ * names, phones and emails) and the smart locker bank (customer phones and
+ * live pickup PINs). None of that is pricing, and pricing is returned by
+ * public, no-login endpoints, so it must never ride along.
+ */
+export const NON_PRICING_CONFIG_KEYS = ["websiteConfig", "smartLockers"] as const;
+
+/** Split the stored JSON into the pricing part and the other modules' part. */
+export function splitStoredPricingJson(stored: unknown): {
+  pricing: Record<string, unknown>;
+  extras: Record<string, unknown>;
+} {
+  const pricing: Record<string, unknown> = {};
+  const extras: Record<string, unknown> = {};
+  if (stored && typeof stored === "object" && !Array.isArray(stored)) {
+    for (const [key, value] of Object.entries(stored as Record<string, unknown>)) {
+      if ((NON_PRICING_CONFIG_KEYS as readonly string[]).includes(key)) extras[key] = value;
+      else pricing[key] = value;
+    }
+  }
+  return { pricing, extras };
+}
+
+/** Merge a store's stored pricing over the defaults (pricing keys only). */
 export function resolvePricingConfig(laundromat: { wdfPricingConfig?: unknown } | null | undefined): any {
   if (laundromat?.wdfPricingConfig) {
-    return { ...DEFAULT_PRICING_CONFIG, ...(laundromat.wdfPricingConfig as object) };
+    return { ...DEFAULT_PRICING_CONFIG, ...splitStoredPricingJson(laundromat.wdfPricingConfig).pricing };
   }
   return { ...DEFAULT_PRICING_CONFIG };
 }
