@@ -6,6 +6,7 @@ import { laundromats, routes, routeStops, posTransactions } from "@shared/schema
 import { calculateRouteDensity } from "./pricing";
 import { retryAfterSeconds, recordHit, clientIp } from "./rate-limit";
 import { geocodeUsAddress, storedCoordinates, locateStops } from "./geocode";
+import { withStoreLock } from "./store-lock";
 
 /**
  * Zero-Rebill CVRPTW + 2-Opt Route Optimizer, Hybrid Fleet vs. Gig Courier
@@ -468,7 +469,7 @@ export function registerLogisticsRoutes(app: Express) {
         `[${new Date().toISOString()}] Outcome: ${outcome}`,
         barcodeScanned ? "BarcodeVerified:YES" : null,
         gateCode ? `Gate:${gateCode}` : null,
-        photoProofNote ? `Proof:${photoProofNote}` : null,
+        photoProofNote ? `Note:${String(photoProofNote).slice(0, 300)}` : null,
       ]
         .filter(Boolean)
         .join(" | ");
@@ -479,7 +480,8 @@ export function registerLogisticsRoutes(app: Express) {
           status,
           actualArrival: stop.actualArrival || new Date(),
           completedAt: status === "completed" || status === "failed" ? new Date() : null,
-          photoUrls: photoProofNote ? [...(stop.photoUrls || []), String(photoProofNote)] : stop.photoUrls,
+          // photoUrls is for stored photos only. There is no photo upload yet,
+          // so a typed note is kept in the notes trail and never filed as a photo.
           notes: [stop.notes, auditStamp].filter(Boolean).join("\n"),
         })
         .where(eq(routeStops.id, stop.id))
@@ -488,7 +490,11 @@ export function registerLogisticsRoutes(app: Express) {
       return res.json({
         ok: true,
         stop: updated,
-        dryRunProtected: outcome === "no_show_nothing_to_pickup" && !!photoProofNote,
+        // A typed note is not photo evidence, so a no-show is reported as
+        // logged (time, outcome and note are on the stop), not as protected.
+        noShowLogged: outcome === "no_show_nothing_to_pickup",
+        photoOnFile: Array.isArray(updated.photoUrls) && updated.photoUrls.length > 0,
+        dryRunProtected: false,
       });
     } catch (error) {
       console.error("Driver stop completion failed:", error);
@@ -529,44 +535,50 @@ export function registerLogisticsRoutes(app: Express) {
         return res.status(400).json({ error: "Valid doorNumber (1–12) and transactionNumber are required" });
       }
 
-      // A door that already holds an order keeps it: assigning over it would
-      // replace that customer's PIN and strand their laundry behind a code
-      // nobody has. The first order has to be picked up (or the door freed)
-      // before the door can be used again.
-      const currentDoors = resolveLockers(store);
-      const targetDoor = currentDoors.find((door) => door.doorNumber === doorNumber);
-      if (!targetDoor) {
-        return res.status(404).json({ error: `Locker #${doorNumber} does not exist` });
-      }
-      if (targetDoor.status !== "available") {
-        return res.status(409).json({
-          error: `Locker #${doorNumber} already holds order ${targetDoor.transactionNumber || "(unknown)"}. Pick an empty locker.`,
-          code: "locker_occupied",
-        });
-      }
-
+      // Read, check and write under the store lock, from a fresh copy of
+      // the row: two assignments arriving together must not both see the
+      // door as empty, and a pricing or website save in between must not be
+      // overwritten.
       const pinCode = String(crypto.randomInt(100000, 999999));
-      const lockers = currentDoors.map((door) =>
-        door.doorNumber === doorNumber
-          ? {
-              ...door,
-              status: "occupied_ready" as const,
-              transactionId: req.body?.transactionId ? String(req.body.transactionId) : null,
-              transactionNumber,
-              customerPhone: customerPhone || null,
-              pinCode,
-              updatedAt: new Date().toISOString(),
-            }
-          : door
-      );
-
-      const existingJson = (store.wdfPricingConfig && typeof store.wdfPricingConfig === "object")
-        ? store.wdfPricingConfig
-        : {};
-      await db
-        .update(laundromats)
-        .set({ wdfPricingConfig: { ...existingJson, smartLockers: lockers } })
-        .where(eq(laundromats.id, store.id));
+      const outcome = await withStoreLock(store.id, async () => {
+        const [fresh] = await db.select().from(laundromats).where(eq(laundromats.id, store.id));
+        if (!fresh) return { status: 404 as const, error: "Store not found" };
+        const currentDoors = resolveLockers(fresh);
+        const targetDoor = currentDoors.find((door) => door.doorNumber === doorNumber);
+        if (!targetDoor) return { status: 404 as const, error: `Locker #${doorNumber} does not exist` };
+        // A door that already holds an order keeps it: assigning over it
+        // would replace that customer's PIN and strand their laundry behind
+        // a code nobody has.
+        if (targetDoor.status !== "available") {
+          return {
+            status: 409 as const,
+            error: `Locker #${doorNumber} already holds order ${targetDoor.transactionNumber || "(unknown)"}. Pick an empty locker.`,
+          };
+        }
+        const lockers = currentDoors.map((door) =>
+          door.doorNumber === doorNumber
+            ? {
+                ...door,
+                status: "occupied_ready" as const,
+                transactionId: req.body?.transactionId ? String(req.body.transactionId) : null,
+                transactionNumber,
+                customerPhone: customerPhone || null,
+                pinCode,
+                updatedAt: new Date().toISOString(),
+              }
+            : door
+        );
+        const existingJson =
+          fresh.wdfPricingConfig && typeof fresh.wdfPricingConfig === "object" ? fresh.wdfPricingConfig : {};
+        await db
+          .update(laundromats)
+          .set({ wdfPricingConfig: { ...existingJson, smartLockers: lockers } })
+          .where(eq(laundromats.id, fresh.id));
+        return { status: 200 as const, error: null };
+      });
+      if (outcome.status !== 200) {
+        return res.status(outcome.status).json({ error: outcome.error });
+      }
 
       return res.json({
         ok: true,
@@ -603,35 +615,38 @@ export function registerLogisticsRoutes(app: Express) {
         return res.status(429).json({ error: "Too many wrong PINs. Please wait a few minutes or ask the store for help." });
       }
 
-      const lockers = resolveLockers(store);
-      const match = lockers.find((d) => d.status === "occupied_ready" && d.pinCode === cleanPin);
+      const match = await withStoreLock(store.id, async () => {
+        const [fresh] = await db.select().from(laundromats).where(eq(laundromats.id, store.id));
+        if (!fresh) return null;
+        const lockers = resolveLockers(fresh);
+        const found = lockers.find((d) => d.status === "occupied_ready" && d.pinCode === cleanPin);
+        if (!found) return null;
+        const nextLockers = lockers.map((d) =>
+          d.doorNumber === found.doorNumber
+            ? {
+                ...d,
+                status: "available" as const,
+                transactionId: null,
+                transactionNumber: null,
+                customerPhone: null,
+                pinCode: null,
+                updatedAt: new Date().toISOString(),
+              }
+            : d
+        );
+        const existingJson =
+          fresh.wdfPricingConfig && typeof fresh.wdfPricingConfig === "object" ? fresh.wdfPricingConfig : {};
+        await db
+          .update(laundromats)
+          .set({ wdfPricingConfig: { ...existingJson, smartLockers: nextLockers } })
+          .where(eq(laundromats.id, fresh.id));
+        return found;
+      });
       if (!match) {
         recordHit(callerKey, 15 * 60 * 1000);
         recordHit(storeKey, 15 * 60 * 1000);
         return res.status(401).json({ error: "Invalid or expired locker PIN" });
       }
-
-      const nextLockers = lockers.map((d) =>
-        d.doorNumber === match.doorNumber
-          ? {
-              ...d,
-              status: "available" as const,
-              transactionId: null,
-              transactionNumber: null,
-              customerPhone: null,
-              pinCode: null,
-              updatedAt: new Date().toISOString(),
-            }
-          : d
-      );
-
-      const existingJson = (store.wdfPricingConfig && typeof store.wdfPricingConfig === "object")
-        ? store.wdfPricingConfig
-        : {};
-      await db
-        .update(laundromats)
-        .set({ wdfPricingConfig: { ...existingJson, smartLockers: nextLockers } })
-        .where(eq(laundromats.id, store.id));
 
       if (match.transactionId) {
         await db

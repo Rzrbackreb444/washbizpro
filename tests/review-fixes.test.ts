@@ -1,7 +1,13 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
 import express from "express";
 import type { Server } from "http";
-import { registerWebsiteRoutes, type WebsiteRoutesDeps } from "../server/website-routes";
+import {
+  registerWebsiteRoutes,
+  otpChallengeCount,
+  seedOtpChallengeForTest,
+  type WebsiteRoutesDeps,
+} from "../server/website-routes";
+import { withStoreLock } from "../server/store-lock";
 import { registerAuthRoutes } from "../server/auth";
 import { takeAttempt, resetRateLimits, rateLimitBucketCount } from "../server/rate-limit";
 import { toE164Us, sendSms, sendEmail, publicBaseUrl, smsConfigured, emailConfigured } from "../server/notify";
@@ -21,6 +27,22 @@ const store: any = {
   wdfPricingConfig: { standardPricePerPound: 1.85, websiteConfig: { slug: "river-valley" } },
 };
 
+// Two different owners' stores with the same name and city: same default slug.
+const twin = (id: string): any => ({
+  id,
+  userId: `owner-of-${id}`,
+  name: "Sudsy Corner",
+  address: "10 Main St",
+  city: "Rogers",
+  state: "AR",
+  zipCode: "72756",
+  phone: "479-555-0111",
+  wdfPricingConfig: null,
+});
+const twinX = twin("twin-x");
+const twinY = twin("twin-y");
+const allStores = [store, twinX, twinY];
+
 let server: Server;
 let base: string;
 const realFetch = globalThis.fetch;
@@ -39,14 +61,19 @@ beforeAll(async () => {
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => {
-    if (req.headers["x-test-op"]) (req as any).user = { claims: { sub: "owner-a" } };
+    const op = req.headers["x-test-op"];
+    if (op) (req as any).user = { claims: { sub: op === "1" ? "owner-a" : String(op) } };
     next();
   });
   const deps: WebsiteRoutesDeps = {
-    loadAllStores: async () => [store],
-    loadUserStores: async () => [store],
-    saveStorePricingJson: async (_id, nextJson) => {
-      store.wdfPricingConfig = nextJson;
+    loadAllStores: async () => allStores,
+    loadUserStores: async (userId) => allStores.filter((s) => s.userId === userId),
+    // A real save takes time. The pause is what lets overlapping requests
+    // interleave, which is exactly the case the store lock has to survive.
+    saveStorePricingJson: async (id, nextJson) => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      const target = allStores.find((s) => s.id === id);
+      if (target) target.wdfPricingConfig = nextJson;
     },
     loadStoreOrders: async () => [],
     createCommercialAccount: async (acc) => acc,
@@ -227,5 +254,90 @@ describe("route stops are placed from real coordinates or not at all", () => {
     expect(located.get("s1")).toEqual({ lat: 35.34, lng: -94.39 });
     expect(Array.from(newlyGeocoded.keys())).toEqual(["s2"]);
     expect(missing.map((m) => m.id)).toEqual(["s3"]);
+  });
+});
+
+// ---- Second review round ----
+
+describe("a new storefront publishes no review claims of its own", () => {
+  it("defaults to no rating, no testimonials and no AggregateRating markup", async () => {
+    const res = await realFetch(`${base}/api/public/site/twin-x`);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.website.googleRating).toBe(0);
+    expect(body.website.googleReviewCount).toBe(0);
+    expect(body.website.featuredReviews).toEqual([]);
+    expect(body.schemas.localBusinessSchema.aggregateRating).toBeUndefined();
+    expect(JSON.stringify(body)).not.toContain("Verified Local Customer");
+  });
+});
+
+describe("writes to one store's saved config do not overwrite each other", () => {
+  it("keeps every sign-up when ten arrive at the same moment", async () => {
+    const results = await Promise.all(
+      Array.from({ length: 10 }, (_, i) =>
+        post("/api/public/site/river-valley/subscribe", { email: `c${i}@example.com` })
+      )
+    );
+    expect(results.map((r) => r.status)).toEqual(Array(10).fill(201));
+    const saved = store.wdfPricingConfig.websiteConfig.subscribers.filter((s: any) => /^c\d@example\.com$/.test(s.email));
+    expect(saved).toHaveLength(10);
+  });
+
+  it("runs locked sections one at a time per store, and keeps going after a failure", async () => {
+    const order: string[] = [];
+    const slow = withStoreLock("s", async () => {
+      order.push("a-start");
+      await new Promise((resolve) => setTimeout(resolve, 15));
+      order.push("a-end");
+    });
+    const failing = withStoreLock("s", async () => {
+      order.push("b");
+      throw new Error("boom");
+    });
+    const after = withStoreLock("s", async () => {
+      order.push("c");
+      return "done";
+    });
+    const other = withStoreLock("t", async () => order.push("other-store"));
+    await expect(failing).rejects.toThrow("boom");
+    await Promise.all([slow, after, other]);
+    expect(order.filter((step) => step !== "other-store")).toEqual(["a-start", "a-end", "b", "c"]);
+    expect(order.indexOf("other-store")).toBeLessThan(order.indexOf("a-end"));
+    expect(await after).toBe("done");
+  });
+});
+
+describe("two stores with the same name and city", () => {
+  const publish = (owner: string, id: string) =>
+    realFetch(`${base}/api/website/config`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", "x-test-op": owner },
+      body: JSON.stringify({ laundromatId: id, config: {} }),
+    });
+
+  it("cannot both publish the shared default address; the first one keeps it", async () => {
+    const first = await publish("owner-of-twin-x", "twin-x");
+    expect(first.status).toBe(200);
+    expect((await first.json()).publicUrl).toBe("/site/sudsy-corner-rogers");
+
+    const second = await publish("owner-of-twin-y", "twin-y");
+    expect(second.status).toBe(409);
+
+    const page = await (await realFetch(`${base}/api/public/site/sudsy-corner-rogers`)).json();
+    expect(page.store.id).toBe("twin-x");
+
+    // The first store can keep saving its own page.
+    expect((await publish("owner-of-twin-x", "twin-x")).status).toBe(200);
+  });
+});
+
+describe("tracking-code challenges do not pile up", () => {
+  it("drops expired challenges when new ones are requested", async () => {
+    for (let i = 0; i < 600; i++) seedOtpChallengeForTest(`store-a:expired-${i}`, Date.now() - 1000);
+    expect(otpChallengeCount()).toBeGreaterThanOrEqual(600);
+    const res = await post("/api/portal/track/request-otp", { laundromatId: "store-a", phone: "479-555-0142" });
+    expect(res.status).toBe(200);
+    expect(otpChallengeCount()).toBeLessThan(50);
   });
 });

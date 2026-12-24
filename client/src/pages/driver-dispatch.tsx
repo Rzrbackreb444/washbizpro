@@ -40,8 +40,8 @@ export default function DriverDispatchPage() {
   const [optResult, setOptResult] = useState<any>(null);
 
   // Driver Curb Controls
-  const [barcodeScanned, setBarcodeScanned] = useState(true);
-  const [photoNote, setPhotoNote] = useState("Porch pickup photo captured");
+  const [barcodeScanned, setBarcodeScanned] = useState(false);
+  const [photoNote, setPhotoNote] = useState("");
 
   // Smart Locker Assignment
   const [doorNum, setDoorNum] = useState("1");
@@ -56,7 +56,10 @@ export default function DriverDispatchPage() {
   });
   // A route belongs to a store, so the create call has to say which one.
   const { data: storeList } = useQuery<any[]>({ queryKey: ["/api/stores"] });
-  const storeId: string | undefined = storeList?.[0]?.id;
+  const [chosenStoreId, setChosenStoreId] = useState<string>("");
+  // With several locations the dispatcher picks which store the route is for.
+  const storeId: string | undefined =
+    storeList?.find((s) => s.id === chosenStoreId)?.id || storeList?.[0]?.id;
 
   // apiRequest throws "<status>: <body>"; show the server's own sentence.
   const errorText = (err: unknown) => {
@@ -123,10 +126,19 @@ export default function DriverDispatchPage() {
     onSuccess: (data) => {
       setOptResult(data.optimization);
       queryClient.invalidateQueries({ queryKey: ["/api/pos/logistics/driver/manifest"] });
-      toast({
-        title: "CVRPTW + 2-Opt Optimization Complete",
-        description: `${data.optimization.totalMiles} mi · ${data.optimization.estimatedDurationMinutes} min · $0 external API re-bill fee.`,
-      });
+      if (data.optimization.capacityExceeded) {
+        // The stop order is saved, but this load does not fit the van.
+        toast({
+          title: "Route is over van capacity",
+          description: `Peak load is ${data.optimization.maxVanLoadLbs} lb. Move stops to another route before dispatching.`,
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "CVRPTW + 2-Opt Optimization Complete",
+          description: `${data.optimization.totalMiles} mi · ${data.optimization.estimatedDurationMinutes} min · $0 external API re-bill fee.`,
+        });
+      }
     },
     onError: (err) => toast({ title: "Route not optimized", description: errorText(err), variant: "destructive" }),
   });
@@ -149,10 +161,10 @@ export default function DriverDispatchPage() {
     onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ["/api/pos/logistics/driver/manifest"] });
       toast({
-        title: res.dryRunProtected
-          ? "Dry-Run Protected ('Nothing to Pickup' Logged)"
-          : "Driver Stop Updated",
-        description: "Timestamped proof saved to route stop history.",
+        title: res.noShowLogged ? "No-show logged ('Nothing to Pickup')" : "Driver Stop Updated",
+        description: res.noShowLogged
+          ? "Time and note saved to the stop's history. No photo is attached."
+          : "Saved to the stop's history with a timestamp.",
       });
     },
   });
@@ -220,6 +232,23 @@ export default function DriverDispatchPage() {
                     <CardTitle className="text-base">1. Create or Select Route</CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-3">
+                    {(storeList?.length || 0) > 1 && (
+                      <div>
+                        <Label className="text-xs">Store for this route</Label>
+                        <select
+                          value={storeId || ""}
+                          onChange={(e) => setChosenStoreId(e.target.value)}
+                          className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                          data-testid="select-route-store"
+                        >
+                          {storeList!.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
                     <div className="flex gap-2">
                       <Input
                         value={routeName}
@@ -342,7 +371,16 @@ export default function DriverDispatchPage() {
                     <Card>
                       <CardContent className="p-3.5">
                         <div className="text-[11px] text-muted-foreground">Peak Van Load</div>
-                        <div className="text-xl font-bold font-mono">{optResult.maxVanLoadLbs} lb</div>
+                        <div
+                          className={`text-xl font-bold font-mono ${optResult.capacityExceeded ? "text-red-600" : ""}`}
+                        >
+                          {optResult.maxVanLoadLbs} lb
+                        </div>
+                        {optResult.capacityExceeded && (
+                          <div className="text-[11px] font-semibold text-red-600">
+                            Over van capacity. Split this route before dispatch.
+                          </div>
+                        )}
                       </CardContent>
                     </Card>
                   </div>
@@ -410,7 +448,7 @@ export default function DriverDispatchPage() {
               <CardHeader>
                 <CardTitle className="text-base">Mobile Driver Curb Execution</CardTitle>
                 <CardDescription>
-                  Scan bag barcodes onto the van, capture porch delivery photos, or log timestamped "Nothing to Pickup" proof to defend dry-run fees.
+                  Mark bags loaded, complete stops, or log a timestamped "Nothing to Pickup" no-show with a note. Photo upload is not available yet, so a no-show is recorded with time and note only.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -428,7 +466,7 @@ export default function DriverDispatchPage() {
                     <Input
                       value={photoNote}
                       onChange={(e) => setPhotoNote(e.target.value)}
-                      placeholder="Photo proof note / timestamp"
+                      placeholder="Note for this stop (what you saw, gate code, time)"
                       className="h-8 text-xs bg-white"
                     />
                   </div>

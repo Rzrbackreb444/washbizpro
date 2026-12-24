@@ -33,7 +33,7 @@ npm install
 npm run db:push        # sync Drizzle schema to Postgres
 npm run dev            # API + Vite middleware on :3000
 npm run check          # strict TypeScript check (tsc)
-npm test               # Vitest suite (11 test files, 76 tests)
+npm test               # Vitest suite (11 test files, 81 tests)
 npm run build          # production client + server bundle (dist/)
 npm start              # run production server
 ```
@@ -45,4 +45,6 @@ npm start              # run production server
 - **Set `PUBLIC_BASE_URL`** to the site's own address (for example `https://washbizpro.com`). It is used for the links inside those emails and texts.
 - **Double opt-in is real.** A marketing sign-up is stored as unconfirmed until the person follows the link sent to them. The win-back screen shows confirmed and unconfirmed counts separately.
 - **Route optimization uses real map positions.** Stop and store addresses are looked up with the free US Census geocoder (US street addresses, no key). If an address cannot be found, the optimizer names it and stops instead of guessing.
+- **Reviews are yours to enter.** A new storefront shows no Google rating and no testimonials. Enter your own rating and review count in the Website Builder; with a count of 0 nothing is shown and no rating markup is published.
+- **No-show records are a time and a note.** There is no photo upload yet, so a "Nothing to Pickup" stop is logged, not photo-proven.
 - **Public endpoints are rate limited in memory** (`server/rate-limit.ts`): tracking-code requests, locker PIN attempts, B2B quote requests and marketing sign-ups. The counters are per server process.

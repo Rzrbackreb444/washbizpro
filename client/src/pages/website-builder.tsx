@@ -297,6 +297,45 @@ export default function WebsiteBuilderPage() {
                         className="h-8 text-xs mt-1"
                       />
                     </div>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <Label className="text-xs">Google Rating (0 to 5)</Label>
+                        <Input
+                          type="number"
+                          min={0}
+                          max={5}
+                          step={0.1}
+                          value={activeConfig.googleRating ?? 0}
+                          onChange={(e) =>
+                            setDraft({
+                              ...activeConfig,
+                              googleRating: Math.min(5, Math.max(0, Number(e.target.value) || 0)),
+                            })
+                          }
+                          className="h-8 text-xs mt-1"
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs">Google Review Count</Label>
+                        <Input
+                          type="number"
+                          min={0}
+                          step={1}
+                          value={activeConfig.googleReviewCount ?? 0}
+                          onChange={(e) =>
+                            setDraft({
+                              ...activeConfig,
+                              googleReviewCount: Math.max(0, Math.floor(Number(e.target.value) || 0)),
+                            })
+                          }
+                          className="h-8 text-xs mt-1"
+                        />
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      Enter the numbers shown on your own Google Business Profile. Leave the count at 0 and no
+                      rating is shown on your site.
+                    </p>
                     <div>
                       <Label className="text-xs">In-House Route ZIP Polygons (comma-separated)</Label>
                       <Input
@@ -427,12 +466,14 @@ export default function WebsiteBuilderPage() {
                           </div>
                           <div className="text-xs text-muted-foreground">{cfgData?.address}</div>
                         </div>
-                        <Badge
-                          style={{ backgroundColor: activeConfig.accentColor }}
-                          className="text-white"
-                        >
-                          ★ {activeConfig.googleRating} ({activeConfig.googleReviewCount})
-                        </Badge>
+                        {Number(activeConfig.googleReviewCount) > 0 && (
+                          <Badge
+                            style={{ backgroundColor: activeConfig.accentColor }}
+                            className="text-white"
+                          >
+                            ★ {activeConfig.googleRating} ({activeConfig.googleReviewCount})
+                          </Badge>
+                        )}
                       </div>
 
                       {activeTpl && (

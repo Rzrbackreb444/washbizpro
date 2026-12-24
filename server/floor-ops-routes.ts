@@ -412,8 +412,12 @@ export function registerFloorOpsRoutes(app: Express) {
       const monthlyUtilities = Math.max(0, Number(req.query.monthlyUtilities || 3600));
       const loadedLaborRatioWdf = Math.min(0.85, Math.max(0.2, Number(req.query.wdfLaborRatio || 0.42)));
 
+      // Self-serve revenue comes in through monthlySelfServe. A self-service
+      // ticket rung up at the register belongs to that side, so it is left
+      // out here; counting it in both would inflate revenue, SDE and value.
+      const isWdfOrPud = (o: { orderType: string }) => o.orderType !== "self_service";
       const paidWdfTotal = orders
-        .filter((o) => o.paymentStatus === "paid")
+        .filter((o) => o.paymentStatus === "paid" && isWdfOrPud(o))
         .reduce((s, o) => s + Number(o.total || 0), 0);
 
       // Use trailing 30-day POS run-rate (or fallback floor if brand new store)
@@ -422,6 +426,7 @@ export function registerFloorOpsRoutes(app: Express) {
         .filter(
           (o) =>
             o.paymentStatus === "paid" &&
+            isWdfOrPud(o) &&
             o.createdAt &&
             now - new Date(o.createdAt).getTime() <= 30 * 24 * 60 * 60 * 1000
         )

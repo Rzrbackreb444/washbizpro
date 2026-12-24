@@ -5,6 +5,7 @@ import { db } from "./db";
 import { laundromats, posTransactions, householdAccounts } from "@shared/schema";
 import { resolvePricingConfig } from "./pricing";
 import { takeAttempt, clientIp } from "./rate-limit";
+import { withStoreLock } from "./store-lock";
 import { sendSms, sendEmail, smsConfigured, emailConfigured, publicBaseUrl } from "./notify";
 
 /**
@@ -237,20 +238,12 @@ export function defaultWebsiteConfig(store: any, pricing: any): StoreWebsiteConf
     routeScheduleNote: "Mon / Wed / Fri (8 AM – 12 PM & 2 PM – 6 PM)",
     marqueeTextEn: `Open Daily · Last Load In 9:15 PM · Wash-Dry-Fold from $${rate}/lb · Free Pickup Over $35`,
     marqueeTextEs: `Abierto Diario · Última Lavada 9:15 PM · Lavado y Doblado desde $${rate}/lb`,
-    googleRating: 4.9,
-    googleReviewCount: 184,
-    featuredReviews: [
-      {
-        author: "Verified Local Customer",
-        rating: 5,
-        text: "Dropped off 28 lbs including a king comforter—got an automatic text when it was folded and ready. Spotless!",
-      },
-      {
-        author: "Recurring Pickup Member",
-        rating: 5,
-        text: "Porch pickup every Tuesday saves our family 5 hours a week. Clothes come back folded better than department stores.",
-      },
-    ],
+    // No rating and no testimonials until the operator enters their own.
+    // A storefront must never publish review numbers or quotes that did not
+    // come from that store's real customers.
+    googleRating: 0,
+    googleReviewCount: 0,
+    featuredReviews: [],
     customFaqs: [
       {
         question: "How is Wash-Dry-Fold priced and weighed?",
@@ -314,15 +307,32 @@ function escapeHtml(text: string): string {
   return String(text).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 }
 
+/** A store is published once the operator has saved a website config. */
+function isPublished(store: any): boolean {
+  const saved = (store?.wdfPricingConfig as any)?.websiteConfig;
+  return Boolean(saved && typeof saved === "object");
+}
+
+/** Is `slug` already the public address of a different, published store? */
+function slugTakenByAnotherStore(slug: string, storeId: string, stores: any[]): boolean {
+  const wanted = slug.toLowerCase();
+  return stores.some(
+    (s) =>
+      s.id !== storeId &&
+      (s.id === wanted || (isPublished(s) && resolveWebsiteConfig(s).slug.toLowerCase() === wanted))
+  );
+}
+
 async function findStoreBySlugOrId(slugOrId: string, loadAllStores: () => Promise<any[]>): Promise<any | null> {
   const stores = await loadAllStores();
   const exactId = stores.find((s) => s.id === slugOrId);
   if (exactId) return exactId;
   const normalized = slugOrId.toLowerCase();
-  return (
-    stores.find((s) => resolveWebsiteConfig(s).slug.toLowerCase() === normalized) ||
-    null
-  );
+  const matches = stores.filter((s) => resolveWebsiteConfig(s).slug.toLowerCase() === normalized);
+  // Two stores with the same name and city get the same default slug. The
+  // one that actually published it owns the address; an unpublished default
+  // is only used when nobody has.
+  return matches.find(isPublished) || matches[0] || null;
 }
 
 // In-memory OTP challenge store (hashed 6-digit OTP, 10-minute TTL, attempt cap)
@@ -332,6 +342,33 @@ interface OtpChallenge {
   attempts: number;
 }
 const otpChallenges = new Map<string, OtpChallenge>();
+const MAX_OTP_CHALLENGES = 20000;
+
+// Expired challenges were only removed when the same phone came back. Clear
+// them as new ones arrive, and keep a hard cap, so the map cannot grow for
+// as long as the process runs.
+function pruneOtpChallenges(now = Date.now()) {
+  if (otpChallenges.size < 500) return;
+  otpChallenges.forEach((challenge, key) => {
+    if (challenge.expiresAt <= now) otpChallenges.delete(key);
+  });
+  if (otpChallenges.size < MAX_OTP_CHALLENGES) return;
+  let toDrop = Math.ceil(MAX_OTP_CHALLENGES / 10);
+  for (const key of Array.from(otpChallenges.keys())) {
+    if (toDrop-- <= 0) break;
+    otpChallenges.delete(key);
+  }
+}
+
+/** Test hook: how many tracking-code challenges are held right now. */
+export function otpChallengeCount(): number {
+  return otpChallenges.size;
+}
+
+/** Test hook: add a challenge directly (used to prove expired ones are reaped). */
+export function seedOtpChallengeForTest(key: string, expiresAt: number): void {
+  otpChallenges.set(key, { codeHash: "test", expiresAt, attempts: 0 });
+}
 
 function hashOtp(phoneDigits: string, storeId: string, code: string): string {
   return crypto.createHash("sha256").update(`${storeId}:${phoneDigits}:${code}`).digest("hex");
@@ -456,6 +493,29 @@ function buildSchemasAndLlmInfo(store: any) {
 }
 
 export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = defaultWebsiteDeps()) {
+  // Every change to a store's website config goes through here: one at a
+  // time per store, starting from the row as it is now, so two requests that
+  // arrive together cannot overwrite each other. `change` returns the new
+  // config, or null to leave it alone.
+  async function changeWebsiteConfig(
+    storeId: string,
+    change: (web: StoreWebsiteConfig, store: any) => StoreWebsiteConfig | null,
+    extraTopLevel: Record<string, unknown> = {}
+  ): Promise<{ store: any; web: StoreWebsiteConfig; json: any; saved: boolean } | null> {
+    return withStoreLock(storeId, async () => {
+      const fresh = (await deps.loadAllStores()).find((s) => s.id === storeId);
+      if (!fresh) return null;
+      const web = resolveWebsiteConfig(fresh);
+      const next = change(web, fresh);
+      const existingJson =
+        fresh.wdfPricingConfig && typeof fresh.wdfPricingConfig === "object" ? fresh.wdfPricingConfig : {};
+      if (!next) return { store: fresh, web, json: existingJson, saved: false };
+      const json = { ...existingJson, ...extraTopLevel, websiteConfig: next };
+      await deps.saveStorePricingJson(storeId, json);
+      return { store: fresh, web: next, json, saved: true };
+    });
+  }
+
   // 1. Public list of all 7 canonical website builder archetypes
   app.get("/api/website/templates", (_req: Request, res: Response) => {
     return res.json({ templates: WEBSITE_TEMPLATES });
@@ -507,15 +567,12 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
 
       // A slug is a public address (/site/:slug). One store must not be able
       // to claim an address another store is already published under.
+      // Checked on every save, not only when the slug changes: two stores with
+      // the same name and city start from the same default slug, and the
+      // second one to publish must be told to pick another.
       const nextSlug = incoming.slug ? slugify(String(incoming.slug)) : currentWeb.slug;
-      if (nextSlug !== currentWeb.slug) {
-        const everyStore = await deps.loadAllStores();
-        const taken = everyStore.some(
-          (s) => s.id !== store.id && (s.id === nextSlug || resolveWebsiteConfig(s).slug.toLowerCase() === nextSlug)
-        );
-        if (taken) {
-          return res.status(409).json({ error: "That web address is already taken. Please choose another." });
-        }
+      if (slugTakenByAnotherStore(nextSlug, store.id, await deps.loadAllStores())) {
+        return res.status(409).json({ error: "That web address is already taken. Please choose another." });
       }
 
       const updatedWeb: StoreWebsiteConfig = {
@@ -533,22 +590,22 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
         publishedAt: new Date().toISOString(),
       };
 
-      const existingPricingJson = (store.wdfPricingConfig && typeof store.wdfPricingConfig === "object")
-        ? store.wdfPricingConfig
-        : {};
-      const nextPricingJson = {
-        ...existingPricingJson,
-        serviceZipCodes: updatedWeb.serviceZipCodes,
-        websiteConfig: updatedWeb,
-      };
-
-      await deps.saveStorePricingJson(store.id, nextPricingJson);
+      // Leads and subscribers are taken from the row as it is at save time,
+      // so a quote or sign-up that arrived while the operator was editing
+      // is not overwritten by their older copy.
+      const result = await changeWebsiteConfig(
+        store.id,
+        (freshWeb) => ({ ...updatedWeb, b2bLeads: freshWeb.b2bLeads, subscribers: freshWeb.subscribers }),
+        { serviceZipCodes: updatedWeb.serviceZipCodes }
+      );
+      if (!result) return res.status(404).json({ error: "Store not found" });
+      const nextPricingJson = result.json;
       const refreshedStore = { ...store, wdfPricingConfig: nextPricingJson };
       const { localBusinessSchema, faqSchema, llmSummary } = buildSchemasAndLlmInfo(refreshedStore);
       return res.json({
         ok: true,
         laundromatId: store.id,
-        config: updatedWeb,
+        config: result.web,
         publicUrl: `/site/${updatedWeb.slug}`,
         schemas: { localBusinessSchema, faqSchema },
         llmSummary,
@@ -684,6 +741,7 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
       }
 
       const code = String(crypto.randomInt(100000, 999999));
+      pruneOtpChallenges();
       otpChallenges.set(key, {
         codeHash: hashOtp(cleanPhone, store.id, code),
         expiresAt: Date.now() + 10 * 60 * 1000,
@@ -833,14 +891,10 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
         createdAt: new Date().toISOString(),
       };
 
-      const nextWeb: StoreWebsiteConfig = {
-        ...web,
-        b2bLeads: [lead, ...web.b2bLeads].slice(0, 200),
-      };
-      const existingJson = (store.wdfPricingConfig && typeof store.wdfPricingConfig === "object")
-        ? store.wdfPricingConfig
-        : {};
-      await deps.saveStorePricingJson(store.id, { ...existingJson, websiteConfig: nextWeb });
+      await changeWebsiteConfig(store.id, (freshWeb) => ({
+        ...freshWeb,
+        b2bLeads: [lead, ...freshWeb.b2bLeads].slice(0, 200),
+      }));
 
       return res.status(201).json({ ok: true, leadId: lead.id });
     } catch (error) {
@@ -885,16 +939,10 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
         notes: `B2B ${lead.industry} · Est. ${lead.estimatedWeeklyLbs} lb/wk · ${lead.pickupFrequency}. ${lead.notes}`.trim(),
       });
 
-      const nextLeads = web.b2bLeads.map((l) =>
-        l.id === lead.id ? { ...l, status: "converted" as const } : l
-      );
-      const existingJson = (store.wdfPricingConfig && typeof store.wdfPricingConfig === "object")
-        ? store.wdfPricingConfig
-        : {};
-      await deps.saveStorePricingJson(store.id, {
-        ...existingJson,
-        websiteConfig: { ...web, b2bLeads: nextLeads },
-      });
+      await changeWebsiteConfig(store.id, (freshWeb) => ({
+        ...freshWeb,
+        b2bLeads: freshWeb.b2bLeads.map((l) => (l.id === lead.id ? { ...l, status: "converted" as const } : l)),
+      }));
 
       return res.json({ ok: true, account });
     } catch (error) {
@@ -938,14 +986,9 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
         return res.status(429).json({ error: "We already sent a confirmation to that contact. Please check for it, or try again later." });
       }
 
-      const web = resolveWebsiteConfig(store);
       const phoneDigits = digitsOnly(phone);
       const sameContact = (s: MarketingSubscriber) =>
         (email && s.email === email) || (!email && phoneDigits.length >= 7 && digitsOnly(s.phone || "") === phoneDigits);
-      const already = web.subscribers.find(sameContact);
-      if (already?.doubleOptInConfirmed) {
-        return res.status(200).json({ ok: true, promoCode: "FRESH15", confirmed: true, confirmationSent: false });
-      }
 
       // Double opt-in means the person proves the address or number is theirs
       // by following a link sent to it. Until they do, the record says so.
@@ -959,14 +1002,22 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
         subscribedAt: new Date().toISOString(),
         confirmTokenHash: hashConfirmToken(rawToken),
       };
-      const nextSubs = [sub, ...web.subscribers.filter((s) => !sameContact(s))].slice(0, 1000);
-      const existingJson = (store.wdfPricingConfig && typeof store.wdfPricingConfig === "object")
-        ? store.wdfPricingConfig
-        : {};
-      await deps.saveStorePricingJson(store.id, {
-        ...existingJson,
-        websiteConfig: { ...web, subscribers: nextSubs },
+      let alreadyConfirmed = false;
+      const changed = await changeWebsiteConfig(store.id, (freshWeb) => {
+        if (freshWeb.subscribers.find(sameContact)?.doubleOptInConfirmed) {
+          alreadyConfirmed = true;
+          return null;
+        }
+        return {
+          ...freshWeb,
+          subscribers: [sub, ...freshWeb.subscribers.filter((s) => !sameContact(s))].slice(0, 1000),
+        };
       });
+      if (!changed) return res.status(404).json({ error: "Store not found" });
+      if (alreadyConfirmed) {
+        return res.status(200).json({ ok: true, promoCode: "FRESH15", confirmed: true, confirmationSent: false });
+      }
+      const web = changed.web;
 
       let confirmationSent = false;
       const base = publicBaseUrl();
@@ -1009,23 +1060,22 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
       const store = await findStoreBySlugOrId(req.params.slugOrId, deps.loadAllStores);
       if (!store) return invalid();
 
-      const web = resolveWebsiteConfig(store);
       const tokenHash = hashConfirmToken(token);
-      const match = web.subscribers.find((s) => s.confirmTokenHash && s.confirmTokenHash === tokenHash);
-      if (!match) return invalid();
-
-      const nextSubs = web.subscribers.map((s) =>
-        s.id === match.id
-          ? { ...s, doubleOptInConfirmed: true, confirmedAt: new Date().toISOString(), confirmTokenHash: undefined }
-          : s
-      );
-      const existingJson = (store.wdfPricingConfig && typeof store.wdfPricingConfig === "object")
-        ? store.wdfPricingConfig
-        : {};
-      await deps.saveStorePricingJson(store.id, {
-        ...existingJson,
-        websiteConfig: { ...web, subscribers: nextSubs },
+      let matched = false;
+      await changeWebsiteConfig(store.id, (freshWeb) => {
+        const match = freshWeb.subscribers.find((s) => s.confirmTokenHash && s.confirmTokenHash === tokenHash);
+        if (!match) return null;
+        matched = true;
+        return {
+          ...freshWeb,
+          subscribers: freshWeb.subscribers.map((s) =>
+            s.id === match.id
+              ? { ...s, doubleOptInConfirmed: true, confirmedAt: new Date().toISOString(), confirmTokenHash: undefined }
+              : s
+          ),
+        };
       });
+      if (!matched) return invalid();
       return res.type("html").send(page("You're confirmed", `Thanks! You'll get offers and updates from ${escapeHtml(store.name)}.`));
     } catch (error) {
       console.error("Subscribe confirmation failed:", error);

@@ -320,7 +320,7 @@ export default function PublicStorefrontPage() {
             <Badge style={{ backgroundColor: accent }} className="text-white">
               {template.badge[lang]}
             </Badge>
-            {website.modules?.reviews && (
+            {website.modules?.reviews && Number(website.googleReviewCount) > 0 && (
               <Badge variant="secondary">
                 ★ {website.googleRating} ({website.googleReviewCount} Google Reviews)
               </Badge>

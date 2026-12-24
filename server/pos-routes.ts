@@ -12,6 +12,7 @@ import { db } from "./db";
 import { calculateWdfPrice, resolvePricingConfig, splitStoredPricingJson, computeCartTotals, getRegisterServices } from "./pricing";
 import { awardLoyaltyForTransaction } from "./loyalty";
 import { geocodeUsAddress } from "./geocode";
+import { withStoreLock } from "./store-lock";
 import { getOpenAI, AI_MODEL, AI_NOT_CONFIGURED_ERROR } from "./ai";
 import { tierLevel, canonicalTier, TIER_PRICES, type TierName } from "./tiers";
 import { eq, and, desc, asc, sql, gte, lt, lte, like, or, count, inArray } from "drizzle-orm";
@@ -642,23 +643,25 @@ export function registerPosRoutes(app: Express) {
       // subscribers) and the smart locker bank. Saving pricing must not wipe
       // or overwrite them, so keep whatever the database holds for those
       // keys and take only pricing keys from the request.
-      const [existing] = await db
-        .select({ wdfPricingConfig: laundromats.wdfPricingConfig })
-        .from(laundromats)
-        .where(eq(laundromats.id, laundromatId));
+      // Read and write under the store lock so a lead, sign-up or locker
+      // change landing at the same moment is not lost.
+      const updated = await withStoreLock(String(laundromatId), async () => {
+        const [existing] = await db
+          .select({ wdfPricingConfig: laundromats.wdfPricingConfig })
+          .from(laundromats)
+          .where(eq(laundromats.id, laundromatId));
+        if (!existing) return null;
 
-      if (!existing) {
-        return res.status(404).json({ error: "Laundromat not found" });
-      }
+        const { extras } = splitStoredPricingJson(existing.wdfPricingConfig);
+        const { pricing } = splitStoredPricingJson(pricingConfig);
 
-      const { extras } = splitStoredPricingJson(existing.wdfPricingConfig);
-      const { pricing } = splitStoredPricingJson(pricingConfig);
-
-      const [updated] = await db
-        .update(laundromats)
-        .set({ wdfPricingConfig: { ...pricing, ...extras } })
-        .where(eq(laundromats.id, laundromatId))
-        .returning();
+        const [row] = await db
+          .update(laundromats)
+          .set({ wdfPricingConfig: { ...pricing, ...extras } })
+          .where(eq(laundromats.id, laundromatId))
+          .returning();
+        return row || null;
+      });
 
       if (!updated) {
         return res.status(404).json({ error: "Laundromat not found" });
