@@ -9,6 +9,8 @@
 
 import type { Express, Request, Response, NextFunction } from "express";
 import { db } from "./db";
+import { calculateWdfPrice, resolvePricingConfig, computeCartTotals } from "./pricing";
+import { awardLoyaltyForTransaction } from "./loyalty";
 import { eq, and, desc, asc, sql, gte, lte, like, or, count, inArray } from "drizzle-orm";
 import {
   posTransactions,
@@ -31,12 +33,6 @@ import {
   loyaltyLedger,
 } from "@shared/schema";
 import { z } from "zod";
-import Stripe from "stripe";
-
-// Initialize Stripe only if secret key is available
-const stripe = process.env.STRIPE_SECRET_KEY 
-  ? new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: "2024-06-20" as any })
-  : null;
 
 // ============================================================================
 // SUBSCRIPTION TIER LEVELS & GATING
@@ -579,148 +575,9 @@ export function registerPosRoutes(app: Express) {
     }
   });
   
-  // Process payment (tenant-isolated)
-  app.post("/api/pos/orders/:id/payment", async (req: AuthenticatedRequest, res: Response) => {
-    try {
-      const { id } = req.params;
-      const { paymentMethod } = req.body;
-      
-      // TENANT ISOLATION: Verify user has access to this order
-      const { hasAccess, order } = await verifyOrderAccess(req, id);
-      if (!order) {
-        return res.status(404).json({ error: "Order not found" });
-      }
-      if (!hasAccess) {
-        return res.status(403).json({ error: "Access denied to this order" });
-      }
-      
-      if (paymentMethod === "card") {
-        if (!stripe) {
-          return res.status(503).json({ error: "Card payments are not configured for this store" });
-        }
-        // Create Stripe payment intent
-        const paymentIntent = await stripe.paymentIntents.create({
-          amount: Math.round(parseFloat(order.total || "0") * 100),
-          currency: "usd",
-          metadata: { orderId: id },
-        });
-        
-        await db
-          .update(posTransactions)
-          .set({
-            stripePaymentIntentId: paymentIntent.id,
-            paymentMethod: "card",
-            updatedAt: new Date(),
-          })
-          .where(eq(posTransactions.id, id));
-        
-        res.json({ clientSecret: paymentIntent.client_secret });
-      } else {
-        // Cash payment
-        await db
-          .update(posTransactions)
-          .set({
-            paymentMethod: "cash",
-            paymentStatus: "paid",
-            updatedAt: new Date(),
-          })
-          .where(eq(posTransactions.id, id));
-        
-        res.json({ success: true });
-      }
-    } catch (error) {
-      console.error("Error processing payment:", error);
-      res.status(500).json({ error: "Failed to process payment" });
-    }
-  });
-  
   // ========================================
   // PRICING ENGINE (WDF Per-Pound Pricing)
   // ========================================
-  
-  // Pricing Calculator Utility
-  function calculateWdfPrice(config: {
-    weight: number;
-    serviceTier: "standard" | "express" | "same_day" | "premium";
-    includeDelivery: boolean;
-    addOns?: string[];
-    pricingConfig: any;
-  }) {
-    const pricing = config.pricingConfig || {};
-    const standardRate = parseFloat(pricing.standardPricePerPound) || 1.50;
-    const minimumWeight = parseFloat(pricing.minimumWeight) || 10;
-    const minimumCharge = parseFloat(pricing.minimumCharge) || 15;
-    const taxRate = parseFloat(pricing.taxRate) || 8.25;
-    const pickupDeliveryFee = parseFloat(pricing.pickupDeliveryFee) || 5;
-    
-    // Service tier multipliers
-    const tierMultipliers: Record<string, number> = {
-      standard: pricing.serviceTiers?.standard?.priceMultiplier || 1.0,
-      express: pricing.serviceTiers?.express?.priceMultiplier || 1.25,
-      same_day: pricing.serviceTiers?.sameDay?.priceMultiplier || 1.75,
-      premium: pricing.serviceTiers?.premium?.priceMultiplier || 1.50,
-    };
-    
-    // Calculate base price
-    const effectiveWeight = Math.max(config.weight, minimumWeight);
-    const tierMultiplier = tierMultipliers[config.serviceTier] || 1.0;
-    const effectiveRate = standardRate * tierMultiplier;
-    let basePrice = effectiveWeight * effectiveRate;
-    
-    // Apply minimum charge if applicable
-    if (basePrice < minimumCharge) {
-      basePrice = minimumCharge;
-    }
-    
-    // Calculate rush fee (difference from standard tier)
-    let rushFee = 0;
-    if (config.serviceTier !== "standard") {
-      const standardPrice = effectiveWeight * standardRate;
-      rushFee = basePrice - Math.max(standardPrice, minimumCharge);
-    }
-    
-    // Calculate add-ons total
-    let addOnsTotal = 0;
-    if (config.addOns && pricing.addOns) {
-      for (const addOnId of config.addOns) {
-        const addOn = pricing.addOns.find((a: any) => a.id === addOnId);
-        if (addOn) {
-          if (addOn.priceType === "per_pound") {
-            addOnsTotal += addOn.price * effectiveWeight;
-          } else {
-            addOnsTotal += addOn.price;
-          }
-        }
-      }
-    }
-    
-    // Delivery fee
-    const deliveryFee = config.includeDelivery ? pickupDeliveryFee : 0;
-    
-    // Calculate subtotal and tax
-    const subtotal = basePrice + addOnsTotal + deliveryFee;
-    const taxAmount = subtotal * (taxRate / 100);
-    const total = subtotal + taxAmount;
-    
-    return {
-      weight: config.weight,
-      effectiveWeight,
-      pricePerPound: effectiveRate,
-      basePrice: Math.round(basePrice * 100) / 100,
-      rushFee: Math.round(rushFee * 100) / 100,
-      addOnsTotal: Math.round(addOnsTotal * 100) / 100,
-      deliveryFee: Math.round(deliveryFee * 100) / 100,
-      subtotal: Math.round(subtotal * 100) / 100,
-      taxRate,
-      taxAmount: Math.round(taxAmount * 100) / 100,
-      total: Math.round(total * 100) / 100,
-      serviceTier: config.serviceTier,
-      breakdown: {
-        minimumApplied: config.weight < minimumWeight,
-        tierMultiplier,
-      }
-    };
-  }
   
   // Get pricing configuration for a laundromat (tenant-isolated)
   app.get("/api/pos/pricing", async (req: AuthenticatedRequest, res: Response) => {
@@ -746,33 +603,7 @@ export function registerPosRoutes(app: Express) {
         return res.status(404).json({ error: "Laundromat not found" });
       }
       
-      // Return pricing config with defaults if not configured
-      const defaultConfig = {
-        standardPricePerPound: 1.50,
-        minimumWeight: 10,
-        minimumCharge: 15,
-        rushSurchargePercent: 50,
-        sameDaySurchargePercent: 75,
-        pickupDeliveryFee: 5,
-        perMileFee: 0,
-        serviceTiers: {
-          standard: { name: "Standard", turnaroundHours: 48, priceMultiplier: 1.0 },
-          express: { name: "Express", turnaroundHours: 24, priceMultiplier: 1.25 },
-          sameDay: { name: "Same Day Rush", turnaroundHours: 6, priceMultiplier: 1.75 },
-          premium: { name: "Premium Care", turnaroundHours: 48, priceMultiplier: 1.50 },
-        },
-        addOns: [
-          { id: "fabric-softener", name: "Fabric Softener", priceType: "flat", price: 2.00 },
-          { id: "starch", name: "Starch", priceType: "per_pound", price: 0.25 },
-          { id: "hang-dry", name: "Hang Dry", priceType: "per_pound", price: 0.50 },
-          { id: "special-care", name: "Special Care Items", priceType: "per_pound", price: 0.75 },
-        ],
-        taxRate: 8.25,
-      };
-      
-      const pricingConfig = laundromat.wdfPricingConfig 
-        ? { ...defaultConfig, ...laundromat.wdfPricingConfig as object }
-        : defaultConfig;
+      const pricingConfig = resolvePricingConfig(laundromat);
       
       res.json({ pricingConfig, laundromatId });
     } catch (error) {
@@ -842,28 +673,7 @@ export function registerPosRoutes(app: Express) {
         return res.status(404).json({ error: "Laundromat not found" });
       }
       
-      // Use default config if not set
-      const defaultConfig = {
-        standardPricePerPound: 1.50,
-        minimumWeight: 10,
-        minimumCharge: 15,
-        pickupDeliveryFee: 5,
-        serviceTiers: {
-          standard: { priceMultiplier: 1.0 },
-          express: { priceMultiplier: 1.25 },
-          sameDay: { priceMultiplier: 1.75 },
-          premium: { priceMultiplier: 1.50 },
-        },
-        addOns: [
-          { id: "fabric-softener", name: "Fabric Softener", priceType: "flat", price: 2.00 },
-          { id: "starch", name: "Starch", priceType: "per_pound", price: 0.25 },
-        ],
-        taxRate: 8.25,
-      };
-      
-      const pricingConfig = laundromat.wdfPricingConfig 
-        ? { ...defaultConfig, ...laundromat.wdfPricingConfig as object }
-        : defaultConfig;
+      const pricingConfig = resolvePricingConfig(laundromat);
       
       const priceBreakdown = calculateWdfPrice({
         weight: parseFloat(weight),
@@ -4439,10 +4249,36 @@ Format your response as JSON with these fields:
       }
 
       const laundromatId = userLaundromatIds[0];
-      const { customerId, customerName, items, subtotal, tax, total, paymentMethod, status } = req.body;
+      const { customerId, customerName, items, paymentMethod, status } = req.body;
+
+      // MONEY PATH: totals are computed HERE from the store's pricing
+      // configuration. Any subtotal/tax/total/unitPrice the client sent is
+      // ignored — a tampered client can no longer name its own price.
+      const [laundromat] = await db
+        .select()
+        .from(laundromats)
+        .where(eq(laundromats.id, laundromatId));
+      if (!laundromat) {
+        return res.status(404).json({ error: "Laundromat not found" });
+      }
+
+      let priced;
+      try {
+        priced = computeCartTotals(items || [], resolvePricingConfig(laundromat));
+      } catch (pricingError: any) {
+        return res.status(400).json({ error: pricingError.message || "Invalid cart" });
+      }
+
+      const method = paymentMethod || "cash";
+      if (!["cash", "card", "account"].includes(method)) {
+        return res.status(400).json({ error: "Unsupported payment method" });
+      }
+      // "paid" is only ever true at creation for cash in hand. Card sales
+      // become paid through the Stripe confirmation path (payments.ts);
+      // account sales stay unpaid until settled.
+      const paymentStatus = method === "cash" ? "paid" : "unpaid";
 
       const transactionNumber = generateTransactionNumber();
-      const totalWeight = items?.reduce((sum: number, item: any) => sum + (item.weight || 0), 0) || 0;
 
       const [transaction] = await db
         .insert(posTransactions)
@@ -4453,118 +4289,46 @@ Format your response as JSON with these fields:
           transactionNumber,
           orderType: "wash_dry_fold",
           status: status || "completed",
-          subtotal: subtotal?.toString() || "0.00",
-          tax: tax?.toString() || "0.00",
-          total: total?.toString() || "0.00",
-          totalWeight: totalWeight?.toString() || null,
-          paymentMethod: paymentMethod || "cash",
-          paymentStatus: "paid",
+          subtotal: priced.subtotal.toFixed(2),
+          tax: priced.tax.toFixed(2),
+          total: priced.total.toFixed(2),
+          totalWeight: priced.totalWeight ? priced.totalWeight.toString() : null,
+          paymentMethod: method,
+          paymentStatus,
           assignedTo: userId,
           dropoffTime: new Date(),
           completedTime: new Date(),
         })
         .returning();
 
-      if (items && items.length > 0) {
-        for (const item of items) {
-          await db.insert(posItems).values({
-            transactionId: transaction.id,
-            itemType: item.serviceId || "wash_dry_fold",
-            description: item.name || "Service",
-            quantity: item.quantity || 1,
-            weight: item.weight?.toString() || null,
-            pricePerPound: item.weight ? item.unitPrice?.toString() : null,
-            unitPrice: !item.weight ? item.unitPrice?.toString() : null,
-            subtotal: item.subtotal?.toString() || "0.00",
-            status: "completed",
-          });
-        }
+      for (const line of priced.lines) {
+        await db.insert(posItems).values({
+          transactionId: transaction.id,
+          itemType: line.serviceId,
+          description: line.name,
+          quantity: line.quantity,
+          weight: line.weight != null ? line.weight.toString() : null,
+          pricePerPound: line.weight != null ? line.unitPrice.toString() : null,
+          unitPrice: line.weight == null ? line.unitPrice.toString() : null,
+          subtotal: line.subtotal.toFixed(2),
+          status: "completed",
+        });
       }
 
-      // Auto-award loyalty points if customer is linked
+      // Loyalty points are awarded only on money actually received (cash
+      // here; card sales award inside markTransactionPaid in payments.ts).
       let loyaltyPointsAwarded = 0;
-      if (customerId && total > 0) {
-        try {
-          // Find the loyalty program for this laundromat owner
-          const [ownerLaundromat] = await db
-            .select({ userId: laundromats.userId })
-            .from(laundromats)
-            .where(eq(laundromats.id, laundromatId));
-          
-          if (ownerLaundromat?.userId) {
-            const [program] = await db
-              .select()
-              .from(loyaltyPrograms)
-              .where(and(
-                eq(loyaltyPrograms.userId, ownerLaundromat.userId),
-                eq(loyaltyPrograms.isActive, true)
-              ));
-            
-            if (program) {
-              const pointsPerDollar = parseFloat(program.pointsPerDollar?.toString() || "1");
-              const earnedPoints = Math.floor(parseFloat(total) * pointsPerDollar);
-              
-              if (earnedPoints > 0) {
-                // Get or create loyalty balance
-                let [balance] = await db
-                  .select()
-                  .from(loyaltyBalances)
-                  .where(and(
-                    eq(loyaltyBalances.programId, program.id),
-                    eq(loyaltyBalances.customerId, customerId)
-                  ));
-                
-                if (!balance) {
-                  [balance] = await db
-                    .insert(loyaltyBalances)
-                    .values({
-                      programId: program.id,
-                      customerId,
-                      currentPoints: 0,
-                      lifetimePoints: 0,
-                      lifetimeSpend: "0",
-                    })
-                    .returning();
-                }
-                
-                const newBalance = (balance?.currentPoints || 0) + earnedPoints;
-                
-                // Update balance
-                await db
-                  .update(loyaltyBalances)
-                  .set({
-                    currentPoints: newBalance,
-                    lifetimePoints: sql`${loyaltyBalances.lifetimePoints} + ${earnedPoints}`,
-                    lifetimeSpend: sql`${loyaltyBalances.lifetimeSpend} + ${total}`,
-                    lastActivityAt: new Date(),
-                  })
-                  .where(eq(loyaltyBalances.id, balance.id));
-                
-                // Create ledger entry
-                await db.insert(loyaltyLedger).values({
-                  balanceId: balance.id,
-                  transactionType: "earn",
-                  pointsChange: earnedPoints,
-                  orderId: transaction.id,
-                  description: `Earned ${earnedPoints} points from order #${transactionNumber}`,
-                  balanceAfter: newBalance,
-                });
-                
-                loyaltyPointsAwarded = earnedPoints;
-              }
-            }
-          }
-        } catch (loyaltyError) {
-          console.error("Error awarding loyalty points:", loyaltyError);
-        }
+      if (paymentStatus === "paid") {
+        loyaltyPointsAwarded = await awardLoyaltyForTransaction(transaction);
       }
 
       res.json({
         ...transaction,
         transactionNumber,
-        subtotal: parseFloat(transaction.subtotal || "0"),
-        tax: parseFloat(transaction.tax || "0"),
-        total: parseFloat(transaction.total || "0"),
+        subtotal: priced.subtotal,
+        tax: priced.tax,
+        total: priced.total,
+        paymentStatus,
         loyaltyPointsAwarded,
       });
     } catch (error) {

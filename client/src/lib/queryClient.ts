@@ -15,7 +15,7 @@ export async function apiRequest(
 export async function apiRequest(
   url: string,
   init: { method: string; body?: string; headers?: Record<string, string> },
-): Promise<Response>;
+): Promise<any>;
 export async function apiRequest(
   methodOrUrl: string,
   urlOrInit: string | { method: string; body?: string; headers?: Record<string, string> },
@@ -33,7 +33,10 @@ export async function apiRequest(
       credentials: "include",
     });
     await throwIfResNotOk(res);
-    return res;
+    // Callers expect the parsed body (the monolith's copy returned the raw
+    // Response, which silently emptied every receipt/dialog fed by it).
+    const contentType = res.headers.get("content-type") || "";
+    return contentType.includes("application/json") ? res.json() : res;
   }
   const method = methodOrUrl;
   const url = urlOrInit;
