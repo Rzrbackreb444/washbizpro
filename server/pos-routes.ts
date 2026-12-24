@@ -13,7 +13,7 @@ import { calculateWdfPrice, resolvePricingConfig, computeCartTotals, getRegister
 import { awardLoyaltyForTransaction } from "./loyalty";
 import { getOpenAI, AI_MODEL, AI_NOT_CONFIGURED_ERROR } from "./ai";
 import { tierLevel, canonicalTier, TIER_PRICES, type TierName } from "./tiers";
-import { eq, and, desc, asc, sql, gte, lte, like, or, count, inArray } from "drizzle-orm";
+import { eq, and, desc, asc, sql, gte, lt, lte, like, or, count, inArray } from "drizzle-orm";
 import {
   posTransactions,
   posItems,
@@ -1204,6 +1204,45 @@ export function registerPosRoutes(app: Express) {
     }
   });
   
+  // Update route status (tenant-isolated). The Command Center called
+  // this endpoint before it existed — every status action 404'd. Moves a
+  // route planned -> in_progress -> completed (or cancelled) and stamps
+  // start/end times as it goes.
+  app.patch("/api/pos/routes/:id/status", async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const { id } = req.params;
+      const { status } = req.body as { status?: string };
+      const allowed = ["planned", "in_progress", "completed", "cancelled"];
+      if (!status || !allowed.includes(status)) {
+        return res.status(400).json({ error: `status must be one of: ${allowed.join(", ")}` });
+      }
+
+      const { hasAccess, route } = await verifyRouteAccess(req, id);
+      if (!route) {
+        return res.status(404).json({ error: "Route not found" });
+      }
+      if (!hasAccess) {
+        return res.status(403).json({ error: "Access denied to this route" });
+      }
+
+      const now = new Date();
+      const updates: Record<string, any> = { status, updatedAt: now };
+      if (status === "in_progress" && !route.startTime) updates.startTime = now;
+      if ((status === "completed" || status === "cancelled") && !route.endTime) updates.endTime = now;
+
+      const [updated] = await db
+        .update(routes)
+        .set(updates)
+        .where(eq(routes.id, id))
+        .returning();
+
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating route status:", error);
+      res.status(500).json({ error: "Failed to update route status" });
+    }
+  });
+
   // Create route (tenant-isolated)
   app.post("/api/pos/routes", async (req: AuthenticatedRequest, res: Response) => {
     try {
@@ -1417,10 +1456,11 @@ export function registerPosRoutes(app: Express) {
       
       if (targetLaundromats.length === 0) {
         return res.json({
-          today: { revenue: "0.00", orders: 0, pending: 0, completed: 0 },
+          today: { revenue: "0.00", orders: 0, pending: 0, completed: 0, avgTicket: "0.00" },
           week: { revenue: "0.00", orders: 0, avgOrderValue: "0.00" },
-          customers: { total: 0, active: 0 },
-          machines: { total: 0, operational: 0, needsAttention: 0 },
+          month: { revenue: "0.00", orders: 0, growthPct: null },
+          customers: { total: 0, active: 0, newLast30Days: 0, retentionPct: null },
+          machines: { total: 0, operational: 0, needsAttention: 0, outOfOrder: 0 },
         });
       }
       
@@ -1457,41 +1497,97 @@ export function registerPosRoutes(app: Express) {
         .where(and(...weekConditions));
       
       const weekRevenue = weekOrders.reduce((sum, o) => sum + parseFloat(o.total || "0"), 0);
-      
+
+      // Month (last 30 days) + prior 30 days, for an HONEST growth figure.
+      // The client used to derive month = week x 4.3 with a hardcoded
+      // 12.5% growth badge; both were invented. growthPct is null when
+      // there is no prior-period revenue to compare against.
+      const monthAgo = new Date(today);
+      monthAgo.setDate(monthAgo.getDate() - 30);
+      const twoMonthsAgo = new Date(today);
+      twoMonthsAgo.setDate(twoMonthsAgo.getDate() - 60);
+
+      const monthOrders = await db
+        .select()
+        .from(posTransactions)
+        .where(and(
+          gte(posTransactions.createdAt, monthAgo),
+          inArray(posTransactions.laundromatId, targetLaundromats)
+        ));
+      const priorMonthOrders = await db
+        .select()
+        .from(posTransactions)
+        .where(and(
+          gte(posTransactions.createdAt, twoMonthsAgo),
+          lt(posTransactions.createdAt, monthAgo),
+          inArray(posTransactions.laundromatId, targetLaundromats)
+        ));
+      const monthRevenue = monthOrders.reduce((sum, o) => sum + parseFloat(o.total || "0"), 0);
+      const priorMonthRevenue = priorMonthOrders.reduce((sum, o) => sum + parseFloat(o.total || "0"), 0);
+      const growthPct = priorMonthRevenue > 0
+        ? Math.round(((monthRevenue - priorMonthRevenue) / priorMonthRevenue) * 1000) / 10
+        : null;
+
       // Customer count (filtered by user's laundromats)
       const customers = await db
         .select()
         .from(householdAccounts)
         .where(inArray(householdAccounts.laundromatId, targetLaundromats));
-      
-      // Machine status (filtered by user's laundromats)
+
+      const newLast30Days = customers.filter(
+        (c) => c.createdAt && new Date(c.createdAt) >= monthAgo
+      ).length;
+      // Retention: of the customers who ordered in the prior 30 days, the
+      // share who also ordered in the last 30 days. Null until the prior
+      // window has customers — the client renders "not enough data yet"
+      // for null instead of the old hardcoded 78%.
+      const monthCustomerIds = new Set(monthOrders.map((o) => o.customerId).filter(Boolean));
+      const priorCustomerIds = new Set(priorMonthOrders.map((o) => o.customerId).filter(Boolean));
+      const retainedCount = [...priorCustomerIds].filter((id) => monthCustomerIds.has(id as string)).length;
+      const retentionPct = priorCustomerIds.size > 0
+        ? Math.round((retainedCount / priorCustomerIds.size) * 100)
+        : null;
+
+      // Machine status (filtered by user's laundromats). Out-of-order is
+      // counted from real statuses now — the client used to invent it,
+      // along with an "uptime" percentage nothing ever measured.
       const machines = await db
         .select()
         .from(machineAssets)
         .where(inArray(machineAssets.laundromatId, targetLaundromats));
-      
-      const operationalMachines = machines.filter((m) => m.status === "operational").length;
-      
+
+      const operationalMachines = machines.filter((m) => m.status === "operational" || m.status === "active").length;
+      const outOfOrderMachines = machines.filter((m) => m.status === "offline" || m.status === "out_of_service").length;
+
       res.json({
         today: {
           revenue: todayRevenue.toFixed(2),
           orders: todayOrders.length,
           pending: pendingOrders,
           completed: completedOrders,
+          avgTicket: todayOrders.length > 0 ? (todayRevenue / todayOrders.length).toFixed(2) : "0.00",
         },
         week: {
           revenue: weekRevenue.toFixed(2),
           orders: weekOrders.length,
           avgOrderValue: weekOrders.length > 0 ? (weekRevenue / weekOrders.length).toFixed(2) : "0.00",
         },
+        month: {
+          revenue: monthRevenue.toFixed(2),
+          orders: monthOrders.length,
+          growthPct,
+        },
         customers: {
           total: customers.length,
           active: customers.filter((c) => c.status === "active").length,
+          newLast30Days,
+          retentionPct,
         },
         machines: {
           total: machines.length,
           operational: operationalMachines,
-          needsAttention: machines.length - operationalMachines,
+          needsAttention: machines.length - operationalMachines - outOfOrderMachines,
+          outOfOrder: outOfOrderMachines,
         },
       });
     } catch (error) {
