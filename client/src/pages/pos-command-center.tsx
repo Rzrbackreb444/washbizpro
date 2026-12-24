@@ -655,22 +655,9 @@ export default function POSCommandCenter() {
   });
   const [planComparisonOpen, setPlanComparisonOpen] = useState(false);
 
-  // Promotions state
-  const [promoSearchQuery, setPromoSearchQuery] = useState("");
-  const [promoStatusFilter, setPromoStatusFilter] = useState<"all" | "active" | "expired" | "disabled">("all");
-  const [newPromoOpen, setNewPromoOpen] = useState(false);
-  const [newPromoForm, setNewPromoForm] = useState({
-    code: "",
-    description: "",
-    discountType: "percent" as "percent" | "fixed" | "bogo" | "free_item",
-    discountAmount: 0,
-    maxRedemptions: null as number | null,
-    maxRedemptionsPerUser: 1,
-    startsAt: new Date().toISOString().split('T')[0],
-    expiresAt: "",
-    applicableProducts: [] as string[],
-    targetAudience: "all" as "all" | "new" | "returning" | "vip",
-  });
+  // (Promotions state removed in Wave 1: the promo-code endpoints and
+  // table never existed, so the section's data layer was deleted rather
+  // than left calling 404s. See the note in the promotions section.)
 
   // Load settings from localStorage on mount
   useEffect(() => {
@@ -919,32 +906,6 @@ export default function POSCommandCenter() {
       toast({
         title: "Error",
         description: error.message || "Failed to update route",
-        variant: "destructive",
-      });
-    },
-  });
-  
-  // Send notification mutation
-  const sendNotificationMutation = useMutation({
-    mutationFn: async ({ stopId, type }: { stopId: string; type: "en_route" | "completed" }) => {
-      const response = await apiRequest(`/api/pos/routes/stops/${stopId}/notify`, {
-        method: "POST",
-        body: JSON.stringify({ notificationType: type }),
-      });
-      return response;
-    },
-    onSuccess: (_, variables) => {
-      toast({
-        title: "Notification Sent",
-        description: variables.type === "en_route" 
-          ? "Customer notified: Driver is en route" 
-          : "Customer notified: Delivery completed",
-      });
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Error",
-        description: error.message || "Failed to send notification",
         variant: "destructive",
       });
     },
@@ -1225,103 +1186,6 @@ export default function POSCommandCenter() {
     },
   });
 
-  // Create promo code mutation
-  const createPromoCodeMutation = useMutation({
-    mutationFn: async (promoData: typeof newPromoForm) => {
-      const response = await apiRequest("/api/pos/promo-codes", {
-        method: "POST",
-        body: JSON.stringify({
-          code: promoData.code.toUpperCase().replace(/\s/g, ""),
-          description: promoData.description || undefined,
-          discountType: promoData.discountType,
-          discountAmount: promoData.discountAmount,
-          maxRedemptions: promoData.maxRedemptions || undefined,
-          maxRedemptionsPerUser: promoData.maxRedemptionsPerUser,
-          startsAt: new Date(promoData.startsAt).toISOString(),
-          expiresAt: promoData.expiresAt ? new Date(promoData.expiresAt).toISOString() : undefined,
-          applicableProducts: promoData.applicableProducts.length > 0 ? promoData.applicableProducts : undefined,
-        }),
-      });
-      return response;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/pos/promo-codes"] });
-      toast({
-        title: "Promo Code Created",
-        description: "New promotional code has been created successfully",
-      });
-      setNewPromoOpen(false);
-      setNewPromoForm({
-        code: "",
-        description: "",
-        discountType: "percent",
-        discountAmount: 0,
-        maxRedemptions: null,
-        maxRedemptionsPerUser: 1,
-        startsAt: new Date().toISOString().split('T')[0],
-        expiresAt: "",
-        applicableProducts: [],
-        targetAudience: "all",
-      });
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Error",
-        description: error.message || "Failed to create promo code",
-        variant: "destructive",
-      });
-    },
-  });
-
-  // Update promo code mutation (toggle active, edit)
-  const updatePromoCodeMutation = useMutation({
-    mutationFn: async ({ id, updates }: { id: string; updates: Partial<{ isActive: boolean; code: string; description: string; discountAmount: number; expiresAt: string }> }) => {
-      const response = await apiRequest(`/api/pos/promo-codes/${id}`, {
-        method: "PATCH",
-        body: JSON.stringify(updates),
-      });
-      return response;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/pos/promo-codes"] });
-      toast({
-        title: "Promo Code Updated",
-        description: "Promotional code has been updated successfully",
-      });
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Error",
-        description: error.message || "Failed to update promo code",
-        variant: "destructive",
-      });
-    },
-  });
-
-  // Delete promo code mutation
-  const deletePromoCodeMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const response = await apiRequest(`/api/pos/promo-codes/${id}`, {
-        method: "DELETE",
-      });
-      return response;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/pos/promo-codes"] });
-      toast({
-        title: "Promo Code Deleted",
-        description: "Promotional code has been deleted",
-      });
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Error",
-        description: error.message || "Failed to delete promo code",
-        variant: "destructive",
-      });
-    },
-  });
-
   // Pricing calculator mutation
   const pricingCalculatorMutation = useMutation({
     mutationFn: async (data: typeof pricingForm) => {
@@ -1476,17 +1340,17 @@ export default function POSCommandCenter() {
   });
 
   // Fetch dashboard stats from real API
-  const { data: statsData, isLoading: statsLoading } = useQuery({
+  const { data: statsData, isLoading: statsLoading, isError: statsError, refetch: refetchStats } = useQuery({
     queryKey: ["/api/pos/dashboard/stats"],
   });
 
   // Fetch orders from real API
-  const { data: ordersData, isLoading: ordersLoading } = useQuery({
+  const { data: ordersData, isLoading: ordersLoading, isError: ordersError, refetch: refetchOrders } = useQuery({
     queryKey: ["/api/pos/orders"],
   });
 
   // Fetch machines from real API
-  const { data: machinesData, isLoading: machinesLoading } = useQuery({
+  const { data: machinesData, isLoading: machinesLoading, isError: machinesError, refetch: refetchMachines } = useQuery({
     queryKey: ["/api/pos/machines"],
   });
 
@@ -1509,12 +1373,12 @@ export default function POSCommandCenter() {
   });
 
   // Fetch customers from real API
-  const { data: customersData, isLoading: customersLoading } = useQuery({
+  const { data: customersData, isLoading: customersLoading, isError: customersError, refetch: refetchCustomers } = useQuery({
     queryKey: ["/api/pos/customers"],
   });
 
   // Fetch routes from real API
-  const { data: routesData, isLoading: routesLoading } = useQuery({
+  const { data: routesData, isLoading: routesLoading, isError: routesError, refetch: refetchRoutes } = useQuery({
     queryKey: ["/api/pos/routes"],
   });
 
@@ -1525,44 +1389,8 @@ export default function POSCommandCenter() {
   });
 
   // Fetch inventory from real API
-  const { data: inventoryData, isLoading: inventoryLoading } = useQuery({
+  const { data: inventoryData, isLoading: inventoryLoading, isError: inventoryError, refetch: refetchInventory } = useQuery({
     queryKey: ["/api/pos/inventory"],
-  });
-
-  // Fetch promo codes for Promotions section
-  const { data: promoCodesData, isLoading: promoCodesLoading } = useQuery<{
-    promoCodes: Array<{
-      id: string;
-      code: string;
-      description: string | null;
-      discountType: string;
-      discountAmount: number;
-      maxRedemptions: number | null;
-      maxRedemptionsPerUser: number;
-      currentRedemptions: number;
-      startsAt: string;
-      expiresAt: string | null;
-      applicableProducts: string[] | null;
-      isActive: boolean;
-      createdAt: string;
-    }>;
-    redemptions: Array<{
-      id: string;
-      promoCodeId: string;
-      discountApplied: string;
-      orderTotal: string | null;
-      redeemedAt: string;
-    }>;
-    analytics: {
-      totalCodes: number;
-      activeCodes: number;
-      totalRedemptions: number;
-      totalDiscountGiven: number;
-      conversionRate: number;
-    };
-  }>({
-    queryKey: ["/api/pos/promo-codes"],
-    enabled: activeSection === "promotions",
   });
 
   // Fetch upgrade prompts
@@ -1665,39 +1493,60 @@ export default function POSCommandCenter() {
     enabled: activeSection === "analytics",
   });
 
-  // Transform API data to match UI format
+  // Transform API data to match UI format. The server returns a nested
+  // shape ({today:{...}, week:{...}, month:{...}, customers:{...},
+  // machines:{...}}); this transform used to read flat fields that never
+  // existed and then FABRICATE the gaps (week = today x7, month = today
+  // x30, growth 12.5%, retention 78%, machine counts as percentages of
+  // the online count). Every value below is now the server's real number;
+  // growth/retention are null until the server has two periods of data,
+  // and the UI renders "not enough data yet" for null.
   const rawStats = statsData as any;
   const dashboardStats = {
     today: {
-      revenue: rawStats?.todayRevenue?.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) || '0.00',
-      orders: rawStats?.todayOrders || 0,
-      pending: rawStats?.pendingPickups || 0,
-      completed: (rawStats?.todayOrders || 0) - (rawStats?.pendingPickups || 0),
-      avgTicket: rawStats?.avgTicket?.toFixed(2) || '0.00',
+      revenue: rawStats?.today?.revenue || '0.00',
+      orders: rawStats?.today?.orders || 0,
+      pending: rawStats?.today?.pending || 0,
+      completed: rawStats?.today?.completed || 0,
+      avgTicket: rawStats?.today?.avgTicket || '0.00',
     },
     week: {
-      revenue: ((rawStats?.todayRevenue || 0) * 7).toLocaleString('en-US', { minimumFractionDigits: 2 }),
-      orders: (rawStats?.todayOrders || 0) * 7,
-      avgOrderValue: rawStats?.avgTicket?.toFixed(2) || '0.00',
+      revenue: rawStats?.week?.revenue || '0.00',
+      orders: rawStats?.week?.orders || 0,
+      avgOrderValue: rawStats?.week?.avgOrderValue || '0.00',
     },
     month: {
-      revenue: ((rawStats?.todayRevenue || 0) * 30).toLocaleString('en-US', { minimumFractionDigits: 2 }),
-      orders: (rawStats?.todayOrders || 0) * 30,
-      growth: 12.5,
+      revenue: rawStats?.month?.revenue || '0.00',
+      orders: rawStats?.month?.orders || 0,
+      growth: (rawStats?.month?.growthPct ?? null) as number | null,
     },
     customers: {
-      total: rawStats?.activeCustomers || 0,
-      active: rawStats?.activeCustomers || 0,
-      new: Math.floor((rawStats?.activeCustomers || 0) * 0.05),
-      retention: 78,
+      total: rawStats?.customers?.total || 0,
+      active: rawStats?.customers?.active || 0,
+      new: rawStats?.customers?.newLast30Days || 0,
+      retention: (rawStats?.customers?.retentionPct ?? null) as number | null,
     },
     machines: {
-      total: (rawStats?.machinesOnline || 0) + Math.floor((rawStats?.machinesOnline || 0) * 0.1),
-      operational: rawStats?.machinesOnline || 0,
-      needsAttention: Math.floor((rawStats?.machinesOnline || 0) * 0.08),
-      outOfOrder: Math.floor((rawStats?.machinesOnline || 0) * 0.02),
+      total: rawStats?.machines?.total || 0,
+      operational: rawStats?.machines?.operational || 0,
+      needsAttention: rawStats?.machines?.needsAttention || 0,
+      outOfOrder: rawStats?.machines?.outOfOrder || 0,
     },
   };
+
+  // Period totals for the analytics KPI cards, summed from the chart
+  // series the server returns for the selected period (month/quarter used
+  // to be week x 4.3 / x 13 — invented).
+  const periodTotals = (() => {
+    const rows = ((analyticsChartData as any)?.chartData || []) as Array<{ revenue?: number; orders?: number }>;
+    const revenue = rows.reduce((s, r) => s + (Number(r.revenue) || 0), 0);
+    const orders = rows.reduce((s, r) => s + (Number(r.orders) || 0), 0);
+    return {
+      revenue: revenue.toFixed(2),
+      orders,
+      avgOrderValue: orders > 0 ? (revenue / orders).toFixed(2) : '0.00',
+    };
+  })();
   
   // Transform orders data from API
   const orders = ((ordersData as any)?.orders || []).map((o: any) => ({
@@ -1724,7 +1573,9 @@ export default function POSCommandCenter() {
     status: m.status === "active" ? "operational" : m.status === "maintenance" ? "needs_maintenance" : m.status === "offline" ? "out_of_order" : m.status || "operational",
     cycles: m.totalCycles || m.cycleCount || 0,
     revenue: parseFloat(m.revenue || "0"),
-    uptime: m.uptime || (m.status === "active" ? 98 : m.status === "maintenance" ? 75 : 0),
+    // No uptime field: nothing measures machine uptime (no field in the
+    // API, no sensor feed), and the UI used to print an invented 98/75/0
+    // by status. Surfaces show the machine's real status instead.
     manufacturer: m.manufacturer || "",
     model: m.model || "",
     serialNumber: m.serialNumber || "",
@@ -1758,7 +1609,8 @@ export default function POSCommandCenter() {
       if (m.status === "operational") counts.operational++;
       else if (m.status === "needs_maintenance") counts.needsMaintenance++;
       else if (m.status === "out_of_order") counts.outOfOrder++;
-      else counts.operational++; // Default to operational
+      // Unknown statuses are counted in total only — never silently
+      // relabelled "operational".
     });
     return counts;
   }, [machines]);
@@ -1793,6 +1645,52 @@ export default function POSCommandCenter() {
     revenue: `$${c.lifetimeValue.toFixed(2)}`,
     lastVisit: c.lastVisit,
   }));
+
+  // Peak-hours heatmap, computed from real order timestamps (the most
+  // recent orders the API returned). This used to be a hardcoded
+  // intensity array with invented weekend/morning "boosts", summarized
+  // by a hardcoded "Busiest Day: Saturday / Peak Hours: 9AM - 12PM".
+  const HEAT_HOUR_STARTS = [6, 8, 10, 12, 14, 16, 18, 20];
+  const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  const hourLabel = (h: number) => (h === 0 ? "12AM" : h < 12 ? `${h}AM` : h === 12 ? "12PM" : `${h - 12}PM`);
+  const heatmap = (() => {
+    const counts: number[][] = Array.from({ length: 7 }, () => Array(HEAT_HOUR_STARTS.length).fill(0));
+    let total = 0;
+    let max = 0;
+    for (const o of ((ordersData as any)?.orders || []) as any[]) {
+      const d = new Date(o.createdAt);
+      if (isNaN(d.getTime())) continue;
+      const dayIdx = (d.getDay() + 6) % 7; // Monday = 0
+      const hour = d.getHours();
+      const bucket = HEAT_HOUR_STARTS.findIndex(
+        (h, i) => hour >= h && (i === HEAT_HOUR_STARTS.length - 1 || hour < HEAT_HOUR_STARTS[i + 1])
+      );
+      if (bucket < 0) continue;
+      counts[dayIdx][bucket]++;
+      total++;
+      if (counts[dayIdx][bucket] > max) max = counts[dayIdx][bucket];
+    }
+    const dayTotals = counts.map((r) => r.reduce((a, b) => a + b, 0));
+    const hourTotals = HEAT_HOUR_STARTS.map((_, i) => counts.reduce((s, r) => s + r[i], 0));
+    const busiestDayIdx = dayTotals.indexOf(Math.max(...dayTotals));
+    const slowestDayIdx = dayTotals.indexOf(Math.min(...dayTotals));
+    const peakHourIdx = hourTotals.indexOf(Math.max(...hourTotals));
+    return { counts, total, max, dayTotals, hourTotals, busiestDayIdx, slowestDayIdx, peakHourIdx };
+  })();
+
+  // Customer value bands from real order counts (was fixed 15/45/40).
+  const customerValueBands = (() => {
+    const total = customers.length;
+    const pct = (n: number) => (total > 0 ? Math.round((n / total) * 100) : 0);
+    const frequent = customers.filter((c: any) => (c.orderCount || 0) >= 20).length;
+    const regular = customers.filter((c: any) => (c.orderCount || 0) >= 5 && (c.orderCount || 0) < 20).length;
+    const occasional = total - frequent - regular;
+    return [
+      { label: "Frequent (20+ orders)", pct: pct(frequent), color: "bg-[#17b3a6]" },
+      { label: "Regular (5–19 orders)", pct: pct(regular), color: "bg-[#1d3f63]" },
+      { label: "Occasional (under 5 orders)", pct: pct(occasional), color: "bg-muted/60" },
+    ];
+  })();
 
   // Transform routes data from API
   const routes = ((routesData as any)?.routes || []).map((r: any) => ({
@@ -2300,6 +2198,12 @@ export default function POSCommandCenter() {
             )}
             {activeSection === "dashboard" && (
               <div className="space-y-4 lg:space-y-6">
+                {statsError && (
+                  <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 flex items-center justify-between gap-3">
+                    <p className="text-sm text-red-400">Dashboard numbers didn't load — the zeros below are an error state, not a real zero day.</p>
+                    <Button variant="outline" size="sm" onClick={() => refetchStats()}>Retry</Button>
+                  </div>
+                )}
                 {/* Upgrade Prompt Banner */}
                 {!upgradeBannerDismissed && upgradePromptsData?.prompts?.[0] && (
                   <div 
@@ -2774,18 +2678,22 @@ export default function POSCommandCenter() {
                       <p className="text-xs text-muted-foreground">Real-time equipment status</p>
                     </div>
                     <div className="space-y-3">
-                      {/* Overall Uptime */}
+                      {/* Machines online — real status counts. (This card
+                          used to show an "uptime" percentage that nothing
+                          in the product measures.) */}
                       <div className="p-3 rounded-lg bg-gradient-to-br from-emerald-500/10 to-emerald-500/5 border border-emerald-500/20">
                         <div className="flex items-center justify-between mb-2">
-                          <span className="text-xs text-muted-foreground">Overall Uptime</span>
+                          <span className="text-xs text-muted-foreground">Machines Online</span>
                           <span className="text-lg font-bold text-emerald-400">
-                            {((machineUtilization as any)?.overall?.uptime ?? 98).toFixed(1)}%
+                            {machineStatusCounts.total > 0
+                              ? `${Math.round((machineStatusCounts.operational / machineStatusCounts.total) * 100)}%`
+                              : "—"}
                           </span>
                         </div>
                         <div className="h-2 bg-muted/30 rounded-full overflow-hidden">
-                          <div 
+                          <div
                             className="h-full bg-gradient-to-r from-emerald-500 to-emerald-400 rounded-full transition-all"
-                            style={{ width: `${(machineUtilization as any)?.overall?.uptime ?? 98}%` }}
+                            style={{ width: `${machineStatusCounts.total > 0 ? (machineStatusCounts.operational / machineStatusCounts.total) * 100 : 0}%` }}
                           ></div>
                         </div>
                       </div>
@@ -2817,7 +2725,7 @@ export default function POSCommandCenter() {
                               }`}></div>
                               <span className="text-xs text-muted-foreground truncate max-w-[100px]">{machine.name}</span>
                             </div>
-                            <span className="text-xs font-medium text-foreground">{machine.uptime}%</span>
+                            <span className="text-xs font-medium text-foreground capitalize">{String(machine.status).replace(/_/g, " ")}</span>
                           </div>
                         ))}
                       </div>
@@ -3144,6 +3052,13 @@ export default function POSCommandCenter() {
                     </Button>
                   </div>
                 </div>
+
+                {ordersError && (
+                  <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 flex items-center justify-between gap-3">
+                    <p className="text-sm text-red-400">Orders didn't load — that's an error, not an empty list. Your orders aren't gone.</p>
+                    <Button variant="outline" size="sm" onClick={() => refetchOrders()}>Retry</Button>
+                  </div>
+                )}
 
                 {/* WDF Order Status Pipeline - Visual Overview */}
                 <Card className="bg-card/80 backdrop-blur border">
@@ -3649,6 +3564,14 @@ export default function POSCommandCenter() {
                       <p className="text-muted-foreground text-sm">Loading customers...</p>
                     </div>
                   </div>
+                ) : customersError ? (
+                  <div className="flex items-center justify-center h-48">
+                    <div className="text-center">
+                      <h3 className="text-lg font-bold text-foreground mb-2">Customers didn't load</h3>
+                      <p className="text-muted-foreground text-sm mb-4">That's an error, not an empty list — your customers aren't gone.</p>
+                      <Button variant="outline" onClick={() => refetchCustomers()}>Retry</Button>
+                    </div>
+                  </div>
                 ) : filteredCustomers.length === 0 ? (
                   <div className="flex items-center justify-center h-48">
                     <div className="text-center">
@@ -3890,6 +3813,14 @@ export default function POSCommandCenter() {
                       <p className="text-muted-foreground text-sm">Loading machines...</p>
                     </div>
                   </div>
+                ) : machinesError ? (
+                  <div className="flex items-center justify-center h-48">
+                    <div className="text-center">
+                      <h3 className="text-lg font-bold text-foreground mb-2">Machines didn't load</h3>
+                      <p className="text-muted-foreground text-sm mb-4">That's an error, not an empty list — your machines aren't gone.</p>
+                      <Button variant="outline" onClick={() => refetchMachines()}>Retry</Button>
+                    </div>
+                  </div>
                 ) : filteredMachines.length === 0 ? (
                   <div className="flex items-center justify-center h-48">
                     <div className="text-center">
@@ -3999,25 +3930,17 @@ export default function POSCommandCenter() {
                             </div>
                           </div>
 
-                          {/* Uptime Bar */}
+                          {/* Status — the machine's real status. There is
+                              no measured uptime anywhere in the product,
+                              so this card no longer prints one. */}
                           <div className="mb-3">
                             <div className="flex items-center justify-between text-xs mb-1">
-                              <span className="text-muted-foreground">Uptime</span>
-                              <span className={`font-medium ${
-                                machine.uptime >= 95 ? 'text-green-400' :
-                                machine.uptime >= 85 ? 'text-amber-400' :
+                              <span className="text-muted-foreground">Status</span>
+                              <span className={`font-medium capitalize ${
+                                machine.status === 'operational' ? 'text-green-400' :
+                                machine.status === 'needs_maintenance' ? 'text-amber-400' :
                                 'text-red-400'
-                              }`}>{machine.uptime}%</span>
-                            </div>
-                            <div className="h-2 bg-muted/50 rounded-full overflow-hidden">
-                              <div 
-                                className={`h-full rounded-full transition-all ${
-                                  machine.uptime >= 95 ? 'bg-green-500' :
-                                  machine.uptime >= 85 ? 'bg-amber-500' :
-                                  'bg-red-500'
-                                }`}
-                                style={{ width: `${machine.uptime}%` }}
-                              ></div>
+                              }`}>{String(machine.status).replace(/_/g, " ")}</span>
                             </div>
                           </div>
 
@@ -4646,6 +4569,14 @@ export default function POSCommandCenter() {
                       <p className="text-muted-foreground text-sm">Loading routes...</p>
                     </div>
                   </div>
+                ) : routesError ? (
+                  <div className="flex items-center justify-center h-48">
+                    <div className="text-center">
+                      <h3 className="text-lg font-bold text-foreground mb-2">Routes didn't load</h3>
+                      <p className="text-muted-foreground text-sm mb-4">That's an error, not an empty list — your routes aren't gone.</p>
+                      <Button variant="outline" onClick={() => refetchRoutes()}>Retry</Button>
+                    </div>
+                  </div>
                 ) : filteredRoutes.length === 0 ? (
                   <div className="flex items-center justify-center h-48">
                     <div className="text-center">
@@ -4817,24 +4748,18 @@ export default function POSCommandCenter() {
                                         >
                                           <Navigation className="w-3.5 h-3.5" />
                                         </Button>
-                                        {stop.status === 'in_transit' && (
-                                          <Button 
-                                            variant="ghost" 
-                                            size="icon" 
-                                            className="h-7 w-7 text-muted-foreground hover:text-[#17b3a6]"
-                                            onClick={() => sendNotificationMutation.mutate({ stopId: stop.id, type: "en_route" })}
-                                            data-testid={`button-notify-${stop.id}`}
-                                          >
-                                            <Bell className="w-3.5 h-3.5" />
-                                          </Button>
-                                        )}
                                       </div>
                                     </div>
                                   ))}
                                 </CardContent>
                               </Card>
                               
-                              {/* Notification Triggers */}
+                              {/* Customer notifications: no SMS/email
+                                  provider is connected yet, so there are
+                                  no send buttons here — they used to call
+                                  an endpoint that never existed and
+                                  toast "sent" for messages nobody got.
+                                  Use the call button on each stop. */}
                               <Card className="bg-card border">
                                 <CardHeader className="pb-2">
                                   <CardTitle className="text-base flex items-center gap-2">
@@ -4842,35 +4767,12 @@ export default function POSCommandCenter() {
                                     Customer Notifications
                                   </CardTitle>
                                 </CardHeader>
-                                <CardContent className="flex gap-3">
-                                  <Button 
-                                    variant="outline" 
-                                    className="flex-1 border-blue-500/30 text-blue-400 hover:bg-blue-500/10"
-                                    onClick={() => {
-                                      const currentStop = stops.find((s: any) => s.status === 'in_transit');
-                                      if (currentStop) {
-                                        sendNotificationMutation.mutate({ stopId: currentStop.id, type: "en_route" });
-                                      }
-                                    }}
-                                    data-testid="button-send-enroute-notification"
-                                  >
-                                    <SendHorizontal className="w-4 h-4 mr-2" />
-                                    Send "Driver En Route"
-                                  </Button>
-                                  <Button 
-                                    variant="outline" 
-                                    className="flex-1 border-green-500/30 text-green-400 hover:bg-green-500/10"
-                                    onClick={() => {
-                                      const lastCompleted = [...stops].reverse().find((s: any) => s.status === 'completed');
-                                      if (lastCompleted) {
-                                        sendNotificationMutation.mutate({ stopId: lastCompleted.id, type: "completed" });
-                                      }
-                                    }}
-                                    data-testid="button-send-completed-notification"
-                                  >
-                                    <CheckCircle2 className="w-4 h-4 mr-2" />
-                                    Send "Delivery Completed"
-                                  </Button>
+                                <CardContent>
+                                  <p className="text-sm text-muted-foreground">
+                                    Automatic customer texts and emails aren't connected yet.
+                                    For now, use the phone button on a stop to call the customer
+                                    when the driver is on the way or a delivery is done.
+                                  </p>
                                 </CardContent>
                               </Card>
                             </div>
@@ -4908,8 +4810,42 @@ export default function POSCommandCenter() {
                                     <span className="text-sm text-muted-foreground">Date</span>
                                     <span className="text-sm text-foreground">{selectedRoute.routeDate}</span>
                                   </div>
-                                  
-                                  
+                                  {/* Route lifecycle — PATCH /api/pos/routes/:id/status */}
+                                  <div className="flex gap-2 pt-1">
+                                    {selectedRoute.status !== 'in_progress' && selectedRoute.status !== 'completed' && selectedRoute.status !== 'cancelled' && (
+                                      <Button
+                                        size="sm"
+                                        className="flex-1 bg-[#17b3a6] hover:bg-[#0e8f84] text-white"
+                                        disabled={updateRouteStatusMutation.isPending}
+                                        onClick={() => updateRouteStatusMutation.mutate({ routeId: selectedRoute.id, status: "in_progress" })}
+                                        data-testid="button-start-route"
+                                      >
+                                        Start Route
+                                      </Button>
+                                    )}
+                                    {selectedRoute.status === 'in_progress' && (
+                                      <Button
+                                        size="sm"
+                                        className="flex-1 bg-[#17b3a6] hover:bg-[#0e8f84] text-white"
+                                        disabled={updateRouteStatusMutation.isPending}
+                                        onClick={() => updateRouteStatusMutation.mutate({ routeId: selectedRoute.id, status: "completed" })}
+                                        data-testid="button-complete-route"
+                                      >
+                                        Complete Route
+                                      </Button>
+                                    )}
+                                    {selectedRoute.status !== 'completed' && selectedRoute.status !== 'cancelled' && (
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        disabled={updateRouteStatusMutation.isPending}
+                                        onClick={() => updateRouteStatusMutation.mutate({ routeId: selectedRoute.id, status: "cancelled" })}
+                                        data-testid="button-cancel-route"
+                                      >
+                                        Cancel
+                                      </Button>
+                                    )}
+                                  </div>
                                 </CardContent>
                               </Card>
                               
@@ -5233,6 +5169,11 @@ export default function POSCommandCenter() {
                         <RefreshCw className="w-6 h-6 animate-spin text-[#17b3a6]" />
                         <span className="ml-2 text-muted-foreground">Loading inventory...</span>
                       </div>
+                    ) : inventoryError ? (
+                      <div className="flex flex-col items-center justify-center py-12">
+                        <p className="text-muted-foreground text-sm">Inventory didn't load — that's an error, not an empty list.</p>
+                        <Button variant="outline" size="sm" className="mt-3" onClick={() => refetchInventory()}>Retry</Button>
+                      </div>
                     ) : filteredInventory.length === 0 ? (
                       <div className="flex flex-col items-center justify-center py-12">
                         <Package className="w-12 h-12 text-muted-foreground/20 mb-3" />
@@ -5414,20 +5355,20 @@ export default function POSCommandCenter() {
                         <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-[#17b3a6]/20 flex items-center justify-center">
                           <DollarSign className="w-4 h-4 sm:w-5 sm:h-5 text-[#17b3a6]" />
                         </div>
-                        <Badge className="bg-emerald-500/20 text-emerald-400 text-xs sm:text-xs px-1.5 sm:px-2">
-                          <ArrowUp className="w-2.5 h-2.5 sm:w-3 sm:h-3 mr-0.5 sm:mr-1" />
-                          {((rawStats?.week?.revenue || 0) > 0 ? 12.5 : 0).toFixed(1)}%
-                        </Badge>
+                        {analyticsPeriod === "month" && dashboardStats.month.growth !== null && (
+                          <Badge className="bg-emerald-500/20 text-emerald-400 text-xs sm:text-xs px-1.5 sm:px-2">
+                            <ArrowUp className="w-2.5 h-2.5 sm:w-3 sm:h-3 mr-0.5 sm:mr-1" />
+                            {dashboardStats.month.growth > 0 ? "+" : ""}{dashboardStats.month.growth}%
+                          </Badge>
+                        )}
                       </div>
                       <p className="text-muted-foreground text-xs sm:text-xs mb-0.5 sm:mb-1">Total Revenue</p>
                       <p className="text-lg sm:text-2xl font-bold text-foreground" data-testid="text-total-revenue">
-                        ${analyticsPeriod === "today" 
+                        ${analyticsPeriod === "today"
                           ? (rawStats?.today?.revenue || "0.00")
                           : analyticsPeriod === "week"
                           ? (rawStats?.week?.revenue || "0.00")
-                          : analyticsPeriod === "month"
-                          ? ((parseFloat(rawStats?.week?.revenue || "0") * 4.3).toFixed(2))
-                          : ((parseFloat(rawStats?.week?.revenue || "0") * 13).toFixed(2))
+                          : periodTotals.revenue
                         }
                       </p>
                     </CardContent>
@@ -5440,20 +5381,14 @@ export default function POSCommandCenter() {
                         <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-blue-500/20 flex items-center justify-center">
                           <ShoppingCart className="w-4 h-4 sm:w-5 sm:h-5 text-blue-400" />
                         </div>
-                        <Badge className="bg-emerald-500/20 text-emerald-400 text-xs sm:text-xs px-1.5 sm:px-2">
-                          <TrendingUp className="w-2.5 h-2.5 sm:w-3 sm:h-3 mr-0.5 sm:mr-1" />
-                          +8.2%
-                        </Badge>
                       </div>
                       <p className="text-muted-foreground text-xs sm:text-xs mb-0.5 sm:mb-1">Total Orders</p>
                       <p className="text-lg sm:text-2xl font-bold text-foreground" data-testid="text-total-orders">
-                        {analyticsPeriod === "today" 
+                        {analyticsPeriod === "today"
                           ? (rawStats?.today?.orders || 0)
                           : analyticsPeriod === "week"
                           ? (rawStats?.week?.orders || 0)
-                          : analyticsPeriod === "month"
-                          ? Math.floor((rawStats?.week?.orders || 0) * 4.3)
-                          : Math.floor((rawStats?.week?.orders || 0) * 13)
+                          : periodTotals.orders
                         }
                       </p>
                     </CardContent>
@@ -5466,14 +5401,15 @@ export default function POSCommandCenter() {
                         <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-purple-500/20 flex items-center justify-center">
                           <Receipt className="w-4 h-4 sm:w-5 sm:h-5 text-purple-400" />
                         </div>
-                        <Badge className="bg-emerald-500/20 text-emerald-400 text-xs sm:text-xs px-1.5 sm:px-2">
-                          <ArrowUp className="w-2.5 h-2.5 sm:w-3 sm:h-3 mr-0.5 sm:mr-1" />
-                          +3.4%
-                        </Badge>
                       </div>
                       <p className="text-muted-foreground text-xs sm:text-xs mb-0.5 sm:mb-1">Avg Order Value</p>
                       <p className="text-lg sm:text-2xl font-bold text-foreground" data-testid="text-aov">
-                        ${rawStats?.week?.avgOrderValue || dashboardStats.week.avgOrderValue || "0.00"}
+                        ${analyticsPeriod === "today"
+                          ? (rawStats?.today?.avgTicket || "0.00")
+                          : analyticsPeriod === "week"
+                          ? (rawStats?.week?.avgOrderValue || "0.00")
+                          : periodTotals.avgOrderValue
+                        }
                       </p>
                     </CardContent>
                   </Card>
@@ -5485,15 +5421,14 @@ export default function POSCommandCenter() {
                         <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-emerald-500/20 flex items-center justify-center">
                           <Users className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400" />
                         </div>
-                        <Badge className="bg-emerald-500/20 text-emerald-400 text-xs sm:text-xs px-1.5 sm:px-2">
-                          <ArrowUp className="w-2.5 h-2.5 sm:w-3 sm:h-3 mr-0.5 sm:mr-1" />
-                          +2.1%
-                        </Badge>
                       </div>
                       <p className="text-muted-foreground text-xs sm:text-xs mb-0.5 sm:mb-1">Retention Rate</p>
                       <p className="text-lg sm:text-2xl font-bold text-foreground" data-testid="text-retention">
-                        {dashboardStats.customers.retention}%
+                        {dashboardStats.customers.retention === null ? "—" : `${dashboardStats.customers.retention}%`}
                       </p>
+                      {dashboardStats.customers.retention === null && (
+                        <p className="text-[11px] text-muted-foreground mt-1">Not enough history yet — needs customers in two straight months</p>
+                      )}
                     </CardContent>
                   </Card>
 
@@ -5712,42 +5647,48 @@ export default function POSCommandCenter() {
                             <div key={i} className="flex-1 text-center text-xs text-muted-foreground/70">{hour}</div>
                           ))}
                         </div>
-                        {/* Days rows */}
-                        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day, dayIdx) => (
-                          <div key={day} className="flex gap-1 items-center">
-                            <div className="w-12 text-xs text-muted-foreground">{day}</div>
-                            {[0.2, 0.4, 0.9, 0.7, 0.5, 0.6, 0.8, 0.3].map((intensity, hourIdx) => {
-                              const weekendBoost = dayIdx >= 5 ? 0.2 : 0;
-                              const morningBoost = hourIdx >= 2 && hourIdx <= 4 ? 0.2 : 0;
-                              const totalIntensity = Math.min(1, intensity + weekendBoost + morningBoost);
-                              const bgColor = totalIntensity > 0.7 
-                                ? `rgba(184, 134, 11, ${totalIntensity})`
-                                : `rgba(30, 58, 95, ${0.3 + totalIntensity * 0.7})`;
-                              return (
-                                <div 
-                                  key={hourIdx}
-                                  className="flex-1 h-8 rounded cursor-pointer transition-transform hover:scale-105"
-                                  style={{ backgroundColor: bgColor }}
-                                  title={`${day} ${['6am', '8am', '10am', '12pm', '2pm', '4pm', '6pm', '8pm'][hourIdx]}: ${Math.round(totalIntensity * 100)}% activity`}
-                                ></div>
-                              );
-                            })}
-                          </div>
-                        ))}
+                        {/* Days rows — real order counts by weekday x 2-hour bucket */}
+                        {heatmap.total === 0 ? (
+                          <p className="text-sm text-muted-foreground py-6 text-center">
+                            Not enough data yet — this fills in from your real orders as they come in.
+                          </p>
+                        ) : (
+                          ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day, dayIdx) => (
+                            <div key={day} className="flex gap-1 items-center">
+                              <div className="w-12 text-xs text-muted-foreground">{day}</div>
+                              {heatmap.counts[dayIdx].map((count, hourIdx) => {
+                                const intensity = heatmap.max > 0 ? count / heatmap.max : 0;
+                                const bgColor = intensity > 0.7
+                                  ? `rgba(23, 179, 166, ${0.35 + intensity * 0.65})`
+                                  : `rgba(29, 63, 99, ${0.15 + intensity * 0.85})`;
+                                return (
+                                  <div
+                                    key={hourIdx}
+                                    className="flex-1 h-8 rounded cursor-pointer transition-transform hover:scale-105"
+                                    style={{ backgroundColor: bgColor }}
+                                    title={`${day} ${hourLabel(HEAT_HOUR_STARTS[hourIdx])}: ${count} orders`}
+                                  ></div>
+                                );
+                              })}
+                            </div>
+                          ))
+                        )}
                       </div>
-                      {/* Peak times summary */}
+                      {/* Peak times summary — computed from the same real order buckets */}
                       <div className="grid grid-cols-3 gap-4 mt-4 pt-4 border-t border">
                         <div className="text-center">
                           <p className="text-muted-foreground text-xs">Busiest Day</p>
-                          <p className="text-lg font-bold text-[#17b3a6]">Saturday</p>
+                          <p className="text-lg font-bold text-[#17b3a6]">{heatmap.total === 0 ? "—" : DAY_NAMES[heatmap.busiestDayIdx]}</p>
                         </div>
                         <div className="text-center">
                           <p className="text-muted-foreground text-xs">Peak Hours</p>
-                          <p className="text-lg font-bold text-[#17b3a6]">9AM - 12PM</p>
+                          <p className="text-lg font-bold text-[#17b3a6]">
+                            {heatmap.total === 0 ? "—" : `${hourLabel(HEAT_HOUR_STARTS[heatmap.peakHourIdx])} - ${hourLabel(HEAT_HOUR_STARTS[heatmap.peakHourIdx] + 2)}`}
+                          </p>
                         </div>
                         <div className="text-center">
                           <p className="text-muted-foreground text-xs">Slowest Day</p>
-                          <p className="text-lg font-bold text-muted-foreground">Monday</p>
+                          <p className="text-lg font-bold text-muted-foreground">{heatmap.total === 0 ? "—" : DAY_NAMES[heatmap.slowestDayIdx]}</p>
                         </div>
                       </div>
                     </CardContent>
@@ -5770,8 +5711,8 @@ export default function POSCommandCenter() {
                             <span className="text-muted-foreground text-xs sm:text-xs">New Customers</span>
                           </div>
                           <p className="text-xl sm:text-3xl font-bold text-foreground">{dashboardStats.customers.new}</p>
-                          <p className="text-xs sm:text-xs text-emerald-400 mt-0.5 sm:mt-1">
-                            <ArrowUp className="w-2.5 h-2.5 sm:w-3 sm:h-3 inline" /> +5.2% from last period
+                          <p className="text-xs sm:text-xs text-muted-foreground mt-0.5 sm:mt-1">
+                            Joined in the last 30 days
                           </p>
                         </div>
                         <div className="bg-background rounded-lg p-2 sm:p-4">
@@ -5781,18 +5722,16 @@ export default function POSCommandCenter() {
                           </div>
                           <p className="text-xl sm:text-3xl font-bold text-foreground">{dashboardStats.customers.active}</p>
                           <p className="text-xs sm:text-xs text-blue-400 mt-0.5 sm:mt-1">
-                            <Target className="w-2.5 h-2.5 sm:w-3 sm:h-3 inline" /> {dashboardStats.customers.retention}% retention
+                            <Target className="w-2.5 h-2.5 sm:w-3 sm:h-3 inline" /> {dashboardStats.customers.retention === null ? "Retention needs two months of orders" : `${dashboardStats.customers.retention}% returned from last month`}
                           </p>
                         </div>
                       </div>
-                      {/* Customer Value Distribution */}
+                      {/* Customer Value Distribution — real order-count bands */}
                       <div className="space-y-3">
-                        <p className="text-muted-foreground text-xs">Customer Value Distribution</p>
-                        {[
-                          { label: "High Value ($200+/mo)", pct: 15, color: "bg-[#17b3a6]" },
-                          { label: "Medium Value ($50-200)", pct: 45, color: "bg-[#1d3f63]" },
-                          { label: "Low Value (<$50)", pct: 40, color: "bg-muted/60" },
-                        ].map((tier, i) => (
+                        <p className="text-muted-foreground text-xs">Customers by Order Frequency</p>
+                        {customers.length === 0 ? (
+                          <p className="text-xs text-muted-foreground">No customers yet — bands appear once customers are on file.</p>
+                        ) : customerValueBands.map((tier, i) => (
                           <div key={i}>
                             <div className="flex items-center justify-between text-xs mb-1">
                               <span className="text-muted-foreground">{tier.label}</span>
@@ -5884,7 +5823,7 @@ export default function POSCommandCenter() {
                               </div>
                               <div className="text-right">
                                 <p className="text-sm font-bold text-[#17b3a6]">${machine.revenue.toFixed(2)}</p>
-                                <p className="text-xs text-muted-foreground/70">{machine.uptime}% uptime</p>
+                                <p className="text-xs text-muted-foreground/70 capitalize">{String(machine.status).replace(/_/g, " ")}</p>
                               </div>
                             </div>
                           ))}
@@ -5935,7 +5874,7 @@ export default function POSCommandCenter() {
                             (dashboardStats.today.orders > 0 ? 20 : 0) +
                             (dashboardStats.customers.active > 0 ? 20 : 0) +
                             (machines.length > 0 ? 20 : 0) +
-                            (dashboardStats.customers.retention > 50 ? 20 : 0)
+                            ((dashboardStats.customers.retention ?? 0) > 50 ? 20 : 0)
                           ))}%
                         </div>
                         <p className="text-muted-foreground text-sm">5 of 5 KPIs tracked</p>
@@ -5945,7 +5884,7 @@ export default function POSCommandCenter() {
                       <div className="h-3 bg-background rounded-full overflow-hidden">
                         <div 
                           className="h-full bg-gradient-to-r from-[#1d3f63] to-[#17b3a6] rounded-full transition-all"
-                          style={{ width: `${Math.min(100, Math.round((dashboardStats.today.revenue > 0 ? 20 : 0) + (dashboardStats.today.orders > 0 ? 20 : 0) + (dashboardStats.customers.active > 0 ? 20 : 0) + (machines.length > 0 ? 20 : 0) + (dashboardStats.customers.retention > 50 ? 20 : 0)))}%` }}
+                          style={{ width: `${Math.min(100, Math.round((dashboardStats.today.revenue > 0 ? 20 : 0) + (dashboardStats.today.orders > 0 ? 20 : 0) + (dashboardStats.customers.active > 0 ? 20 : 0) + (machines.length > 0 ? 20 : 0) + ((dashboardStats.customers.retention ?? 0) > 50 ? 20 : 0)))}%` }}
                         />
                       </div>
                       <div className="flex justify-between mt-2 text-xs text-muted-foreground">
@@ -6198,9 +6137,11 @@ export default function POSCommandCenter() {
                           <span className="text-sm font-medium text-foreground">C.L.E.A.N. Tip</span>
                         </div>
                         <p className="text-xs text-muted-foreground">
-                          {dashboardStats.customers.retention > 70 
-                            ? "Great retention! Focus on upselling to your loyal customers." 
-                            : "Boost retention with a loyalty program - customers who return 3x spend 67% more."}
+                          {dashboardStats.customers.retention === null
+                            ? "Retention tracking starts once you have customers ordering in two straight months."
+                            : dashboardStats.customers.retention > 70
+                            ? "Great retention! Focus on upselling to your loyal customers."
+                            : "Boost retention with a loyalty program and pickup reminders for repeat customers."}
                         </p>
                       </div>
                       <div className="p-4 rounded-lg bg-background">
