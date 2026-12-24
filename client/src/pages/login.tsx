@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { signInWithGoogle } from "@/lib/firebase";
 
 export default function Login() {
   const [, navigate] = useLocation();
@@ -13,6 +14,37 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
+
+  async function routeAfterSignIn() {
+    await queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
+    try {
+      const res = await apiRequest("GET", "/api/stores");
+      const stores = await res.json();
+      navigate(Array.isArray(stores) && stores.length > 0 ? "/pos-suite" : "/onboarding");
+    } catch {
+      navigate("/pos-suite");
+    }
+  }
+
+  async function onGoogleSignIn() {
+    setGoogleBusy(true);
+    setError(null);
+    try {
+      await signInWithGoogle();
+      await apiRequest("POST", "/api/auth/firebase");
+      await routeAfterSignIn();
+    } catch (err: any) {
+      const code = err?.code as string | undefined;
+      if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+        setError(null);
+      } else {
+        setError("Google sign-in could not be completed. Please try again.");
+      }
+    } finally {
+      setGoogleBusy(false);
+    }
+  }
 
   // Forgot / Reset Password Modal
   const [showReset, setShowReset] = useState(false);
@@ -28,13 +60,7 @@ export default function Login() {
     setError(null);
     try {
       await apiRequest("POST", "/api/auth/login", { email, password });
-      try {
-        const res = await apiRequest("GET", "/api/stores");
-        const stores = await res.json();
-        navigate(Array.isArray(stores) && stores.length > 0 ? "/pos-suite" : "/onboarding");
-      } catch {
-        navigate("/pos-suite");
-      }
+      await routeAfterSignIn();
     } catch {
       setError("Invalid email or password.");
     } finally {
@@ -88,7 +114,27 @@ export default function Login() {
           <CardTitle className="text-2xl">Sign in to WashBizPro</CardTitle>
           <CardDescription>Operator sign-in for your laundromat POS &amp; Website Studio.</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={googleBusy || busy}
+            onClick={onGoogleSignIn}
+            className="w-full h-12 font-medium"
+            data-testid="button-google-signin"
+          >
+            {googleBusy ? "Signing in with Google…" : "Continue with Google"}
+          </Button>
+
+          <div className="relative">
+            <div className="absolute inset-0 flex items-center">
+              <span className="w-full border-t" />
+            </div>
+            <div className="relative flex justify-center text-xs uppercase">
+              <span className="bg-card px-2 text-muted-foreground">Or sign in with email</span>
+            </div>
+          </div>
+
           <form onSubmit={onSubmit} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
@@ -129,7 +175,7 @@ export default function Login() {
             {error && <p className="text-sm text-red-600">{error}</p>}
             <Button
               type="submit"
-              disabled={busy}
+              disabled={busy || googleBusy}
               className="w-full h-12 bg-[#17b3a6] hover:bg-[#0e8f84] text-white"
             >
               {busy ? "Signing in…" : "Sign in"}

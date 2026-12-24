@@ -28,10 +28,10 @@ Complete all-in-one Laundromat Operating System for **washbizpro.com** — combi
 ## Develop & Verify
 
 ```bash
-cp .env.example .env   # fill in DATABASE_URL + SESSION_SECRET (Stripe test keys for dev)
+cp .env.example .env   # fill in the SQL_* database settings + SESSION_SECRET (Stripe test keys for dev)
 npm install
 npm run db:push        # sync Drizzle schema to Postgres
-npm run dev            # API + Vite middleware on :5000
+npm run dev            # API + Vite middleware on :3000
 npm run check          # strict TypeScript check (tsc)
 npm test               # Vitest suite (10 test files, 64 tests)
 npm run build          # production client + server bundle (dist/)

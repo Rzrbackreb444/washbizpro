@@ -12,6 +12,7 @@ import {
   Globe,
 } from "lucide-react";
 import { apiRequest, getQueryFn, queryClient } from "@/lib/queryClient";
+import { logOut } from "@/lib/firebase";
 
 export type OperatorSurface =
   | "register"
@@ -41,9 +42,9 @@ export default function AppHeader({ surface }: { surface: OperatorSurface }) {
 
   async function onLogout() {
     try {
-      await apiRequest("POST", "/api/auth/logout");
+      await Promise.allSettled([logOut(), apiRequest("POST", "/api/auth/logout")]);
     } catch {
-      // Drop local state and go to login even if network call fails.
+      // Even if a sign-out call fails, drop local state and go to login.
     }
     queryClient.clear();
     navigate("/login");

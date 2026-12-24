@@ -174,13 +174,23 @@ export default function PosSuite() {
     quarters: 0, dimes: 0, nickels: 0, pennies: 0
   });
 
-  const { data: customers = [], isError: customersError, refetch: refetchCustomers } = useQuery<Customer[]>({
+  const { data: customersRaw, isError: customersError, refetch: refetchCustomers } = useQuery<Customer[] | { customers?: Customer[] }>({
     queryKey: ['/api/pos/customers'],
   });
+  const customers: Customer[] = Array.isArray(customersRaw)
+    ? customersRaw
+    : Array.isArray(customersRaw?.customers)
+    ? customersRaw.customers
+    : [];
 
-  const { data: todayTransactions = [] } = useQuery<Transaction[]>({
+  const { data: todayTransactionsRaw } = useQuery<Transaction[] | { transactions?: Transaction[] }>({
     queryKey: ['/api/pos/transactions/today'],
   });
+  const todayTransactions: Transaction[] = Array.isArray(todayTransactionsRaw)
+    ? todayTransactionsRaw
+    : Array.isArray(todayTransactionsRaw?.transactions)
+    ? todayTransactionsRaw.transactions
+    : [];
 
   const { data: currentShift } = useQuery({
     queryKey: ['/api/pos/shifts/current'],

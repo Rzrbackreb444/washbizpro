@@ -1,14 +1,17 @@
-// WashBizPro auth — standalone replacement for the monolith's Replit-shaped auth.
-// Email/password + Postgres-backed sessions + secure password-reset flow.
+// WashBizPro auth — Firebase Auth (Bearer ID tokens) + PostgreSQL-backed sessions.
+// Produces the user shape the POS routes were written against: req.user = { claims: { sub, email } }.
+// Email/password accounts also get a password-reset flow (forgot-password / reset-password).
 import crypto from "crypto";
 import session from "express-session";
 import connectPg from "connect-pg-simple";
 import bcrypt from "bcryptjs";
 import { eq } from "drizzle-orm";
 import type { Express, Request, Response, NextFunction, RequestHandler } from "express";
-import { db } from "./db";
+import { db, createPool } from "./db";
 import { users, laundromats } from "@shared/schema";
 import { z } from "zod";
+import { verifyFirebaseBearerToken, requireFirebaseAuth } from "../src/middleware/auth.ts";
+import { getOrCreateUserFromFirebase, getUserById } from "../src/db/users.ts";
 
 declare module "express-session" {
   interface SessionData {
@@ -18,21 +21,25 @@ declare module "express-session" {
 }
 
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 1 week
+const ephemeralFallbackSecret = crypto.randomBytes(32).toString("hex");
+
+export function getRequestUserId(req: Request): string | undefined {
+  return ((req as any).user?.claims?.sub as string | undefined) || (req as any).session?.userId;
+}
 
 export function getSession() {
   const pgStore = connectPg(session);
   const sessionStore = new pgStore({
-    conString: process.env.DATABASE_URL,
-    createTableIfMissing: true,
-    ttl: SESSION_TTL_MS,
+    pool: createPool() as any,
+    // The sessions table is managed by Drizzle schema (src/db/schema.ts),
+    // so never run an eager DDL probe on startup.
+    createTableIfMissing: false,
+    ttl: Math.floor(SESSION_TTL_MS / 1000),
     tableName: "sessions",
   });
   const isProd = process.env.NODE_ENV === "production";
-  const cookieDomain = process.env.COOKIE_DOMAIN || undefined;
-  const secret = process.env.SESSION_SECRET;
-  if (!secret) {
-    throw new Error("SESSION_SECRET environment variable is required");
-  }
+  const cookieDomain = process.env.COOKIE_DOMAIN || undefined; // default: host-only cookie
+  const secret = process.env.SESSION_SECRET || ephemeralFallbackSecret;
   return session({
     secret,
     store: sessionStore,
@@ -50,21 +57,46 @@ export function getSession() {
 }
 
 // Populate req.user in the { claims: { sub, email } } shape POS routes expect.
-export const attachUser: RequestHandler = (req: Request, _res: Response, next: NextFunction) => {
+// Supports both cryptographic Firebase Auth Bearer tokens and session cookies.
+export const attachUser: RequestHandler = async (req: Request, res: Response, next: NextFunction) => {
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith("Bearer ")) {
+    try {
+      const decoded = await verifyFirebaseBearerToken(req);
+      if (decoded) {
+        const dbUser = await getOrCreateUserFromFirebase({
+          uid: decoded.uid,
+          email: decoded.email ?? null,
+          name: decoded.name ?? null,
+          picture: decoded.picture ?? null,
+        });
+        (req as any).firebaseUser = decoded;
+        (req as any).user = {
+          claims: { sub: dbUser.id, email: dbUser.email ?? undefined },
+          uid: decoded.uid,
+        };
+        return next();
+      }
+    } catch (error) {
+      console.error("Firebase Bearer token verification failed:", error);
+      return res.status(401).json({ error: "Unauthorized: Invalid token" });
+    }
+  }
+
   const userId = (req as any).session?.userId as string | undefined;
   if (userId) {
     (req as any).user = {
       claims: { sub: userId, email: (req as any).session?.userEmail },
     };
   }
-  next();
+  return next();
 };
 
 export const requireAuth: RequestHandler = (req: Request, res: Response, next: NextFunction) => {
-  if (!(req as any).session?.userId) {
+  if (!getRequestUserId(req)) {
     return res.status(401).json({ error: "Authentication required" });
   }
-  next();
+  return next();
 };
 
 function publicUser(u: typeof users.$inferSelect) {
@@ -104,6 +136,20 @@ const storeSchema = z.object({
 });
 
 export function registerAuthRoutes(app: Express) {
+  // Explicit Firebase token sync endpoint (verifies token and returns synced DB user).
+  app.post("/api/auth/firebase", requireFirebaseAuth, async (req: Request, res: Response) => {
+    try {
+      const userId = getRequestUserId(req);
+      if (!userId) return res.status(401).json({ error: "Authentication required" });
+      const user = await getUserById(userId);
+      if (!user) return res.status(401).json({ error: "Authentication required" });
+      return res.json({ user: publicUser(user) });
+    } catch (error) {
+      console.error("Firebase auth sync error:", error);
+      return res.status(500).json({ error: "Failed to sign in with Google" });
+    }
+  });
+
   app.post("/api/auth/signup", async (req: Request, res: Response) => {
     try {
       const parsed = signupSchema.safeParse(req.body);
@@ -234,31 +280,46 @@ export function registerAuthRoutes(app: Express) {
   });
 
   app.get("/api/auth/me", async (req: Request, res: Response) => {
-    const userId = (req as any).session?.userId as string | undefined;
-    if (!userId) return res.status(401).json({ error: "Authentication required" });
-    const [user] = await db.select().from(users).where(eq(users.id, userId));
-    if (!user) return res.status(401).json({ error: "Authentication required" });
-    return res.json({ user: publicUser(user) });
+    try {
+      const userId = getRequestUserId(req);
+      if (!userId) return res.status(401).json({ error: "Authentication required" });
+      const user = await getUserById(userId);
+      if (!user) return res.status(401).json({ error: "Authentication required" });
+      return res.json({ user: publicUser(user) });
+    } catch (error) {
+      console.error("Auth profile lookup error:", error);
+      return res.status(500).json({ error: "Failed to load account" });
+    }
   });
 
   // Tenant stores (laundromats)
   app.get("/api/stores", requireAuth, async (req: Request, res: Response) => {
-    const userId = (req as any).session.userId as string;
-    const rows = await db.select().from(laundromats).where(eq(laundromats.userId, userId));
-    return res.json(rows);
+    try {
+      const userId = getRequestUserId(req)!;
+      const rows = await db.select().from(laundromats).where(eq(laundromats.userId, userId));
+      return res.json(rows);
+    } catch (error) {
+      console.error("Store lookup error:", error);
+      return res.status(500).json({ error: "Failed to load stores" });
+    }
   });
 
   app.post("/api/stores", requireAuth, async (req: Request, res: Response) => {
-    const parsed = storeSchema.safeParse(req.body);
-    if (!parsed.success) {
-      return res.status(400).json({ error: "Invalid store data", details: parsed.error.flatten() });
+    try {
+      const parsed = storeSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid store data", details: parsed.error.flatten() });
+      }
+      const userId = getRequestUserId(req)!;
+      const [store] = await db
+        .insert(laundromats)
+        .values({ ...parsed.data, userId })
+        .returning();
+      return res.status(201).json(store);
+    } catch (error) {
+      console.error("Store creation error:", error);
+      return res.status(500).json({ error: "Failed to create store" });
     }
-    const userId = (req as any).session.userId as string;
-    const [store] = await db
-      .insert(laundromats)
-      .values({ ...parsed.data, userId })
-      .returning();
-    return res.status(201).json(store);
   });
 }
 

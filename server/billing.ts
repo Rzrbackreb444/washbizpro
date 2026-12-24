@@ -285,7 +285,11 @@ export async function claimPaymentLinkPurchase(
 }
 
 function requireSessionUserId(req: Request): string | null {
-  return ((req as any).session?.userId as string) || null;
+  return (
+    ((req as any).user?.claims?.sub as string) ||
+    ((req as any).session?.userId as string) ||
+    null
+  );
 }
 
 export function registerBillingRoutes(app: Express, deps: BillingDeps = defaultDeps()) {
