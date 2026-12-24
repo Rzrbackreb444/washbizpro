@@ -193,7 +193,7 @@ export default function WdfSubscriptionManager({
         </div>
         <Button 
           onClick={() => setShowNewPlanDialog(true)}
-          className="bg-[#0A1628] hover:bg-[#1a3a5c] text-white"
+          className="bg-[#1d3f63] hover:bg-[#1d3f63] text-white"
           data-testid="button-new-subscription"
         >
           <Plus className="h-4 w-4 mr-2" />
@@ -243,7 +243,7 @@ export default function WdfSubscriptionManager({
                       </p>
                     </div>
                     <div className="text-right">
-                      <div className="text-2xl font-bold text-[#C8A661]">
+                      <div className="text-2xl font-bold text-[#17b3a6]">
                         {availablePounds.toFixed(1)} lbs
                       </div>
                       <p className="text-xs text-muted-foreground">available</p>
@@ -364,21 +364,21 @@ export default function WdfSubscriptionManager({
               <div
                 key={plan.id}
                 className={`p-4 rounded-lg border cursor-pointer transition-all hover-elevate ${
-                  plan.popular ? 'border-[#C8A661] bg-[#C8A661]/5' : 'border-border'
+                  plan.popular ? 'border-[#17b3a6] bg-[#17b3a6]/5' : 'border-border'
                 }`}
                 onClick={() => createSubscriptionMutation.mutate(plan)}
                 data-testid={`plan-option-${plan.id}`}
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-lg bg-[#0A1628] flex items-center justify-center">
-                      <Scale className="h-5 w-5 text-[#C8A661]" />
+                    <div className="h-10 w-10 rounded-lg bg-[#1d3f63] flex items-center justify-center">
+                      <Scale className="h-5 w-5 text-[#17b3a6]" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
                         <h4 className="font-semibold">{plan.name}</h4>
                         {plan.popular && (
-                          <Badge className="bg-[#C8A661] text-[#0A1628]">Popular</Badge>
+                          <Badge className="bg-[#17b3a6] text-[#1d3f63]">Popular</Badge>
                         )}
                       </div>
                       <p className="text-sm text-muted-foreground">

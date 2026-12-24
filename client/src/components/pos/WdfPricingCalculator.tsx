@@ -273,11 +273,11 @@ export default function WdfPricingCalculator({
 
   return (
     <Card className="bg-card border shadow-sm overflow-hidden" data-testid="wdf-pricing-calculator">
-      <div className="h-1 bg-[#C8A661]" />
+      <div className="h-1 bg-[#17b3a6]" />
       <CardHeader className="pb-4">
         <CardTitle className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-lg bg-[#0A1628] flex items-center justify-center">
-            <Calculator className="h-5 w-5 text-[#C8A661]" />
+          <div className="h-10 w-10 rounded-lg bg-[#1d3f63] flex items-center justify-center">
+            <Calculator className="h-5 w-5 text-[#17b3a6]" />
           </div>
           <div>
             <span className="text-lg font-bold text-foreground">Wash & Fold Pricing</span>
@@ -290,10 +290,10 @@ export default function WdfPricingCalculator({
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <Label className="text-sm font-medium flex items-center gap-2">
-              <Scale className="h-4 w-4 text-[#C8A661]" />
+              <Scale className="h-4 w-4 text-[#17b3a6]" />
               Weight (lbs)
             </Label>
-            <Badge variant="outline" className="border-[#C8A661]/40 text-[#C8A661]">
+            <Badge variant="outline" className="border-[#17b3a6]/40 text-[#17b3a6]">
               {currentTier?.tierName} Rate
             </Badge>
           </div>
@@ -339,7 +339,7 @@ export default function WdfPricingCalculator({
                   key={tier.id}
                   className={`p-3 rounded-lg border transition-all ${
                     isActive 
-                      ? "border-[#C8A661] bg-[#C8A661]/5" 
+                      ? "border-[#17b3a6] bg-[#17b3a6]/5" 
                       : tierData 
                         ? "border-green-500/30 bg-green-50/50 dark:bg-green-900/10" 
                         : "border-border bg-muted/30"
@@ -357,7 +357,7 @@ export default function WdfPricingCalculator({
                       </span>
                     </div>
                     <div className="text-right">
-                      <span className="font-bold text-[#C8A661]">{formatCurrency(tier.pricePerPound)}</span>
+                      <span className="font-bold text-[#17b3a6]">{formatCurrency(tier.pricePerPound)}</span>
                       <span className="text-xs text-muted-foreground">/lb</span>
                     </div>
                   </div>
@@ -400,14 +400,14 @@ export default function WdfPricingCalculator({
                   onClick={() => setServiceType(service.id)}
                   className={`p-3 rounded-lg border text-left transition-all ${
                     isSelected 
-                      ? "border-[#C8A661] bg-[#C8A661]/10" 
+                      ? "border-[#17b3a6] bg-[#17b3a6]/10" 
                       : "border-border hover-elevate"
                   }`}
                   data-testid={`service-type-${service.id}`}
                 >
                   <div className="flex items-center gap-2 mb-1">
-                    <Icon className={`h-4 w-4 ${isSelected ? "text-[#C8A661]" : "text-muted-foreground"}`} />
-                    <span className={`font-medium text-sm ${isSelected ? "text-[#C8A661]" : ""}`}>
+                    <Icon className={`h-4 w-4 ${isSelected ? "text-[#17b3a6]" : "text-muted-foreground"}`} />
+                    <span className={`font-medium text-sm ${isSelected ? "text-[#17b3a6]" : ""}`}>
                       {service.name}
                     </span>
                   </div>
@@ -437,7 +437,7 @@ export default function WdfPricingCalculator({
                   key={addon.id}
                   className={`p-3 rounded-lg border cursor-pointer transition-all ${
                     isSelected 
-                      ? "border-[#C8A661] bg-[#C8A661]/5" 
+                      ? "border-[#17b3a6] bg-[#17b3a6]/5" 
                       : "border-border hover-elevate"
                   }`}
                   onClick={() => toggleAddon(addon.id)}
@@ -451,12 +451,12 @@ export default function WdfPricingCalculator({
                     />
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
-                        <Icon className={`h-4 w-4 ${isSelected ? "text-[#C8A661]" : "text-muted-foreground"}`} />
+                        <Icon className={`h-4 w-4 ${isSelected ? "text-[#17b3a6]" : "text-muted-foreground"}`} />
                         <span className="font-medium text-sm">{addon.name}</span>
                       </div>
                       <p className="text-xs text-muted-foreground mt-0.5">{addon.description}</p>
                       <div className="mt-1">
-                        <span className="text-sm font-semibold text-[#C8A661]">
+                        <span className="text-sm font-semibold text-[#17b3a6]">
                           {formatCurrency(addon.price)}
                           {addon.type === "per_pound" && "/lb"}
                           {addon.type === "per_item" && "/item"}
@@ -533,7 +533,7 @@ export default function WdfPricingCalculator({
             
             <div className="flex justify-between text-lg font-bold">
               <span>Total</span>
-              <span className="text-[#C8A661]" data-testid="text-total-price">
+              <span className="text-[#17b3a6]" data-testid="text-total-price">
                 {formatCurrency(calculation.total)}
               </span>
             </div>
@@ -546,7 +546,7 @@ export default function WdfPricingCalculator({
 
         {onAddToCart && (
           <Button 
-            className="w-full bg-[#0A1628] hover:bg-[#1a3a5c] text-white"
+            className="w-full bg-[#1d3f63] hover:bg-[#1d3f63] text-white"
             onClick={() => onAddToCart(calculation)}
             data-testid="button-add-to-cart"
           >

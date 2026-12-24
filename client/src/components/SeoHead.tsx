@@ -13,21 +13,21 @@ interface SeoHeadProps {
 }
 
 // Base canonical domain - all URLs should point to the primary .com domain
-const CANONICAL_DOMAIN = "https://washbizhub.com";
+const CANONICAL_DOMAIN = "https://washbizpro.com";
 
 export function SeoHead({
   title,
   description,
   keywords = [],
   canonical,
-  ogImage = "https://washbizhub.com/og-image.png",
+  ogImage = "https://washbizpro.com/og-image.png",
   ogType = "website",
   structuredData,
   noIndex = false,
 }: SeoHeadProps) {
   const [location] = useLocation();
   
-  // Auto-generate canonical URL if not provided - always points to washbizhub.com
+  // Auto-generate canonical URL if not provided - always points to washbizpro.com
   // This consolidates SEO authority and prevents duplicate content issues
   const canonicalUrl = canonical || `${CANONICAL_DOMAIN}${location}`;
   const ogUrl = `${CANONICAL_DOMAIN}${location}`;
@@ -35,7 +35,7 @@ export function SeoHead({
   return (
     <Helmet>
       {/* Meta Tags */}
-      <title>{title} | WashBizHub</title>
+      <title>{title} | WashBizPro</title>
       <meta name="description" content={description} />
       <meta name="keywords" content={keywords.join(", ")} />
       <meta name="robots" content={noIndex ? "noindex, nofollow" : "index, follow"} />
@@ -47,7 +47,7 @@ export function SeoHead({
       <meta property="og:description" content={description} />
       <meta property="og:image" content={ogImage} />
       <meta property="og:url" content={ogUrl} />
-      <meta property="og:site_name" content="WashBizHub" />
+      <meta property="og:site_name" content="WashBizPro" />
 
       {/* Twitter Card */}
       <meta name="twitter:card" content="summary_large_image" />
