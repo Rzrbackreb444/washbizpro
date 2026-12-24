@@ -11,6 +11,8 @@ import type { Express, Request, Response, NextFunction } from "express";
 import { db } from "./db";
 import { calculateWdfPrice, resolvePricingConfig, computeCartTotals, getRegisterServices } from "./pricing";
 import { awardLoyaltyForTransaction } from "./loyalty";
+import { getOpenAI, AI_MODEL, AI_NOT_CONFIGURED_ERROR } from "./ai";
+import { tierLevel, canonicalTier, TIER_PRICES, type TierName } from "./tiers";
 import { eq, and, desc, asc, sql, gte, lte, like, or, count, inArray } from "drizzle-orm";
 import {
   posTransactions,
@@ -38,22 +40,17 @@ import { z } from "zod";
 // SUBSCRIPTION TIER LEVELS & GATING
 // ============================================================================
 
-const SUBSCRIPTION_TIER_LEVELS: Record<string, number> = {
-  free: 0,
-  accelerate: 1,
-  scale: 2,
-  summit: 3,
-};
-
-// Middleware to check subscription tier access for POS routes
-function requiresSubscriptionTier(minTier: "free" | "accelerate" | "scale" | "summit") {
+// Tier gating uses WashBizPro's own plans (server/tiers.ts): Standard
+// $99/mo, Enterprise $299/mo. Legacy tier names from the monolith still
+// resolve through the alias map, so existing user rows keep working.
+function requiresSubscriptionTier(minTier: TierName) {
   return async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
     try {
       const userId = await getUserId(req);
       if (!userId) {
-        return res.status(401).json({ 
+        return res.status(401).json({
           error: "Authentication required",
-          requiredTier: minTier 
+          requiredTier: minTier
         });
       }
 
@@ -62,20 +59,18 @@ function requiresSubscriptionTier(minTier: "free" | "accelerate" | "scale" | "su
         return res.status(401).json({ error: "User not found" });
       }
 
-      const userTier = (user.subscriptionTier as string) || "free";
-      const userLevel = SUBSCRIPTION_TIER_LEVELS[userTier] ?? 0;
-      const requiredLevel = SUBSCRIPTION_TIER_LEVELS[minTier] ?? 0;
-
-      if (userLevel >= requiredLevel) {
+      const userTier = canonicalTier(user.subscriptionTier as string);
+      if (tierLevel(userTier) >= tierLevel(minTier)) {
         return next();
       }
 
+      const planLabel = minTier === "free" ? "Free" : `${minTier[0].toUpperCase() + minTier.slice(1)} (${TIER_PRICES[minTier]})`;
       return res.status(403).json({
         error: "Upgrade required",
-        message: `This feature requires ${minTier} tier or higher`,
+        message: `This feature requires the WashBizPro ${planLabel} plan or higher`,
         currentTier: userTier,
         requiredTier: minTier,
-        upgradeUrl: `/pricing?feature=${req.path}`
+        upgradeUrl: `/pos-landing`
       });
     } catch (error) {
       console.error("Subscription check error:", error);
@@ -324,7 +319,22 @@ function generateRouteNumber(): string {
 // ============================================================================
 
 export function registerPosRoutes(app: Express) {
-  
+  // AUTH GUARD: every /api/pos/* route is operator-only. The monolith left
+  // 16 handlers with no auth check at all (repair tickets, machine health,
+  // maintenance, predictive maintenance, service-guy AI, live updates,
+  // calculators, upgrade prompts — audit §5.7). Requiring a session here,
+  // at the route family level, closes all of them at once; handlers keep
+  // their own tenant-isolation checks on top. Registered before every other
+  // /api/pos route family (payments, WDF) in server/index.ts, so it covers
+  // those too. Public surfaces live elsewhere (/api/portal, /api/stripe).
+  app.use("/api/pos", (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+    if (!req.user?.claims?.sub) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
+    return next();
+  });
+
+
   // ========================================
   // ORDERS (posTransactions)
   // ========================================
@@ -1625,7 +1635,7 @@ export function registerPosRoutes(app: Express) {
   }
 
   // 1. GET /api/pos/analytics/kpis - Comprehensive KPIs (subscription gated + tenant isolated)
-  app.get("/api/pos/analytics/kpis", requiresSubscriptionTier("accelerate"), async (req: AuthenticatedRequest, res: Response) => {
+  app.get("/api/pos/analytics/kpis", requiresSubscriptionTier("standard"), async (req: AuthenticatedRequest, res: Response) => {
     try {
       const { laundromatId } = req.query;
       
@@ -1739,7 +1749,7 @@ export function registerPosRoutes(app: Express) {
   });
 
   // 2. GET /api/pos/analytics/revenue-trends - Daily revenue for charts (subscription gated + tenant isolated)
-  app.get("/api/pos/analytics/revenue-trends", requiresSubscriptionTier("accelerate"), async (req: AuthenticatedRequest, res: Response) => {
+  app.get("/api/pos/analytics/revenue-trends", requiresSubscriptionTier("standard"), async (req: AuthenticatedRequest, res: Response) => {
     try {
       const { laundromatId, period = "month" } = req.query;
       
@@ -1822,7 +1832,7 @@ export function registerPosRoutes(app: Express) {
   });
 
   // 3. GET /api/pos/analytics/customer-insights - Customer analytics (subscription gated + tenant isolated)
-  app.get("/api/pos/analytics/customer-insights", requiresSubscriptionTier("accelerate"), async (req: AuthenticatedRequest, res: Response) => {
+  app.get("/api/pos/analytics/customer-insights", requiresSubscriptionTier("standard"), async (req: AuthenticatedRequest, res: Response) => {
     try {
       const { laundromatId, period = "month" } = req.query;
       
@@ -1928,7 +1938,7 @@ export function registerPosRoutes(app: Express) {
   });
 
   // 4. GET /api/pos/analytics/machine-utilization - Machine analytics (subscription gated + tenant isolated)
-  app.get("/api/pos/analytics/machine-utilization", requiresSubscriptionTier("accelerate"), async (req: AuthenticatedRequest, res: Response) => {
+  app.get("/api/pos/analytics/machine-utilization", requiresSubscriptionTier("standard"), async (req: AuthenticatedRequest, res: Response) => {
     try {
       const { laundromatId, period = "month" } = req.query;
       
@@ -2027,7 +2037,7 @@ export function registerPosRoutes(app: Express) {
   });
 
   // 5. GET /api/pos/analytics/route-performance - Route metrics (subscription gated + tenant isolated)
-  app.get("/api/pos/analytics/route-performance", requiresSubscriptionTier("scale"), async (req: AuthenticatedRequest, res: Response) => {
+  app.get("/api/pos/analytics/route-performance", requiresSubscriptionTier("enterprise"), async (req: AuthenticatedRequest, res: Response) => {
     try {
       const { laundromatId } = req.query;
       
@@ -3026,12 +3036,10 @@ Be practical, direct, and safety-conscious. If an issue sounds dangerous or beyo
 ${machineContext ? `\nContext: ${machineContext}` : ""}
 ${symptomsContext ? `\n${symptomsContext}` : ""}`;
 
-      // Use OpenAI integration (Replit AI Integrations)
-      const OpenAI = (await import("openai")).default;
-      const openai = new OpenAI({
-        baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
-        apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
-      });
+      const openai = getOpenAI();
+      if (!openai) {
+        return res.status(503).json({ error: AI_NOT_CONFIGURED_ERROR });
+      }
 
       // Build messages array
       const messages: any[] = [
@@ -3040,9 +3048,8 @@ ${symptomsContext ? `\n${symptomsContext}` : ""}`;
         { role: "user", content: message },
       ];
 
-      // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
       const completion = await openai.chat.completions.create({
-        model: "gpt-4o",
+        model: AI_MODEL,
         messages,
         max_completion_tokens: 2048,
       });
@@ -3548,7 +3555,7 @@ ${symptomsContext ? `\n${symptomsContext}` : ""}`;
   });
 
   // POST /api/pos/repair-tickets/:id/ai-diagnosis - Get AI diagnosis for a specific ticket (subscription gated + tenant isolated)
-  app.post("/api/pos/repair-tickets/:id/ai-diagnosis", requiresSubscriptionTier("accelerate"), async (req: AuthenticatedRequest, res: Response) => {
+  app.post("/api/pos/repair-tickets/:id/ai-diagnosis", requiresSubscriptionTier("standard"), async (req: AuthenticatedRequest, res: Response) => {
     try {
       const { id } = req.params;
       
@@ -3598,16 +3605,13 @@ Please provide:
 5. Estimated repair time
 6. Safety considerations`;
 
-      // Use OpenAI integration
-      const OpenAI = (await import("openai")).default;
-      const openai = new OpenAI({
-        baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
-        apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
-      });
+      const openai = getOpenAI();
+      if (!openai) {
+        return res.status(503).json({ error: AI_NOT_CONFIGURED_ERROR });
+      }
 
-      // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
       const completion = await openai.chat.completions.create({
-        model: "gpt-4o",
+        model: AI_MODEL,
         messages: [
           {
             role: "system",
@@ -3904,14 +3908,13 @@ Format your response as JSON with these fields:
 }`;
 
       // Call OpenAI
-      const OpenAI = (await import("openai")).default;
-      const openai = new OpenAI({
-        baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
-        apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
-      });
+      const openai = getOpenAI();
+      if (!openai) {
+        return res.status(503).json({ error: AI_NOT_CONFIGURED_ERROR });
+      }
 
       const completion = await openai.chat.completions.create({
-        model: "gpt-4o",
+        model: AI_MODEL,
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: message },
