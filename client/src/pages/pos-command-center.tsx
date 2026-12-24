@@ -135,6 +135,7 @@ import {
 } from "@/components/ui/collapsible";
 import { Link, useLocation } from "wouter";
 import { StoreAssistantPanel } from "@/components/StoreAssistantPanel";
+import AppHeader from "@/components/AppHeader";
 import {
   Tooltip,
   TooltipContent,
@@ -375,6 +376,26 @@ export default function POSCommandCenter() {
   const [activeSection, setActiveSection] = useState("dashboard");
   const [selectedTimeframe, setSelectedTimeframe] = useState("today");
   const [selectedLaundromat, setSelectedLaundromat] = useState<{ id: string; name: string } | null>(null);
+
+  // The operator's real stores. Until Wave 1 nothing ever fetched this
+  // list: selectedLaundromat stayed null forever and every create flow
+  // sent the literal string "default-laundromat", which tenant isolation
+  // correctly rejected — every Add button in the back office failed.
+  const { data: storesData, isLoading: storesLoading } = useQuery<any[]>({
+    queryKey: ["/api/stores"],
+  });
+  useEffect(() => {
+    if (!selectedLaundromat && Array.isArray(storesData) && storesData.length > 0) {
+      setSelectedLaundromat({ id: storesData[0].id, name: storesData[0].name });
+    }
+  }, [storesData, selectedLaundromat]);
+  const hasStore = Array.isArray(storesData) && storesData.length > 0;
+  const requireStoreId = (): string => {
+    if (!selectedLaundromat?.id) {
+      throw new Error("No store is connected to this account yet — finish store setup first.");
+    }
+    return selectedLaundromat.id;
+  };
   const [newOrderOpen, setNewOrderOpen] = useState(false);
   const [newCustomerOpen, setNewCustomerOpen] = useState(false);
   const [newMachineOpen, setNewMachineOpen] = useState(false);
@@ -779,10 +800,11 @@ export default function POSCommandCenter() {
   // Create order mutation
   const createOrderMutation = useMutation({
     mutationFn: async (orderData: typeof newOrderForm) => {
+      const laundromatId = requireStoreId();
       const response = await apiRequest("/api/pos/orders", {
         method: "POST",
         body: JSON.stringify({
-          laundromatId: "default-laundromat",
+          laundromatId,
           customerName: orderData.customerName,
           customerPhone: orderData.customerPhone,
           orderType: orderData.orderType,
@@ -931,10 +953,11 @@ export default function POSCommandCenter() {
   // Create customer mutation
   const createCustomerMutation = useMutation({
     mutationFn: async (customerData: typeof newCustomerForm) => {
+      const laundromatId = requireStoreId();
       const response = await apiRequest("/api/pos/customers", {
         method: "POST",
         body: JSON.stringify({
-          laundromatId: "default-laundromat",
+          laundromatId,
           accountName: customerData.accountName,
           contactName: customerData.contactName,
           phone: customerData.phone,
@@ -972,10 +995,11 @@ export default function POSCommandCenter() {
   // Create machine mutation
   const createMachineMutation = useMutation({
     mutationFn: async (machineData: typeof newMachineForm) => {
+      const laundromatId = requireStoreId();
       const response = await apiRequest("/api/pos/machines", {
         method: "POST",
         body: JSON.stringify({
-          laundromatId: "default-laundromat",
+          laundromatId,
           machineName: machineData.machineName,
           machineType: machineData.machineType,
           manufacturer: machineData.manufacturer || undefined,
@@ -1015,11 +1039,12 @@ export default function POSCommandCenter() {
   // Create repair ticket mutation
   const createRepairTicketMutation = useMutation({
     mutationFn: async (ticketData: typeof newRepairLogForm) => {
+      const laundromatId = requireStoreId();
       const response = await apiRequest("/api/pos/repair-tickets", {
         method: "POST",
         body: JSON.stringify({
           machineId: ticketData.machineId,
-          laundromatId: "default-laundromat",
+          laundromatId,
           title: ticketData.title,
           description: ticketData.description,
           priority: ticketData.priority,
@@ -1108,10 +1133,11 @@ export default function POSCommandCenter() {
   // Create route mutation
   const createRouteMutation = useMutation({
     mutationFn: async (routeData: typeof newRouteForm) => {
+      const laundromatId = requireStoreId();
       const response = await apiRequest("/api/pos/routes", {
         method: "POST",
         body: JSON.stringify({
-          laundromatId: "default-laundromat",
+          laundromatId,
           routeName: routeData.routeName,
           routeType: routeData.routeType,
           routeDate: routeData.routeDate,
@@ -1147,10 +1173,11 @@ export default function POSCommandCenter() {
   // Create part mutation
   const createPartMutation = useMutation({
     mutationFn: async (partData: typeof newPartForm) => {
+      const laundromatId = requireStoreId();
       const response = await apiRequest("/api/pos/inventory", {
         method: "POST",
         body: JSON.stringify({
-          laundromatId: "default-laundromat",
+          laundromatId,
           partName: partData.partName,
           partNumber: partData.partNumber,
           category: partData.category,
@@ -2043,6 +2070,8 @@ export default function POSCommandCenter() {
         </script>
       </Helmet>
 
+      <AppHeader surface="command-center" />
+
       <div className="min-h-screen bg-background text-foreground flex flex-col lg:flex-row">
         {/* Desktop Sidebar Navigation - Hidden on mobile */}
         <aside className="hidden lg:flex w-16 xl:w-20 bg-[#1d3f63] flex-col items-center py-4 gap-2 border-r border shrink-0">
@@ -2255,6 +2284,20 @@ export default function POSCommandCenter() {
 
           {/* Dashboard Content - Added padding-bottom for mobile nav */}
           <main className="flex-1 overflow-auto p-3 lg:p-4 pb-24 lg:pb-4 bg-background">
+            {!storesLoading && !hasStore && (
+              <div className="mb-4 rounded-xl border border-[#17b3a6]/40 bg-[#17b3a6]/10 p-4 flex flex-col sm:flex-row sm:items-center gap-3" data-testid="banner-no-store">
+                <div className="flex-1">
+                  <p className="font-semibold text-foreground">You haven't set up a store yet</p>
+                  <p className="text-sm text-muted-foreground">
+                    Orders, customers, machines, and routes all belong to a store. Create yours and
+                    every section below starts working.
+                  </p>
+                </div>
+                <Button className="bg-[#17b3a6] hover:bg-[#0e8f84] text-white shrink-0" asChild>
+                  <Link href="/onboarding">Set up your store</Link>
+                </Button>
+              </div>
+            )}
             {activeSection === "dashboard" && (
               <div className="space-y-4 lg:space-y-6">
                 {/* Upgrade Prompt Banner */}

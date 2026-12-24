@@ -19,7 +19,15 @@ export default function Login() {
     setError(null);
     try {
       await apiRequest("POST", "/api/auth/login", { email, password });
-      navigate("/pos-suite");
+      // Accounts that never finished store setup go back to it; everyone
+      // else lands on the register.
+      try {
+        const res = await apiRequest("GET", "/api/stores");
+        const stores = await res.json();
+        navigate(Array.isArray(stores) && stores.length > 0 ? "/pos-suite" : "/onboarding");
+      } catch {
+        navigate("/pos-suite");
+      }
     } catch (err: any) {
       setError("Invalid email or password.");
     } finally {
