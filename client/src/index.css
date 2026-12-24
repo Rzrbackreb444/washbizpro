@@ -9,13 +9,13 @@
 
 /* WashBizPro Premium Stripe-Inspired Palette */
 :root {
-  /* Brand Colors - Navy & Gold */
+  /* Brand Colors - Navy & Teal */
   --navy-900: 210 57% 15%;
   --navy-800: 210 50% 20%;
   --navy-700: 210 45% 25%;
-  --gold-500: 43 89% 38%;
-  --gold-400: 43 80% 48%;
-  --gold-600: 43 95% 30%;
+  --gold-500: 174 77% 40%; /* legacy name, teal value */
+  --gold-400: 174 77% 48%;
+  --gold-600: 174 84% 31%;
   
   /* Stripe-inspired clean background */
   --button-outline: rgba(0,0,0, .08);
@@ -38,34 +38,34 @@
   --sidebar: 210 57% 15%;
   --sidebar-foreground: 0 0% 98%;
   --sidebar-border: 210 57% 12%;
-  --sidebar-primary: 43 89% 38%;
+  --sidebar-primary: 174 77% 40%;
   --sidebar-primary-foreground: 0 0% 100%;
   --sidebar-accent: 210 50% 20%;
   --sidebar-accent-foreground: 0 0% 98%;
-  --sidebar-ring: 43 89% 38%;
+  --sidebar-ring: 174 77% 40%;
   
   /* Clean popovers */
   --popover: 0 0% 100%;
   --popover-foreground: 210 50% 15%;
   --popover-border: 220 13% 91%;
   
-  /* Navy primary, Gold accent */
+  /* Navy primary, Teal accent */
   --primary: 210 57% 15%;
   --primary-foreground: 0 0% 100%;
   --secondary: 220 14% 96%;
   --secondary-foreground: 210 50% 15%;
   --muted: 220 14% 96%;
   --muted-foreground: 220 9% 46%;
-  --accent: 43 89% 38%;
+  --accent: 174 77% 40%;
   --accent-foreground: 0 0% 100%;
   --destructive: 0 84% 60%;
   --destructive-foreground: 0 0% 98%;
   --input: 220 13% 91%;
-  --ring: 43 89% 38%;
+  --ring: 174 77% 40%;
   
   /* Charts */
   --chart-1: 210 57% 15%;
-  --chart-2: 43 89% 38%;
+  --chart-2: 174 77% 40%;
   --chart-3: 210 70% 50%;
   --chart-4: 280 65% 50%;
   --chart-5: 160 60% 45%;
@@ -140,35 +140,35 @@
   --sidebar: 0 0% 4%;
   --sidebar-foreground: 0 0% 95%;
   --sidebar-border: 0 0% 10%;
-  --sidebar-primary: 43 74% 53%;
+  --sidebar-primary: 174 70% 45%;
   --sidebar-primary-foreground: 0 0% 4%;
   --sidebar-accent: 0 0% 10%;
   --sidebar-accent-foreground: 0 0% 95%;
-  --sidebar-ring: 43 74% 53%;
+  --sidebar-ring: 174 70% 45%;
   
   /* Glass Popovers */
   --popover: 0 0% 6%;
   --popover-foreground: 0 0% 95%;
   --popover-border: 0 0% 12%;
   
-  /* Matte Gold Primary: #d4af37 */
-  --primary: 43 74% 53%;
+  /* Teal Primary */
+  --primary: 174 70% 45%;
   --primary-foreground: 0 0% 4%;
   --secondary: 0 0% 12%;
   --secondary-foreground: 0 0% 95%;
   --muted: 0 0% 10%;
   --muted-foreground: 0 0% 70%;
   
-  /* Gold Accent */
-  --accent: 43 74% 53%;
+  /* Teal Accent */
+  --accent: 174 70% 45%;
   --accent-foreground: 0 0% 4%;
   --destructive: 0 70% 40%;
   --destructive-foreground: 0 0% 98%;
   --input: 0 0% 12%;
-  --ring: 43 74% 53%;
+  --ring: 174 70% 45%;
   
-  /* Charts with gold/obsidian palette */
-  --chart-1: 43 74% 53%;
+  /* Charts with teal/obsidian palette */
+  --chart-1: 174 70% 45%;
   --chart-2: 0 0% 40%;
   --chart-3: 200 70% 55%;
   --chart-4: 280 65% 60%;
@@ -492,9 +492,9 @@
 /* Mesh Gradient Background - WashBizPro Navy/Teal theme */
 .mesh-gradient-hero {
   background: 
-    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(184, 134, 11, 0.15), transparent),
+    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(23, 179, 166, 0.15), transparent),
     radial-gradient(ellipse 60% 40% at 100% 0%, rgba(30, 58, 95, 0.2), transparent),
-    radial-gradient(ellipse 50% 50% at 0% 100%, rgba(184, 134, 11, 0.1), transparent),
+    radial-gradient(ellipse 50% 50% at 0% 100%, rgba(23, 179, 166, 0.1), transparent),
     linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 }
 
@@ -640,7 +640,7 @@
 
 /* ============================================
    CLEANBI EXPLORER FEATURED NAV BUTTON
-   Premium gold gradient with pulse animation
+   Premium teal gradient with pulse animation
    ============================================ */
 @keyframes cleanbi-pulse {
   0%, 100% {
@@ -952,7 +952,7 @@
   }
 }
 
-/* Premium shimmer effect - navy/gold gradient */
+/* Premium shimmer effect - navy/teal gradient */
 .skeleton-shimmer {
   position: relative;
   overflow: hidden;
@@ -1098,10 +1098,10 @@
 /* Gold glow pulse */
 @keyframes gold-glow {
   0%, 100% {
-    box-shadow: 0 0 20px rgba(200, 166, 97, 0.3);
+    box-shadow: 0 0 20px rgba(23, 179, 166, 0.3);
   }
   50% {
-    box-shadow: 0 0 40px rgba(200, 166, 97, 0.5);
+    box-shadow: 0 0 40px rgba(23, 179, 166, 0.5);
   }
 }
 
