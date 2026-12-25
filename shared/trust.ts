@@ -563,6 +563,8 @@ export interface OrderTrustDetails {
   distance?: { miles: number; fee: number } | null;
   weightApproval?: WeightApprovalState | null;
   claims?: OrderClaim[];
+  /** Shelf or rack position while the order is being assembled. */
+  rackSlot?: string;
   /** Items added at the counter after the order was placed (pre-tax dollars). */
   extraItems?: number;
   /** What the order was priced from, so a re-weigh reprices it the same way. */
@@ -581,6 +583,7 @@ export function readTrustDetails(wdfDetails: unknown): OrderTrustDetails {
     weightApproval: t.weightApproval && typeof t.weightApproval === "object" ? t.weightApproval : null,
     claims: Array.isArray(t.claims) ? t.claims : [],
     extraItems: typeof t.extraItems === "number" ? t.extraItems : 0,
+    rackSlot: typeof t.rackSlot === "string" ? t.rackSlot : "",
     pricedWith: t.pricedWith && typeof t.pricedWith === "object" ? t.pricedWith : undefined,
   };
 }

@@ -3,6 +3,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { Helmet } from "react-helmet-async";
 import AppHeader from "@/components/AppHeader";
 import TrustSettings from "@/components/TrustSettings";
+import LayoutStudio from "@/components/LayoutStudio";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -154,6 +155,9 @@ export default function WebsiteBuilderPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" size="sm" asChild>
+              <a href="/ad-studio">Ad Studio</a>
+            </Button>
             <Button variant="outline" size="sm" onClick={() => setShowQrDialog(true)}>
               <QrCode className="h-4 w-4 mr-1.5" />
               Counter QR Sign
@@ -189,6 +193,10 @@ export default function WebsiteBuilderPage() {
             <TabsTrigger value="b2b">
               <Building2 className="h-4 w-4 mr-1.5" />
               Commercial B2B Leads ({leadsData?.leads?.length || 0})
+            </TabsTrigger>
+            <TabsTrigger value="layout">
+              <Monitor className="h-4 w-4 mr-1.5" />
+              Layout &amp; Preview
             </TabsTrigger>
             <TabsTrigger value="trust">
               <CheckCircle2 className="h-4 w-4 mr-1.5" />
@@ -658,6 +666,24 @@ export default function WebsiteBuilderPage() {
           </TabsContent>
 
           {/* TAB 4: WIN-BACK MARKETING */}
+          <TabsContent value="layout">
+            <LayoutStudio
+              config={activeConfig}
+              onChange={(patch) => setDraft({ ...activeConfig, ...patch })}
+              onPublish={() => saveMutation.mutate()}
+              publishing={saveMutation.isPending}
+              facts={{
+                name: cfgData?.storeName || "Our laundry",
+                city: cfgData?.city,
+                pricePerLb: Number(rateLb),
+                minimumPounds: minLb,
+                hasPickup: (activeConfig.serviceZipCodes || []).length > 0,
+              }}
+              publicPath={publicPath}
+              previewKey={activeConfig.publishedAt || "draft"}
+            />
+          </TabsContent>
+
           <TabsContent value="trust" className="space-y-3">
             <label className="block max-w-xs text-sm space-y-1">
               <span>Free pickup when the laundry is over ($, 0 = no offer)</span>

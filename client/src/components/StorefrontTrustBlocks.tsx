@@ -19,7 +19,17 @@ async function post(url: string, body: unknown) {
   return data;
 }
 
-export default function StorefrontTrustBlocks({ site, lang, accent }: { site: any; lang: "en" | "es"; accent: string }) {
+export default function StorefrontTrustBlocks({
+  site,
+  lang,
+  accent,
+  orderOf,
+}: {
+  site: any;
+  lang: "en" | "es";
+  accent: string;
+  orderOf: (id: string) => { order: number };
+}) {
   const { website, store } = site;
   const trust = website.trust;
   const modules = website.modules || {};
@@ -38,7 +48,7 @@ export default function StorefrontTrustBlocks({ site, lang, accent }: { site: an
   return (
     <>
       {modules.howItWorks && trust.howItWorks.length > 0 && (
-        <section className="bg-white border rounded-2xl p-6">
+        <section style={orderOf("howItWorks")} className="bg-white border rounded-2xl p-6">
           <h2 className="text-xl font-bold text-slate-900 mb-4">{es ? "Cómo funciona" : "How it works"}</h2>
           <ol className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {trust.howItWorks.map((step: any, i: number) => (
@@ -58,7 +68,7 @@ export default function StorefrontTrustBlocks({ site, lang, accent }: { site: an
       )}
 
       {modules.protectionGuide && trust.protection.enabled && (
-        <section className="bg-white border rounded-2xl p-6 space-y-3">
+        <section style={orderOf("protection")} className="bg-white border rounded-2xl p-6 space-y-3">
           <h2 className="text-xl font-bold text-slate-900">{es ? "Protección de su pedido" : "Order protection"}</h2>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -99,7 +109,7 @@ export default function StorefrontTrustBlocks({ site, lang, accent }: { site: an
       )}
 
       {modules.notAccepted && trust.notAcceptedItems.length > 0 && (
-        <section className="bg-white border rounded-2xl p-6">
+        <section style={orderOf("notAccepted")} className="bg-white border rounded-2xl p-6">
           <h2 className="text-xl font-bold text-slate-900 mb-2">{es ? "No aceptamos" : "What we can't take"}</h2>
           <ul className="list-disc pl-5 text-sm text-slate-700 space-y-1">
             {trust.notAcceptedItems.map((item: string) => (
@@ -110,7 +120,7 @@ export default function StorefrontTrustBlocks({ site, lang, accent }: { site: an
       )}
 
       {((modules.serviceAreaMap && location) || modules.waitlist) && (
-        <section className="bg-white border rounded-2xl p-6 space-y-4">
+        <section style={orderOf("area")} className="bg-white border rounded-2xl p-6 space-y-4">
           <h2 className="text-xl font-bold text-slate-900">{es ? "Zona de servicio" : "Where we pick up"}</h2>
           {modules.serviceAreaMap && location && (
             <iframe
@@ -149,7 +159,7 @@ export default function StorefrontTrustBlocks({ site, lang, accent }: { site: an
       )}
 
       {modules.giftCards && (
-      <Card>
+      <Card style={orderOf("giftCards")}>
         <CardHeader>
           <CardTitle className="text-lg">{es ? "Saldo de tarjeta de regalo" : "Gift card balance"}</CardTitle>
         </CardHeader>

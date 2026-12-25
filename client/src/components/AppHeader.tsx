@@ -18,6 +18,7 @@ import {
   BrainCircuit,
   PackageCheck,
   DraftingCompass,
+  Factory,
 } from "lucide-react";
 import { apiRequest, getQueryFn, queryClient } from "@/lib/queryClient";
 import { logOut } from "@/lib/firebase";
@@ -35,7 +36,8 @@ export type OperatorSurface =
   | "floor-load"
   | "pricing"
   | "bags"
-  | "planner";
+  | "planner"
+  | "ops";
 
 /**
  * Shared chrome across the WashBizPro operator workspaces: Register, WDF
@@ -136,6 +138,10 @@ export default function AppHeader({ surface }: { surface: OperatorSurface }) {
           <Link title="Store Planner" aria-label="Store Planner" href="/store-planner" className={navLink(surface === "planner")}>
             <DraftingCompass className="h-4 w-4 shrink-0" />
             <span className="hidden 2xl:inline">Planner</span>
+          </Link>
+          <Link title="Operations" aria-label="Operations" href="/ops-hub" className={navLink(surface === "ops")}>
+            <Factory className="h-4 w-4 shrink-0" />
+            <span className="hidden 2xl:inline">Ops</span>
           </Link>
           <Link title="Settings" aria-label="Settings" href="/settings" className={navLink(surface === "settings")}>
             <Settings className="h-4 w-4 shrink-0" />

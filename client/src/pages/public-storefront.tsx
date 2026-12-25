@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { useRoute } from "wouter";
 import { SeoHead } from "@/components/SeoHead";
+import { Helmet } from "react-helmet-async";
+import { registerServiceWorker } from "@/lib/pwa";
+import { resolveSectionOrder } from "@shared/site";
 import StorefrontTrustBlocks from "@/components/StorefrontTrustBlocks";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -87,6 +90,8 @@ export default function PublicStorefrontPage() {
   const [subPromo, setSubPromo] = useState<string | null>(null);
   const [subConfirmSent, setSubConfirmSent] = useState(false);
 
+  useEffect(() => registerServiceWorker(), []);
+
   useEffect(() => {
     if (!slugOrId) return;
     jsonApi(`/api/public/site/${encodeURIComponent(slugOrId)}`)
@@ -154,6 +159,8 @@ export default function PublicStorefrontPage() {
   const { store, pricing, website, template, schemas } = site;
   const accent = website.accentColor || "#0e8f84";
   const es = lang === "es";
+  const sectionOrder = resolveSectionOrder(website.sectionOrder);
+  const orderOf = (id: string) => ({ order: sectionOrder.indexOf(id as any) });
 
   async function onCheckZip() {
     try {
@@ -277,6 +284,10 @@ export default function PublicStorefrontPage() {
         description={template.heroSubtitle[lang]}
         structuredData={schemas?.localBusinessSchema}
       />
+      <Helmet>
+        <link rel="manifest" href={`/api/public/site/${encodeURIComponent(website.slug)}/manifest.webmanifest`} />
+        <meta name="theme-color" content={accent} />
+      </Helmet>
 
       {website.modules?.marquee && (
         <div
@@ -327,9 +338,9 @@ export default function PublicStorefrontPage() {
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-4 py-8 space-y-10">
+      <main className="max-w-6xl mx-auto px-4 py-8 flex flex-col gap-10">
         {/* HERO + ZIP CHECKER */}
-        <section className="bg-white border rounded-2xl p-6 sm:p-10 shadow-sm space-y-5">
+        <section style={orderOf("hero")} className="bg-white border rounded-2xl p-6 sm:p-10 shadow-sm space-y-5">
           <div className="flex flex-wrap items-center gap-2">
             <Badge style={{ backgroundColor: accent }} className="text-white">
               {template.badge[lang]}
@@ -341,11 +352,22 @@ export default function PublicStorefrontPage() {
             )}
           </div>
           <h1 className="text-3xl sm:text-5xl font-extrabold text-slate-900 tracking-tight">
-            {template.heroTitle[lang]}
+            {(lang === "en" && website.copy?.headline) || template.heroTitle[lang]}
           </h1>
           <p className="text-base sm:text-lg text-slate-600 max-w-2xl">
-            {template.heroSubtitle[lang]}
+            {(lang === "en" && website.copy?.subheadline) || template.heroSubtitle[lang]}
           </p>
+          {website.liveStatus && (
+            <p className="inline-flex items-center gap-2 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-sm text-emerald-900">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              {es
+                ? `${website.liveStatus.washersFree} lavadoras y ${website.liveStatus.dryersFree} secadoras libres`
+                : `${website.liveStatus.washersFree} washers and ${website.liveStatus.dryersFree} dryers free`}
+              <span className="text-emerald-700">
+                ({es ? "a las" : "as of"} {new Date(website.liveStatus.updatedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})
+              </span>
+            </p>
+          )}
 
           {website.modules?.zipChecker && (
             <div className="pt-2 max-w-lg space-y-2">
@@ -386,7 +408,7 @@ export default function PublicStorefrontPage() {
 
         {/* INTERACTIVE LOAD ESTIMATOR & LIVE CHECKOUT */}
         {website.modules?.loadEstimator && (
-          <section id="order" className="grid lg:grid-cols-12 gap-6">
+          <section id="order" style={orderOf("order")} className="grid lg:grid-cols-12 gap-6">
             {(website.trust?.protection.enabled || website.trust?.tips.enabled) && (
               <p className="lg:col-span-12 text-sm">
                 <a className="underline" href={`/laundry-order?store=${encodeURIComponent(store.id)}`}>
@@ -699,7 +721,7 @@ export default function PublicStorefrontPage() {
 
         {/* COMMERCIAL B2B QUOTE FORM */}
         {website.modules?.b2bQuoteForm && (
-          <section className="bg-slate-900 text-white rounded-2xl p-6 sm:p-8">
+          <section style={orderOf("b2b")} className="bg-slate-900 text-white rounded-2xl p-6 sm:p-8">
             <div className="grid md:grid-cols-12 gap-6 items-center">
               <div className="md:col-span-5 space-y-2">
                 <Badge className="bg-[#17b3a6] text-white">
@@ -763,10 +785,10 @@ export default function PublicStorefrontPage() {
           </section>
         )}
 
-        <StorefrontTrustBlocks site={site} lang={lang} accent={accent} />
+        <StorefrontTrustBlocks site={site} lang={lang} accent={accent} orderOf={orderOf} />
 
         {/* FAQ + DOUBLE-OPT-IN NEWSLETTER */}
-        <section className="grid md:grid-cols-12 gap-6">
+        <section style={orderOf("faq")} className="grid md:grid-cols-12 gap-6">
           {website.modules?.faq && (
             <Card className="md:col-span-7">
               <CardHeader>
@@ -825,7 +847,7 @@ export default function PublicStorefrontPage() {
           )}
         </section>
 
-        <footer className="border-t pt-6 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
+        <footer style={{ order: 100 }} className="border-t pt-6 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
           <span>
             © {new Date().getFullYear()} {store.name} · {website.hoursDisplay} · Last Wash{" "}
             {website.lastWashCutoff}

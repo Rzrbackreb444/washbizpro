@@ -5,6 +5,8 @@ import { db } from "./db";
 import { laundromats, posTransactions, householdAccounts } from "@shared/schema";
 import { resolvePricingConfig } from "./pricing";
 import { resolveTrustConfig, defaultTrustConfig, type TrustConfig } from "@shared/trust";
+import { freshLiveStatus, type LiveStatus } from "@shared/ops";
+import { resolveSectionOrder, cleanCopy, type SectionId, type HeroCopy } from "@shared/site";
 import { takeAttempt, clientIp } from "./rate-limit";
 import { withStoreLock } from "./store-lock";
 import { sendSms, sendEmail, smsConfigured, emailConfigured, publicBaseUrl } from "./notify";
@@ -221,6 +223,11 @@ export interface StoreWebsiteConfig {
     waitlist: boolean;
     giftCards: boolean;
   };
+  /** Order of the public page's blocks, and the owner's own hero words. */
+  sectionOrder: SectionId[];
+  copy: HeroCopy;
+  /** Posted by staff from the operations screen; shown only while fresh. */
+  liveStatus?: LiveStatus;
   /** Order protection, distance fees, tips, weight approval, custody, messaging. */
   trust: TrustConfig;
   b2bLeads: B2bQuoteLead[];
@@ -305,6 +312,8 @@ export function defaultWebsiteConfig(store: any, pricing: any): StoreWebsiteConf
       waitlist: true,
       giftCards: false,
     },
+    sectionOrder: resolveSectionOrder([]),
+    copy: cleanCopy({}),
     trust: defaultTrustConfig(),
     b2bLeads: [],
     subscribers: [],
@@ -321,6 +330,9 @@ export function resolveWebsiteConfig(store: any): StoreWebsiteConfig {
     ...defaults,
     ...saved,
     modules: { ...defaults.modules, ...(saved.modules || {}) },
+    sectionOrder: resolveSectionOrder(saved.sectionOrder),
+    copy: cleanCopy(saved.copy),
+    liveStatus: saved.liveStatus,
     trust: resolveTrustConfig(saved.trust),
     b2bLeads: Array.isArray(saved.b2bLeads) ? saved.b2bLeads : [],
     subscribers: Array.isArray(saved.subscribers) ? saved.subscribers : [],
@@ -575,6 +587,7 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
       return res.json({
         laundromatId: store.id,
         storeName: store.name,
+        city: store.city,
         address: `${store.address}, ${store.city}, ${store.state} ${store.zipCode}`,
         phone: store.phone,
         pricing,
@@ -624,6 +637,8 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
           ? incoming.serviceZipCodes.map((z: unknown) => String(z).trim()).filter(Boolean)
           : currentWeb.serviceZipCodes,
         modules: { ...currentWeb.modules, ...(incoming.modules || {}) },
+        sectionOrder: resolveSectionOrder(incoming.sectionOrder ?? currentWeb.sectionOrder),
+        copy: cleanCopy(incoming.copy ?? currentWeb.copy),
         // Every number in the trust settings is bounded on the way in.
         trust: resolveTrustConfig(incoming.trust ?? currentWeb.trust),
         // Preserve leads, subscribers & the waitlist unless explicitly managed
@@ -643,6 +658,8 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
           b2bLeads: freshWeb.b2bLeads,
           subscribers: freshWeb.subscribers,
           waitlist: freshWeb.waitlist,
+          // The live board is posted from the operations screen, not here.
+          liveStatus: freshWeb.liveStatus,
         }),
         { serviceZipCodes: updatedWeb.serviceZipCodes }
       );
@@ -701,7 +718,7 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
           serviceTiers: pricing.serviceTiers,
           addOns: pricing.addOns,
         },
-        website: publicWeb,
+        website: { ...publicWeb, liveStatus: freshLiveStatus(web.liveStatus) },
         template,
         schemas: { localBusinessSchema, faqSchema },
         llmInfoPath: `/api/public/site/${web.slug}/llm-info`,
@@ -710,6 +727,37 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
     } catch (error) {
       console.error("Public site load failed:", error);
       return res.status(500).json({ error: "Failed to load storefront" });
+    }
+  });
+
+  // Each store's page installs as its own app, with its own name and address.
+  app.get("/api/public/site/:slugOrId/manifest.webmanifest", async (req: Request, res: Response) => {
+    try {
+      const store = await findStoreBySlugOrId(req.params.slugOrId, deps.loadAllStores);
+      if (!store) return res.status(404).json({ error: "Storefront not found" });
+      const web = resolveWebsiteConfig(store);
+      const start = `/site/${web.slug}`;
+      res.type("application/manifest+json");
+      return res.send(
+        JSON.stringify({
+          id: start,
+          name: store.name,
+          short_name: String(store.name).slice(0, 14),
+          start_url: start,
+          scope: "/",
+          display: "standalone",
+          background_color: "#ffffff",
+          theme_color: /^#[0-9a-f]{6}$/i.test(web.accentColor) ? web.accentColor : "#1d3f63",
+          icons: [
+            { src: "/pwa-192.png", sizes: "192x192", type: "image/png" },
+            { src: "/pwa-512.png", sizes: "512x512", type: "image/png" },
+            { src: "/pwa-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+          ],
+        })
+      );
+    } catch (error) {
+      console.error("Manifest failed:", error);
+      return res.status(500).json({ error: "Failed to build the app manifest" });
     }
   });
 

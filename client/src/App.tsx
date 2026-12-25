@@ -28,6 +28,9 @@ import PricingIntelligencePage from "@/pages/pricing-intelligence";
 import MyOrderPage from "@/pages/my-order";
 import BagsClaimsPage from "@/pages/bags-claims";
 import StorePlannerPage from "@/pages/store-planner";
+import OperationsHubPage from "@/pages/operations-hub";
+import KioskPage from "@/pages/kiosk";
+import AdStudioPage from "@/pages/ad-studio";
 
 export default function App() {
   return (
@@ -46,6 +49,17 @@ export default function App() {
             <Route path="/bags">
               <RequireAuth>
                 <BagsClaimsPage />
+              </RequireAuth>
+            </Route>
+            <Route path="/kiosk" component={KioskPage} />
+            <Route path="/ops-hub">
+              <RequireAuth>
+                <OperationsHubPage />
+              </RequireAuth>
+            </Route>
+            <Route path="/ad-studio">
+              <RequireAuth>
+                <AdStudioPage />
               </RequireAuth>
             </Route>
             <Route path="/store-planner">
