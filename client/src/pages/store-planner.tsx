@@ -24,7 +24,12 @@ import {
   type RepairInput,
   type BuyInput,
 } from "@shared/store-planner";
+import { useVoiceInput } from "@/hooks/use-voice-input";
+import { Mic, MicOff } from "lucide-react";
 import { DETAILED_ERROR_CODES } from "@shared/fault-codes";
+import FloorPlanSymbol from "@/components/FloorPlanSymbol";
+import { PropertyFacts, SavedLayouts, StoreValue } from "@/components/PlannerStudio";
+import { decodeLayout } from "@shared/planner-studio";
 
 /**
  * Owner toolkit: automation walkthrough with a shopping list, floor planner
@@ -169,6 +174,18 @@ const COLORS: Record<PlanKind, string> = {
   counter: "#7c3aed", entrance: "#facc15", heater: "#dc2626", camera: "#111827", leak: "#2563eb", humidity: "#0d9488",
 };
 
+const SYMBOLS: Partial<Record<PlanKind, { type: string; capacity?: string }>> = {
+  washer20: { type: "washer", capacity: "20" },
+  washer40: { type: "washer", capacity: "40" },
+  washer60: { type: "washer", capacity: "60" },
+  dryer: { type: "stack" },
+  table: { type: "table" },
+  kiosk: { type: "changer" },
+  counter: { type: "counter" },
+  entrance: { type: "door" },
+  heater: { type: "utility" },
+};
+
 function FloorPlan() {
   const [room, setRoom] = useSaved("wbp-plan-room", { width: 40, depth: 30 });
   const [items, setItems] = useSaved<PlacedItem[]>("wbp-plan-items", []);
@@ -177,6 +194,15 @@ function FloorPlan() {
   const drag = useRef<{ id: string; dx: number; dy: number } | null>(null);
   const report = useMemo(() => checkFloorPlan(room, items), [room, items]);
   const current = items.find((i) => i.id === selected) || null;
+
+  useEffect(() => {
+    const shared = decodeLayout(new URLSearchParams(window.location.search).get("layout") || "");
+    if (!shared) return;
+    setRoom(shared.room);
+    setItems(shared.items);
+    // Drop the link so a refresh does not overwrite later changes.
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
 
   const point = (e: React.PointerEvent) => {
     const matrix = svg.current!.getScreenCTM()!.inverse();
@@ -271,10 +297,24 @@ function FloorPlan() {
                 strokeWidth={selected === item.id ? 0.25 : 0.1}
               />
               <title>{PLAN_ITEMS[item.kind].label}</title>
+              {SYMBOLS[item.kind] && (
+                <foreignObject x={f.x} y={f.y} width={f.w} height={f.h} pointerEvents="none">
+                  <FloorPlanSymbol type={SYMBOLS[item.kind]!.type} color={COLORS[item.kind]} width="100%" height="100%" showCapacity={false} />
+                </foreignObject>
+              )}
             </g>
           );
         })}
       </svg>
+      <SavedLayouts
+        room={room}
+        items={items}
+        onLoad={(layout) => {
+          setRoom(layout.room);
+          setItems(layout.items);
+          setSelected(null);
+        }}
+      />
       {current && (
         <div className="flex flex-wrap gap-2 print:hidden">
           <span className="text-sm self-center">{PLAN_ITEMS[current.kind].label}:</span>
@@ -413,6 +453,7 @@ function BuyCheck() {
 function FaultCodes() {
   const [term, setTerm] = useState("");
   const [brand, setBrand] = useState("");
+  const voice = useVoiceInput({ onFinalTranscript: (t: string) => setTerm(t.replace(/[.?!]+$/, "")) });
   const brands = useMemo(() => [...new Set(DETAILED_ERROR_CODES.map((c) => c.manufacturer))].sort(), []);
   const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
   const hits = DETAILED_ERROR_CODES.filter(
@@ -424,6 +465,11 @@ function FaultCodes() {
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
         <Input className="max-w-xs" placeholder="Error code or symptom" value={term} onChange={(e) => setTerm(e.target.value)} />
+        {voice.isSupported && (
+          <Button type="button" variant="outline" onClick={voice.toggleListening} aria-label={voice.isListening ? "Stop listening" : "Speak the code or symptom"}>
+            {voice.isListening ? <MicOff className="h-4 w-4 text-destructive" /> : <Mic className="h-4 w-4" />}
+          </Button>
+        )}
         <select className="border rounded-md px-3 h-10 text-sm bg-white" value={brand} onChange={(e) => setBrand(e.target.value)} aria-label="Brand">
           <option value="">All brands</option>
           {brands.map((b) => (
@@ -464,18 +510,22 @@ export default function StorePlannerPage() {
         <AppHeader surface="planner" />
       </div>
       <main className="max-w-[1100px] mx-auto px-4 py-5">
-        <Tabs defaultValue="walk" className="space-y-4">
+        <Tabs defaultValue={new URLSearchParams(window.location.search).has("layout") ? "floor" : "walk"} className="space-y-4">
           <TabsList className="flex-wrap h-auto print:hidden">
             <TabsTrigger value="walk">Automation</TabsTrigger>
             <TabsTrigger value="floor">Floor plan</TabsTrigger>
             <TabsTrigger value="repair">Repair or replace</TabsTrigger>
             <TabsTrigger value="buy">Buying a store</TabsTrigger>
+            <TabsTrigger value="property">Property</TabsTrigger>
+            <TabsTrigger value="value">Store value</TabsTrigger>
             <TabsTrigger value="codes">Fault codes</TabsTrigger>
           </TabsList>
           <TabsContent value="walk"><Walkthrough /></TabsContent>
           <TabsContent value="floor"><FloorPlan /></TabsContent>
           <TabsContent value="repair"><RepairReplace /></TabsContent>
           <TabsContent value="buy"><BuyCheck /></TabsContent>
+          <TabsContent value="property"><PropertyFacts /></TabsContent>
+          <TabsContent value="value"><StoreValue /></TabsContent>
           <TabsContent value="codes"><FaultCodes /></TabsContent>
         </Tabs>
       </main>

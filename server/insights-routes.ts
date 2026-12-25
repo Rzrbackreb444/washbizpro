@@ -3,6 +3,8 @@ import { and, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "./db";
 import { giftCards, laundromats, machines, posTransactions, repairTickets, timeEntries } from "@shared/schema";
 import { storeIdsFor, MANAGER_ROLES } from "./store-staff-access";
+import { geocodeUsAddress, type Geocoder } from "./geocode";
+import { takeAttempt } from "./rate-limit";
 import {
   addDays,
   answer,
@@ -109,7 +111,7 @@ const userId = (req: Request): string | null => {
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const offset = (v: unknown) => Math.max(-840, Math.min(840, Math.trunc(n(v))));
 
-export function registerInsightsRoutes(app: Express, deps: InsightsDeps = defaultDeps()) {
+export function registerInsightsRoutes(app: Express, deps: InsightsDeps = defaultDeps(), geocode: Geocoder = geocodeUsAddress) {
   const signedIn = (req: Request, res: Response, next: NextFunction) =>
     userId(req) ? next() : res.status(401).json({ error: "Sign in to continue." });
 
@@ -214,6 +216,22 @@ export function registerInsightsRoutes(app: Express, deps: InsightsDeps = defaul
     } catch (error) {
       console.error("assistant failed:", error);
       res.status(500).json({ error: "Could not answer that just now." });
+    }
+  });
+
+  /** Map position for an address the owner typed. Nothing about the parcel is guessed. */
+  app.get("/api/planner/geocode", signedIn, async (req: Request, res: Response) => {
+    const address = String(req.query.address || "").trim().slice(0, 200);
+    if (address.length < 5) return res.status(400).json({ error: "Enter a street address." });
+    if (takeAttempt(`geocode:${userId(req)}`, 30, 60 * 60_000) > 0) {
+      return res.status(429).json({ error: "Too many lookups. Try again in a little while." });
+    }
+    try {
+      const found = await geocode(address);
+      res.json({ found });
+    } catch (error) {
+      console.error("planner geocode failed:", error);
+      res.status(502).json({ error: "The address service did not answer." });
     }
   });
 }
