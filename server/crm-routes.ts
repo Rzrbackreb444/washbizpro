@@ -278,7 +278,7 @@ export function registerCrmRoutes(app: Express, deps: CrmDeps = defaultDeps()) {
       const result = [];
       for (const c of customers) {
         const orders = await store.listOrdersForCustomer(c.id);
-        const totalSpent = orders.reduce((s, o) => s + money(o.total), 0);
+        const totalSpent = orders.reduce((s, o) => s + (o.status === "cancelled" ? 0 : money(o.total) - money(o.refundedAmount)), 0);
         result.push(serializeCustomer(c, { orderCount: orders.length, totalSpent }));
       }
       return res.json({ customers: result, count: result.length });
@@ -334,7 +334,7 @@ export function registerCrmRoutes(app: Express, deps: CrmDeps = defaultDeps()) {
       const { customer } = loaded;
       const orders = await store.listOrdersForCustomer(customer.id);
       const balanceEntries = await store.listBalanceEntries(customer.id);
-      const totalSpent = orders.reduce((s, o) => s + money(o.total), 0);
+      const totalSpent = orders.reduce((s, o) => s + (o.status === "cancelled" ? 0 : money(o.total) - money(o.refundedAmount)), 0);
       const lastOrderAt = orders.length > 0 ? orders[0].createdAt : null;
       const membership = deps.getMembershipSummary
         ? await deps.getMembershipSummary(customer.laundromatId, customer.id).catch(() => null)

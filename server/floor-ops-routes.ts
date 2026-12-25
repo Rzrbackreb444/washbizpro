@@ -1,4 +1,5 @@
 import type { Express, Request, Response, NextFunction } from "express";
+import { isSettled } from "./payment-ledger";
 import { eq, desc, inArray, and, notInArray } from "drizzle-orm";
 import { db } from "./db";
 import { sendSms, smsConfigured } from "./notify";
@@ -39,14 +40,23 @@ function parseFloorStage(tx: any): KanbanStage {
   if (match) return match[1] as KanbanStage;
   switch (tx.status) {
     case "pending":
+    case "received":
       return "todo";
     case "weighing":
       return "sort";
     case "processing":
+    case "washing":
       return "wash";
+    case "drying":
+      return "dry";
+    case "folding":
+      return "fold";
     case "ready":
       return "done";
     case "completed":
+    case "picked_up":
+    case "out_for_delivery":
+    case "delivered":
       return "picked_up";
     default:
       return "todo";
@@ -335,13 +345,13 @@ export function registerFloorOpsRoutes(app: Express) {
         db.select().from(machines).where(eq(machines.userId, userId)),
       ]);
 
-      const paidOrders = orders.filter((o) => o.paymentStatus === "paid");
+      const paidOrders = orders.filter((o) => isSettled(o.paymentStatus));
       const cancelledOrRefunded = orders.filter(
-        (o) => o.status === "cancelled" || o.paymentStatus === "refunded"
+        (o) => o.status === "cancelled" || o.paymentStatus === "refunded" || o.paymentStatus === "partially_refunded"
       );
       const discountedOrders = orders.filter((o) => Number(o.discount || 0) > 0);
       const unpaidCompleted = orders.filter(
-        (o) => (o.status === "ready" || o.status === "completed") && o.paymentStatus !== "paid"
+        (o) => (o.status === "ready" || o.status === "completed" || o.status === "picked_up" || o.status === "delivered") && !isSettled(o.paymentStatus)
       );
 
       const totalWeighedLbs = paidOrders.reduce((s, o) => s + Number(o.totalWeight || 0), 0);
@@ -432,22 +442,25 @@ export function registerFloorOpsRoutes(app: Express) {
       // Self-serve revenue comes in through monthlySelfServe. A self-service
       // ticket rung up at the register belongs to that side, so it is left
       // out here; counting it in both would inflate revenue, SDE and value.
+      // Money kept after refunds: a refunded sale must not raise the store's value.
+      const collected = (o: { paymentStatus: string | null }) => isSettled(o.paymentStatus);
+      const netSale = (o: { total: string; refundedAmount: string }) => Number(o.total || 0) - Number(o.refundedAmount || 0);
       const isWdfOrPud = (o: { orderType: string }) => o.orderType !== "self_service";
       const paidWdfTotal = orders
-        .filter((o) => o.paymentStatus === "paid" && isWdfOrPud(o))
-        .reduce((s, o) => s + Number(o.total || 0), 0);
+        .filter((o) => collected(o) && isWdfOrPud(o))
+        .reduce((s, o) => s + netSale(o), 0);
 
       // Use trailing 30-day POS run-rate (or fallback floor if brand new store)
       const now = Date.now();
       const last30dWdf = orders
         .filter(
           (o) =>
-            o.paymentStatus === "paid" &&
+            collected(o) &&
             isWdfOrPud(o) &&
             o.createdAt &&
             now - new Date(o.createdAt).getTime() <= 30 * 24 * 60 * 60 * 1000
         )
-        .reduce((s, o) => s + Number(o.total || 0), 0);
+        .reduce((s, o) => s + netSale(o), 0);
 
       // The run-rate is what the POS actually took in over the last 30 days,
       // nothing else. It used to fall back to the store's lifetime total (or a

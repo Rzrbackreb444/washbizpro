@@ -65,6 +65,8 @@ function makeDeps(): PaymentDeps {
     getStripe: () => fakeStripeClient(),
     loadTransaction: async (id) => txStore.get(id) || null,
     userOwnsTransaction: async () => true,
+    userMayRefund: async () => true,
+    chargeAccount: async () => ({ ok: true, accountId: "acct_store_1" }),
     savePaymentIntentId: async (txId, intentId) => {
       const tx = txStore.get(txId)!;
       tx.stripePaymentIntentId = intentId;

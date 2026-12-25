@@ -216,6 +216,7 @@ const fakeMembershipStore: MembershipStore = {
 const membershipDeps: MembershipDeps = {
   store: fakeMembershipStore,
   getStripe: () => (stripeOn ? fakeMembershipStripe() : null),
+  chargeAccount: async () => ({ ok: true, accountId: "acct_store_1" }),
 };
 
 function seedStore(extra: any = {}) {
@@ -662,6 +663,8 @@ beforeAll(async () => {
     getStripe: () => null,
     loadTransaction: async () => null,
     userOwnsTransaction: async () => true,
+    userMayRefund: async () => true,
+    chargeAccount: async () => ({ ok: true, accountId: "acct_store_1" }),
     savePaymentIntentId: async () => {},
     applyPaid: async () => ({ alreadyPaid: false }),
     constructWebhookEvent: (payload, signature) =>

@@ -116,6 +116,10 @@ export const laundromats = pgTable("laundromats", {
   verified: boolean("verified").default(false).notNull(),
   wdfPricingConfig: jsonb("wdf_pricing_config"), // WDF per-pound pricing configuration
   settings: jsonb("settings"), // Wave A store settings: turnaround targets, notification templates
+  // The store's OWN Stripe account (Stripe Connect). Customer card money is
+  // charged directly on it, never on the WashBizPro account.
+  stripeAccountId: text("stripe_account_id"),
+  stripeChargesEnabled: boolean("stripe_charges_enabled").default(false).notNull(),
 });
 
 export const machines = pgTable("machines", {
@@ -210,6 +214,11 @@ export const posTransactions = pgTable("pos_transactions", {
   paymentMethod: text("payment_method"), // "cash", "card", "account", "online"
   paymentStatus: text("payment_status").default("unpaid"), // "unpaid", "paid", "refunded", "partially_refunded"
   stripePaymentIntentId: text("stripe_payment_intent_id"),
+  // Which connected Stripe account that intent lives on. Null on orders
+  // charged before stores had their own accounts.
+  stripeAccountId: text("stripe_account_id"),
+  // Dollars given back so far. Net sales = total - refundedAmount.
+  refundedAmount: decimal("refunded_amount", { precision: 10, scale: 2 }).default("0.00").notNull(),
   // Wave P1: dollars actually collected so far. A weigh-after pre-auth
   // capture that settles less than the final total (final > hold) records
   // the captured part here; paymentStatus stays "unpaid" until the full
@@ -314,6 +323,41 @@ export const paymentSettlements = pgTable("payment_settlements", {
   dateIdx: index("payment_settlements_date_idx").on(table.settlementDate),
 }));
 
+// ============================================================================
+// Payments ledger. One row for every movement of money: a payment taken, a
+// refund given, a gift card sold, plus a zero-dollar row when an unpaid order
+// is voided. Rows are never edited into something else or deleted; a mistake
+// is corrected with another row. The cash drawer is counted from this table.
+// ============================================================================
+export const posPayments = pgTable("pos_payments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  laundromatId: varchar("laundromat_id").references(() => laundromats.id).notNull(),
+  transactionId: varchar("transaction_id").references(() => posTransactions.id), // null for gift card sales
+  kind: text("kind").notNull(), // "payment", "refund", "void", "gift_card_sale"
+  method: text("method").notNull(), // "cash", "card", "none"
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(), // always positive; kind gives the direction
+  status: text("status").notNull().default("succeeded"), // "succeeded", "pending", "failed"
+  refundOfId: varchar("refund_of_id"), // the payment row a refund gives back
+  stripePaymentIntentId: text("stripe_payment_intent_id"),
+  stripeRefundId: text("stripe_refund_id"),
+  stripeAccountId: text("stripe_account_id"),
+  requestKey: text("request_key"), // one per press of the refund button, so a repeat is refused
+  reason: text("reason"),
+  createdBy: varchar("created_by"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  storeIdx: index("pos_payments_store_idx").on(table.laundromatId, table.createdAt),
+  transactionIdx: index("pos_payments_transaction_idx").on(table.transactionId),
+  // One Stripe payment can only ever be recorded once, however many times
+  // Stripe tells us about it.
+  intentIdx: uniqueIndex("pos_payments_intent_idx")
+    .on(table.stripePaymentIntentId)
+    .where(sql`kind = 'payment'`),
+}));
+
+export type PosPayment = typeof posPayments.$inferSelect;
+
 export const posShifts = pgTable("pos_shifts", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   laundromatId: varchar("laundromat_id").references(() => laundromats.id).notNull(),
@@ -397,6 +441,7 @@ export const householdAccounts = pgTable("household_accounts", {
   cardConsentAt: timestamp("card_consent_at"),
   cardConsentBy: varchar("card_consent_by"),
   pendingSetupIntentId: text("pending_setup_intent_id"),
+  stripeAccountId: text("stripe_account_id"), // connected account the saved card lives on
 
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
@@ -1061,6 +1106,7 @@ export const customerMemberships = pgTable("customer_memberships", {
   // Stripe billing (the customer's membership subscription)
   stripeCustomerId: text("stripe_customer_id"),
   stripeSubscriptionId: text("stripe_subscription_id"),
+  stripeAccountId: text("stripe_account_id"), // connected account that bills it
 
   // Status mirrors the Stripe subscription, synced by webhook:
   // "active", "paused", "cancelled", "past_due", "incomplete"

@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import type { DecodedIdToken } from "firebase-admin/auth";
 import { adminAuth } from "../lib/firebase-admin.ts";
-import { getOrCreateUserFromFirebase } from "../db/users.ts";
+import { getOrCreateUserFromFirebase, UnverifiedEmailError } from "../db/users.ts";
 
 export interface AuthRequest extends Request {
   firebaseUser?: DecodedIdToken;
@@ -51,6 +51,7 @@ export const requireFirebaseAuth = async (
       email: decoded.email ?? null,
       name: decoded.name ?? null,
       picture: decoded.picture ?? null,
+      emailVerified: decoded.email_verified === true,
     });
     (req as any).user = {
       claims: { sub: dbUser.id, email: dbUser.email ?? undefined },
@@ -59,6 +60,10 @@ export const requireFirebaseAuth = async (
     next();
     return;
   } catch (error) {
+    if (error instanceof UnverifiedEmailError) {
+      res.status(403).json({ error: error.message });
+      return;
+    }
     console.error("Error verifying Firebase ID token:", error);
     res.status(401).json({ error: "Unauthorized: Invalid token" });
     return;

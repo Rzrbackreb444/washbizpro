@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { errorText } from "@/lib/api-error";
 import { Helmet } from "react-helmet-async";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -133,6 +134,8 @@ type Transaction = {
   status: string;
   createdAt: string;
   orderType: string;
+  paymentStatus?: string;
+  refundedAmount?: string | null;
 };
 
 function formatCurrency(amount: number): string {
@@ -144,6 +147,7 @@ function formatTime(date: Date): string {
 }
 
 import CardPaymentForm from "@/components/pos/CardPaymentForm";
+import OrdersPanel from "@/components/pos/OrdersPanel";
 import WeightKeypad from "@/components/pos/WeightKeypad";
 import AppHeader from "@/components/AppHeader";
 import { Link } from "wouter";
@@ -158,7 +162,6 @@ export default function PosSuite() {
   const [weightInput, setWeightInput] = useState<Record<string, string>>({});
   const [quantityInput, setQuantityInput] = useState<Record<string, number>>({});
   
-  const [shiftOpen, setShiftOpen] = useState(false);
   const [openingCash, setOpeningCash] = useState("");
   const [closingCash, setClosingCash] = useState("");
   const [showStartShiftDialog, setShowStartShiftDialog] = useState(false);
@@ -174,8 +177,28 @@ export default function PosSuite() {
     quarters: 0, dimes: 0, nickels: 0, pennies: 0
   });
 
+  // Which store this register is ringing for. Everything below names it.
+  const { data: storesRaw, isFetched: storesFetched } = useQuery<any[]>({ queryKey: ['/api/stores'] });
+  const stores = Array.isArray(storesRaw) ? storesRaw : [];
+  const [pickedStore, setPickedStore] = useState<string>(() => {
+    try { return localStorage.getItem("register-store") || ""; } catch { return ""; }
+  });
+  const storeId: string = (stores.some((s) => s.id === pickedStore) ? pickedStore : stores[0]?.id) || "";
+  const storeParam = storeId ? `?laundromatId=${storeId}` : "";
+  const chooseStore = (id: string) => {
+    setPickedStore(id);
+    clearCart();
+    try { localStorage.setItem("register-store", id); } catch { /* private window: this visit only */ }
+  };
+  const refreshMoney = () => {
+    for (const path of ['transactions/today', 'summary/today', 'shifts/current']) {
+      queryClient.invalidateQueries({ queryKey: [`/api/pos/${path}${storeParam}`] });
+    }
+  };
+
   const { data: customersRaw, isError: customersError, refetch: refetchCustomers } = useQuery<Customer[] | { customers?: Customer[] }>({
-    queryKey: ['/api/pos/customers'],
+    queryKey: [`/api/pos/customers${storeParam}`],
+    enabled: storesFetched,
   });
   const customers: Customer[] = Array.isArray(customersRaw)
     ? customersRaw
@@ -184,7 +207,8 @@ export default function PosSuite() {
     : [];
 
   const { data: todayTransactionsRaw } = useQuery<Transaction[] | { transactions?: Transaction[] }>({
-    queryKey: ['/api/pos/transactions/today'],
+    queryKey: [`/api/pos/transactions/today${storeParam}`],
+    enabled: storesFetched,
   });
   const todayTransactions: Transaction[] = Array.isArray(todayTransactionsRaw)
     ? todayTransactionsRaw
@@ -192,12 +216,20 @@ export default function PosSuite() {
     ? todayTransactionsRaw.transactions
     : [];
 
-  const { data: currentShift } = useQuery({
-    queryKey: ['/api/pos/shifts/current'],
+  // The server knows whether a shift is open; a refresh or a second screen
+  // must not forget it.
+  const { data: currentShift } = useQuery<any>({
+    queryKey: [`/api/pos/shifts/current${storeParam}`],
+    enabled: storesFetched,
+    staleTime: 0,
   });
+  const shiftOpen = !!currentShift?.id;
+  const drawer = currentShift?.drawer;
+  const expectedCash = Number(drawer?.expectedCash) || 0;
 
   const { data: dailySummary } = useQuery({
-    queryKey: ['/api/pos/summary/today'],
+    queryKey: [`/api/pos/summary/today${storeParam}`],
+    enabled: storesFetched,
   });
 
   const {
@@ -207,7 +239,8 @@ export default function PosSuite() {
     error: catalogErrorObj,
     refetch: refetchCatalog,
   } = useQuery<{ services: RegisterService[]; taxRatePercent: number }>({
-    queryKey: ['/api/pos/register-catalog'],
+    queryKey: [`/api/pos/register-catalog${storeParam}`],
+    enabled: storesFetched,
   });
   const catalogErrorText = catalogError ? String((catalogErrorObj as any)?.message || "") : "";
   const catalogNoStore = catalogErrorText.includes("No laundromat associated");
@@ -230,7 +263,7 @@ export default function PosSuite() {
     const tax = subtotal * taxRate;
     const total = subtotal + tax;
     return { subtotal, tax, total };
-  }, [cart]);
+  }, [cart, taxRate]);
 
   const addToCart = (service: RegisterService, weightOverride?: number) => {
     const weight = weightOverride ?? parseFloat(weightInput[service.id] || "0");
@@ -290,15 +323,14 @@ export default function PosSuite() {
       setLastTransaction(data);
       setShowReceiptDialog(true);
       clearCart();
-      queryClient.invalidateQueries({ queryKey: ['/api/pos/transactions/today'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/pos/summary/today'] });
+      refreshMoney();
       toast({
         title: data.paymentStatus === "paid" ? "Transaction Complete" : "Charged to Account",
         description: data.paymentStatus === "paid" ? "Payment processed successfully" : "Balance added to the customer account",
       });
     },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to process transaction", variant: "destructive" });
+    onError: (e) => {
+      toast({ title: "Sale not saved", description: errorText(e, "Failed to process transaction"), variant: "destructive" });
     },
   });
 
@@ -309,6 +341,7 @@ export default function PosSuite() {
     }
 
     const transactionData = {
+      laundromatId: storeId || undefined,
       customerId: selectedCustomer?.id,
       customerName: selectedCustomer?.contactName || "Walk-in",
       items: cart.map(item => ({
@@ -337,8 +370,7 @@ export default function PosSuite() {
     setCardTransaction(null);
     setShowReceiptDialog(true);
     clearCart();
-    queryClient.invalidateQueries({ queryKey: ['/api/pos/transactions/today'] });
-    queryClient.invalidateQueries({ queryKey: ['/api/pos/summary/today'] });
+    refreshMoney();
     toast({ title: "Payment Complete", description: "Card payment confirmed by the server" });
   };
 
@@ -346,22 +378,26 @@ export default function PosSuite() {
     setShowCardDialog(false);
     setCardTransaction(null);
     clearCart();
-    queryClient.invalidateQueries({ queryKey: ['/api/pos/transactions/today'] });
-    toast({ title: "Card Payment Cancelled", description: "The order was saved as unpaid", variant: "destructive" });
+    refreshMoney();
+    toast({ title: "Card Payment Cancelled", description: "The order was saved as unpaid. Find it in the Orders tab to collect or void it.", variant: "destructive" });
   };
 
   const startShiftMutation = useMutation({
     mutationFn: async (data: { openingCash: number }) => {
       return apiRequest('/api/pos/shifts/start', {
         method: 'POST',
-        body: JSON.stringify(data),
+        body: JSON.stringify({ ...data, laundromatId: storeId || undefined }),
       });
     },
     onSuccess: () => {
-      setShiftOpen(true);
       setShowStartShiftDialog(false);
-      queryClient.invalidateQueries({ queryKey: ['/api/pos/shifts/current'] });
+      setOpeningCash("");
+      refreshMoney();
       toast({ title: "Shift Started", description: `Opening cash: ${formatCurrency(parseFloat(openingCash))}` });
+    },
+    onError: (e) => {
+      refreshMoney();
+      toast({ title: "Shift not started", description: errorText(e), variant: "destructive" });
     },
   });
 
@@ -369,17 +405,25 @@ export default function PosSuite() {
     mutationFn: async (data: { closingCash: number; cashBreakdown: typeof cashBreakdown }) => {
       return apiRequest('/api/pos/shifts/end', {
         method: 'POST',
-        body: JSON.stringify(data),
+        body: JSON.stringify({ ...data, laundromatId: storeId || undefined }),
       });
     },
     onSuccess: (data: any) => {
-      setShiftOpen(false);
       setShowEndShiftDialog(false);
-      queryClient.invalidateQueries({ queryKey: ['/api/pos/shifts/current'] });
-      toast({ 
-        title: "Shift Ended", 
-        description: `Variance: ${formatCurrency(data?.variance || 0)}` 
+      setClosingCash("");
+      refreshMoney();
+      const off = Number(data?.variance) || 0;
+      toast({
+        title: "Shift Ended",
+        description:
+          off === 0
+            ? "The drawer matches to the penny."
+            : `The drawer is ${formatCurrency(Math.abs(off))} ${off > 0 ? "over" : "short"}.`,
       });
+    },
+    onError: (e) => {
+      refreshMoney();
+      toast({ title: "Shift not ended", description: errorText(e), variant: "destructive" });
     },
   });
 
@@ -398,24 +442,28 @@ export default function PosSuite() {
     );
   };
 
+  const cashVariance = Math.round((calculateCashTotal() - expectedCash) * 100) / 100;
+
   // Reports are computed from today's REAL transactions and the server's
   // daily summary. (These charts used to render Math.random() revenue and
   // invented breakdowns.)
+  const soldToday = useMemo(() => todayTransactions.filter((t) => t.status !== "cancelled"), [todayTransactions]);
+  const netOf = (t: Transaction) => (Number(t.total) || 0) - (Number(t.refundedAmount) || 0);
   const hourlyData = useMemo(() => {
     const hours = Array.from({ length: 12 }, (_, i) => ({
       hour: `${i + 8}:00`,
       revenue: 0,
       transactions: 0,
     }));
-    for (const txn of todayTransactions as Transaction[]) {
+    for (const txn of soldToday) {
       const h = new Date(txn.createdAt).getHours();
       if (h >= 8 && h < 20) {
-        hours[h - 8].revenue += Number(txn.total) || 0;
+        hours[h - 8].revenue += netOf(txn);
         hours[h - 8].transactions += 1;
       }
     }
     return hours.map((x) => ({ ...x, revenue: Math.round(x.revenue * 100) / 100 }));
-  }, [todayTransactions]);
+  }, [soldToday]);
 
   const paymentBreakdown = useMemo(() => {
     const s: any = dailySummary || {};
@@ -437,18 +485,18 @@ export default function PosSuite() {
       self_service: "Self Service",
     };
     const byType = new Map<string, { name: string; count: number; revenue: number }>();
-    for (const txn of todayTransactions as Transaction[]) {
+    for (const txn of soldToday) {
       const key = txn.orderType || "wash_dry_fold";
       const entry = byType.get(key) || { name: names[key] || key, count: 0, revenue: 0 };
       entry.count += 1;
-      entry.revenue += Number(txn.total) || 0;
+      entry.revenue += netOf(txn);
       byType.set(key, entry);
     }
     return Array.from(byType.values()).map((e) => ({
       ...e,
       revenue: Math.round(e.revenue * 100) / 100,
     }));
-  }, [todayTransactions]);
+  }, [soldToday]);
 
   return (
     <>
@@ -472,7 +520,19 @@ export default function PosSuite() {
                 </div>
               </div>
               
-              <div className="flex items-center gap-4">
+              <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-4">
+                {stores.length > 1 && (
+                  <Select value={storeId} onValueChange={chooseStore}>
+                    <SelectTrigger className="w-44" data-testid="select-register-store">
+                      <SelectValue placeholder="Choose a store" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {stores.map((s) => (
+                        <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
                 <Badge 
                   variant={shiftOpen ? "default" : "secondary"}
                   className={shiftOpen ? "bg-emerald-500" : ""}
@@ -493,7 +553,11 @@ export default function PosSuite() {
                 ) : (
                   <Button 
                     variant="outline"
-                    onClick={() => setShowEndShiftDialog(true)}
+                    onClick={() => {
+                      const counted = calculateCashTotal();
+                      if (counted > 0) setClosingCash(counted.toFixed(2));
+                      setShowEndShiftDialog(true);
+                    }}
                     data-testid="button-end-shift"
                   >
                     End Shift
@@ -506,10 +570,14 @@ export default function PosSuite() {
 
         <div className="max-w-7xl mx-auto px-4 py-6">
           <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="grid w-full max-w-4xl grid-cols-7 mb-6">
+            <TabsList className="flex w-full max-w-5xl justify-start overflow-x-auto mb-6">
               <TabsTrigger value="register" data-testid="tab-register">
                 <ShoppingCart className="h-4 w-4 mr-2" />
                 Register
+              </TabsTrigger>
+              <TabsTrigger value="orders" data-testid="tab-orders">
+                <Receipt className="h-4 w-4 mr-2" />
+                Orders
               </TabsTrigger>
               <TabsTrigger value="wdf-pricing" data-testid="tab-wdf-pricing">
                 <Scale className="h-4 w-4 mr-2" />
@@ -687,7 +755,13 @@ export default function PosSuite() {
                               <div className="text-right">
                                 <p className="font-semibold">{formatCurrency(txn.total)}</p>
                                 <Badge variant="secondary" className="text-xs">
-                                  {txn.paymentMethod}
+                                  {txn.status === "cancelled"
+                                    ? "void"
+                                    : txn.paymentStatus === "unpaid"
+                                    ? "not paid"
+                                    : txn.paymentStatus === "refunded"
+                                    ? "refunded"
+                                    : txn.paymentMethod}
                                 </Badge>
                               </div>
                             </div>
@@ -908,7 +982,16 @@ export default function PosSuite() {
               </div>
             </TabsContent>
 
+            <TabsContent value="orders">
+              <OrdersPanel storeId={storeId} onChanged={refreshMoney} />
+            </TabsContent>
+
             <TabsContent value="drawer" className="space-y-6">
+              {!shiftOpen && (
+                <p className="rounded-lg border bg-muted/50 p-4 text-sm" data-testid="text-no-shift">
+                  No shift is open, so there is no drawer to count. Press Start Shift to begin one.
+                </p>
+              )}
               <div className="grid md:grid-cols-2 gap-6">
                 <Card>
                   <CardHeader>
@@ -921,13 +1004,13 @@ export default function PosSuite() {
                     <div className="grid grid-cols-2 gap-4">
                       <div className="bg-muted/50 rounded-lg p-4 text-center">
                         <p className="text-2xl font-bold text-[#17b3a6]" data-testid="text-opening-cash">
-                          {formatCurrency(parseFloat(openingCash) || 0)}
+                          {formatCurrency(Number(currentShift?.openingCash) || 0)}
                         </p>
                         <p className="text-sm text-muted-foreground">Opening Cash</p>
                       </div>
                       <div className="bg-muted/50 rounded-lg p-4 text-center">
                         <p className="text-2xl font-bold text-emerald-500" data-testid="text-expected-cash">
-                          {formatCurrency((parseFloat(openingCash) || 0) + (dailySummary as any)?.totalCashSales || 0)}
+                          {formatCurrency(expectedCash)}
                         </p>
                         <p className="text-sm text-muted-foreground">Expected Cash</p>
                       </div>
@@ -937,20 +1020,26 @@ export default function PosSuite() {
                       <h4 className="font-semibold mb-3">Shift Summary</h4>
                       <div className="space-y-2">
                         <div className="flex justify-between">
-                          <span className="text-muted-foreground">Cash Sales</span>
-                          <span className="font-medium">{formatCurrency((dailySummary as any)?.totalCashSales || 0)}</span>
+                          <span className="text-muted-foreground">Cash in</span>
+                          <span className="font-medium" data-testid="text-cash-in">{formatCurrency(drawer?.cashIn || 0)}</span>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-muted-foreground">Card Sales</span>
-                          <span className="font-medium">{formatCurrency((dailySummary as any)?.totalCardSales || 0)}</span>
+                          <span className="text-muted-foreground">Cash refunds</span>
+                          <span className="font-medium" data-testid="text-cash-out">{formatCurrency(0 - (drawer?.cashOut || 0))}</span>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-muted-foreground">Account Sales</span>
-                          <span className="font-medium">{formatCurrency((dailySummary as any)?.totalAccountSales || 0)}</span>
+                          <span className="text-muted-foreground">Card payments</span>
+                          <span className="font-medium">{formatCurrency(drawer?.cardIn || 0)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Card refunds</span>
+                          <span className="font-medium">{formatCurrency(0 - (drawer?.cardOut || 0))}</span>
                         </div>
                         <div className="flex justify-between font-bold border-t pt-2">
-                          <span>Total Sales</span>
-                          <span className="text-[#17b3a6]">{formatCurrency((dailySummary as any)?.totalSales || 0)}</span>
+                          <span>Money taken this shift</span>
+                          <span className="text-[#17b3a6]">
+                            {formatCurrency((drawer?.cashIn || 0) + (drawer?.cardIn || 0) - (drawer?.cashOut || 0) - (drawer?.cardOut || 0))}
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -973,6 +1062,10 @@ export default function PosSuite() {
                         { label: "$10", key: "tens", value: 10 },
                         { label: "$5", key: "fives", value: 5 },
                         { label: "$1", key: "ones", value: 1 },
+                        { label: "25\u00a2", key: "quarters", value: 0.25 },
+                        { label: "10\u00a2", key: "dimes", value: 0.1 },
+                        { label: "5\u00a2", key: "nickels", value: 0.05 },
+                        { label: "1\u00a2", key: "pennies", value: 0.01 },
                       ].map((denom) => (
                         <div key={denom.key} className="flex items-center gap-2">
                           <Label className="w-12">{denom.label}</Label>
@@ -1017,7 +1110,7 @@ export default function PosSuite() {
                   <div className="grid md:grid-cols-3 gap-4">
                     <div className="bg-muted/50 rounded-lg p-4 text-center">
                       <p className="text-xl font-bold">
-                        {formatCurrency((parseFloat(openingCash) || 0) + ((dailySummary as any)?.totalCashSales || 0))}
+                        {formatCurrency(expectedCash)}
                       </p>
                       <p className="text-sm text-muted-foreground">Expected</p>
                     </div>
@@ -1026,17 +1119,17 @@ export default function PosSuite() {
                       <p className="text-sm text-muted-foreground">Counted</p>
                     </div>
                     <div className={`rounded-lg p-4 text-center ${
-                      calculateCashTotal() - ((parseFloat(openingCash) || 0) + ((dailySummary as any)?.totalCashSales || 0)) >= 0
+                      cashVariance >= 0
                         ? "bg-emerald-500/10"
                         : "bg-red-500/10"
                     }`}>
                       <p className={`text-xl font-bold ${
-                        calculateCashTotal() - ((parseFloat(openingCash) || 0) + ((dailySummary as any)?.totalCashSales || 0)) >= 0
+                        cashVariance >= 0
                           ? "text-emerald-500"
                           : "text-red-500"
                       }`} data-testid="text-variance">
                         {formatCurrency(
-                          calculateCashTotal() - ((parseFloat(openingCash) || 0) + ((dailySummary as any)?.totalCashSales || 0))
+                          cashVariance
                         )}
                       </p>
                       <p className="text-sm text-muted-foreground">Variance</p>
@@ -1054,7 +1147,7 @@ export default function PosSuite() {
                       <div>
                         <p className="text-sm text-muted-foreground">Total Sales</p>
                         <p className="text-2xl font-bold text-[#17b3a6]" data-testid="text-total-sales">
-                          {formatCurrency((dailySummary as any)?.totalSales || 2847.50)}
+                          {formatCurrency((dailySummary as any)?.totalSales || 0)}
                         </p>
                       </div>
                       <div className="h-12 w-12 rounded-lg bg-emerald-500/10 flex items-center justify-center">
@@ -1070,7 +1163,7 @@ export default function PosSuite() {
                       <div>
                         <p className="text-sm text-muted-foreground">Transactions</p>
                         <p className="text-2xl font-bold" data-testid="text-transaction-count">
-                          {(dailySummary as any)?.transactionCount || 47}
+                          {(dailySummary as any)?.transactionCount || 0}
                         </p>
                       </div>
                       <div className="h-12 w-12 rounded-lg bg-blue-500/10 flex items-center justify-center">
@@ -1086,7 +1179,7 @@ export default function PosSuite() {
                       <div>
                         <p className="text-sm text-muted-foreground">Avg Ticket</p>
                         <p className="text-2xl font-bold" data-testid="text-avg-ticket">
-                          {formatCurrency((dailySummary as any)?.avgTicket || 60.58)}
+                          {formatCurrency((dailySummary as any)?.avgTicket || 0)}
                         </p>
                       </div>
                       <div className="h-12 w-12 rounded-lg bg-purple-500/10 flex items-center justify-center">
@@ -1102,7 +1195,7 @@ export default function PosSuite() {
                       <div>
                         <p className="text-sm text-muted-foreground">Total Weight</p>
                         <p className="text-2xl font-bold" data-testid="text-total-weight">
-                          {(dailySummary as any)?.totalWeight || 856} lbs
+                          {(dailySummary as any)?.totalWeight || 0} lbs
                         </p>
                       </div>
                       <div className="h-12 w-12 rounded-lg bg-[#17b3a6]/10 flex items-center justify-center">
@@ -1148,7 +1241,7 @@ export default function PosSuite() {
                       <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
                           <Pie
-                            data={paymentBreakdown}
+                            data={paymentBreakdown.filter((p) => p.value > 0)}
                             dataKey="value"
                             nameKey="name"
                             cx="50%"
@@ -1156,7 +1249,7 @@ export default function PosSuite() {
                             outerRadius={80}
                             label={({ name, value }) => `${name}: ${value}%`}
                           >
-                            {paymentBreakdown.map((entry, index) => (
+                            {paymentBreakdown.filter((p) => p.value > 0).map((entry, index) => (
                               <Cell key={`cell-${index}`} fill={entry.color} />
                             ))}
                           </Pie>
@@ -1387,7 +1480,7 @@ export default function PosSuite() {
             </TabsContent>
 
             <TabsContent value="settings" className="space-y-6">
-              <WdfPricingConfig />
+              <WdfPricingConfig laundromatId={storeId || undefined} />
             </TabsContent>
           </Tabs>
         </div>
@@ -1457,7 +1550,7 @@ export default function PosSuite() {
               </div>
             </div>
             <div className="bg-muted/50 rounded-lg p-3">
-              <p className="text-sm text-muted-foreground">Expected: {formatCurrency((parseFloat(openingCash) || 0) + ((dailySummary as any)?.totalCashSales || 0))}</p>
+              <p className="text-sm text-muted-foreground">Expected: {formatCurrency(expectedCash)}</p>
             </div>
           </div>
           <DialogFooter>

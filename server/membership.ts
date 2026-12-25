@@ -16,6 +16,7 @@ import {
   type MembershipPlan,
   type WdfPriceBreakdown,
 } from "./pricing";
+import { storeChargeAccount, type ChargeAccount } from "./stripe-accounts";
 
 // ============================================================================
 // Wave P1 — customer memberships + cards on file.
@@ -61,7 +62,12 @@ export interface MembershipStore {
 export interface MembershipDeps {
   store: MembershipStore;
   getStripe: () => Stripe | null;
+  /** The store's own Stripe account. Saved cards and memberships live there. */
+  chargeAccount: (laundromatId: string) => Promise<ChargeAccount>;
 }
+
+/** Request options that send a Stripe call to the store's account. */
+const onAccount = (accountId: string | null | undefined) => (accountId ? { stripeAccount: accountId } : undefined);
 
 export function createDefaultMembershipDeps(): MembershipDeps {
   let stripe: Stripe | null | undefined;
@@ -73,6 +79,7 @@ export function createDefaultMembershipDeps(): MembershipDeps {
       }
       return stripe;
     },
+    chargeAccount: storeChargeAccount,
     store: {
       async loadCustomer(id) {
         const [row] = await db.select().from(householdAccounts).where(eq(householdAccounts.id, id));
@@ -359,7 +366,7 @@ export async function finalizeCardOnFile(
 ): Promise<{ ok: boolean; reason?: string; brand?: string; last4?: string }> {
   const stripe = deps.getStripe();
   if (!stripe) return { ok: false, reason: "stripe_not_configured" };
-  const si: any = await stripe.setupIntents.retrieve(setupIntentId);
+  const si: any = await stripe.setupIntents.retrieve(setupIntentId, {}, onAccount(customer.stripeAccountId));
   if (!si) return { ok: false, reason: "setup_intent_not_found" };
   if (si.status !== "succeeded") return { ok: false, reason: `setup_intent_${si.status}` };
   if (si.customer && customer.stripeCustomerId && si.customer !== customer.stripeCustomerId) {
@@ -367,7 +374,7 @@ export async function finalizeCardOnFile(
   }
   const pmId = typeof si.payment_method === "string" ? si.payment_method : si.payment_method?.id;
   if (!pmId) return { ok: false, reason: "no_payment_method" };
-  const pm: any = await stripe.paymentMethods.retrieve(pmId);
+  const pm: any = await stripe.paymentMethods.retrieve(pmId, {}, onAccount(customer.stripeAccountId));
   const brand = pm?.card?.brand ?? null;
   const last4 = pm?.card?.last4 ?? null;
   await deps.store.updateCustomerCard(customer.id, {
@@ -415,6 +422,10 @@ function periodPatch(sub: any): Record<string, any> {
 export async function handleMembershipWebhookEvent(deps: MembershipDeps, event: any): Promise<void> {
   if (!event?.type) return;
   const object = event.data?.object ?? {};
+  // A store controls everything on its own Stripe account, including the
+  // metadata we match on, so an event only counts for rows on that account.
+  const account: string | null = event.account ?? null;
+  const sameAccount = (row: any) => (row?.stripeAccountId ?? null) === account;
 
   if (event.type === "setup_intent.succeeded") {
     const customerId = object.metadata?.householdAccountId;
@@ -422,7 +433,7 @@ export async function handleMembershipWebhookEvent(deps: MembershipDeps, event: 
     const customer = await deps.store.loadCustomer(customerId);
     // Only finalize the intent WE issued for this customer — a stray
     // succeeded intent never overwrites a saved card.
-    if (customer && customer.pendingSetupIntentId === object.id) {
+    if (customer && sameAccount(customer) && customer.pendingSetupIntentId === object.id) {
       await finalizeCardOnFile(deps, customer, object.id);
     }
     return;
@@ -435,7 +446,7 @@ export async function handleMembershipWebhookEvent(deps: MembershipDeps, event: 
     const membership =
       (object.metadata?.membershipId ? await deps.store.loadMembership(object.metadata.membershipId) : null) ??
       (await deps.store.findMembershipBySubscriptionId(object.id));
-    if (!membership) return;
+    if (!membership || !sameAccount(membership)) return;
     const patch: Record<string, any> = { ...periodPatch(object) };
     if (event.type === "customer.subscription.deleted") {
       patch.status = "cancelled";
@@ -453,7 +464,7 @@ export async function handleMembershipWebhookEvent(deps: MembershipDeps, event: 
     const subscriptionId = typeof object.subscription === "string" ? object.subscription : null;
     if (!subscriptionId) return;
     const membership = await deps.store.findMembershipBySubscriptionId(subscriptionId);
-    if (!membership) return; // Not a membership invoice — not ours.
+    if (!membership || !sameAccount(membership)) return; // Not a membership invoice, not ours.
     if (event.type === "invoice.payment_failed") {
       await deps.store.updateMembership(membership.id, { status: "past_due" });
       return;
@@ -462,7 +473,7 @@ export async function handleMembershipWebhookEvent(deps: MembershipDeps, event: 
     const stripe = deps.getStripe();
     if (stripe) {
       try {
-        const sub: any = await stripe.subscriptions.retrieve(subscriptionId);
+        const sub: any = await stripe.subscriptions.retrieve(subscriptionId, {}, onAccount(membership.stripeAccountId));
         Object.assign(patch, periodPatch(sub));
       } catch {
         // Status still syncs; the period refreshes on the next event.
@@ -527,13 +538,21 @@ export function registerMembershipRoutes(app: Express, deps: MembershipDeps = cr
       if (!stripe) {
         return res.status(503).json({ error: "Card payments are not configured for this store" });
       }
-      let stripeCustomerId: string | null = customer.stripeCustomerId ?? null;
+      const account = await deps.chargeAccount(customer.laundromatId);
+      if (!account.ok) return res.status(account.status).json({ error: account.error, reason: account.reason });
+      // A Stripe customer exists on one account only. One saved on another
+      // account (before the store connected its own) cannot be reused.
+      const sameAccount = (customer.stripeAccountId ?? null) === account.accountId;
+      let stripeCustomerId: string | null = sameAccount ? customer.stripeCustomerId ?? null : null;
       if (!stripeCustomerId) {
-        const created: any = await stripe.customers.create({
-          name: customer.accountName || undefined,
-          email: customer.email || undefined,
-          metadata: { householdAccountId: customer.id, laundromatId: customer.laundromatId },
-        });
+        const created: any = await stripe.customers.create(
+          {
+            name: customer.accountName || undefined,
+            email: customer.email || undefined,
+            metadata: { householdAccountId: customer.id, laundromatId: customer.laundromatId },
+          },
+          onAccount(account.accountId)
+        );
         stripeCustomerId = created.id;
       }
       const setupIntent: any = await stripe.setupIntents.create({
@@ -545,14 +564,20 @@ export function registerMembershipRoutes(app: Express, deps: MembershipDeps = cr
           laundromatId: customer.laundromatId,
           purpose: "card_on_file",
         },
-      });
+      }, onAccount(account.accountId));
       await deps.store.updateCustomerCard(customer.id, {
         stripeCustomerId,
+        stripeAccountId: account.accountId,
+        ...(sameAccount ? {} : { stripePaymentMethodId: null, cardBrand: null, cardLast4: null }),
         pendingSetupIntentId: setupIntent.id,
         cardConsentAt: new Date(),
         cardConsentBy: userId,
       });
-      return res.json({ clientSecret: setupIntent.client_secret, setupIntentId: setupIntent.id });
+      return res.json({
+        clientSecret: setupIntent.client_secret,
+        setupIntentId: setupIntent.id,
+        stripeAccountId: account.accountId,
+      });
     } catch (error) {
       console.error("Error creating card setup intent:", error);
       return res.status(500).json({ error: "Failed to start card setup" });
@@ -600,7 +625,7 @@ export function registerMembershipRoutes(app: Express, deps: MembershipDeps = cr
       const stripe = deps.getStripe();
       if (customer.stripePaymentMethodId && stripe) {
         try {
-          await stripe.paymentMethods.detach(customer.stripePaymentMethodId);
+          await stripe.paymentMethods.detach(customer.stripePaymentMethodId, {}, onAccount(customer.stripeAccountId));
         } catch {
           // Already detached at Stripe — clearing our record is still right.
         }
@@ -639,7 +664,14 @@ export function registerMembershipRoutes(app: Express, deps: MembershipDeps = cr
       if (plan.active === false) {
         return res.status(400).json({ error: "That membership plan is not active", reason: "plan_inactive" });
       }
-      if (!customer.stripeCustomerId || !customer.stripePaymentMethodId) {
+      const stripe = deps.getStripe();
+      if (!stripe) {
+        return res.status(503).json({ error: "Card payments are not configured for this store" });
+      }
+      const account = await deps.chargeAccount(store.id);
+      if (!account.ok) return res.status(account.status).json({ error: account.error, reason: account.reason });
+      const cardHere = (customer.stripeAccountId ?? null) === account.accountId;
+      if (!cardHere || !customer.stripeCustomerId || !customer.stripePaymentMethodId) {
         return res.status(400).json({
           error: "A card on file is required before enrolling in a membership",
           reason: "card_on_file_required",
@@ -648,10 +680,6 @@ export function registerMembershipRoutes(app: Express, deps: MembershipDeps = cr
       const existing = await deps.store.findActiveMembership(store.id, customer.id);
       if (existing) {
         return res.status(409).json({ error: "Customer already has an active membership at this store" });
-      }
-      const stripe = deps.getStripe();
-      if (!stripe) {
-        return res.status(503).json({ error: "Card payments are not configured for this store" });
       }
 
       // Snapshot the plan terms onto the enrollment first, so the record
@@ -669,13 +697,14 @@ export function registerMembershipRoutes(app: Express, deps: MembershipDeps = cr
         rolloverCapPounds:
           plan.rollover && plan.rolloverCapPounds != null ? money(Number(plan.rolloverCapPounds)) : null,
         stripeCustomerId: customer.stripeCustomerId,
+        stripeAccountId: account.accountId,
         status: "incomplete",
       });
 
       const product: any = await stripe.products.create({
         name: `${store.name} — ${plan.name} membership`,
         metadata: { laundromatId: store.id, planId: plan.id, kind: "membership_plan" },
-      });
+      }, onAccount(account.accountId));
       const subscription: any = await stripe.subscriptions.create({
         customer: customer.stripeCustomerId,
         items: [
@@ -697,7 +726,7 @@ export function registerMembershipRoutes(app: Express, deps: MembershipDeps = cr
           laundromatId: store.id,
           householdAccountId: customer.id,
         },
-      });
+      }, onAccount(account.accountId));
 
       const updated = await deps.store.updateMembership(membership.id, {
         stripeSubscriptionId: subscription.id,
@@ -732,13 +761,13 @@ export function registerMembershipRoutes(app: Express, deps: MembershipDeps = cr
           if (action === "pause") {
             await stripe.subscriptions.update(membership.stripeSubscriptionId, {
               pause_collection: { behavior: "void" },
-            });
+            }, onAccount(membership.stripeAccountId));
           } else if (action === "resume") {
             await stripe.subscriptions.update(membership.stripeSubscriptionId, {
               pause_collection: "",
-            } as any);
+            } as any, onAccount(membership.stripeAccountId));
           } else {
-            await stripe.subscriptions.cancel(membership.stripeSubscriptionId);
+            await stripe.subscriptions.cancel(membership.stripeSubscriptionId, {}, onAccount(membership.stripeAccountId));
           }
         }
         const patch: Record<string, any> =

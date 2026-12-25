@@ -8,6 +8,7 @@ import { takeAttempt, clientIp } from "./rate-limit";
 import { withStoreLock } from "./store-lock";
 import { sendSms, smsConfigured, publicBaseUrl } from "./notify";
 import { storeIdsFor, MANAGER_ROLES } from "./store-staff-access";
+import { isSettled } from "./payment-ledger";
 import { createDefaultMembershipDeps, createWdfMembershipHook } from "./membership";
 import { geocodeUsAddress, storedCoordinates, type Geocoder } from "./geocode";
 import {
@@ -696,7 +697,7 @@ export function registerTrustRoutes(app: Express, deps: TrustDeps = defaultDeps(
       if (!Number.isFinite(weight) || weight <= 0 || weight > 2000) return res.status(400).json({ error: "Enter the weighed pounds" });
       const outcome = await onOrder(first.id, async () => {
         const order = await deps.getOrder(first.id);
-        if (order.paymentStatus === "paid") return { status: 409 as const, error: "This order is already paid. Adjust it at the register." };
+        if (isSettled(order.paymentStatus)) return { status: 409 as const, error: "This order is already paid. Adjust it at the register." };
         const store = await deps.getStore(order.laundromatId);
         const plan = planOnlineWeight(order, store, weight, deps.now());
         if (!plan) return { status: 409 as const, error: "This order was not placed online. Weigh it at the register." };

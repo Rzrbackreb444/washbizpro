@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { signInWithGoogle } from "@/lib/firebase";
+import { errorText } from "@/lib/api-error";
 
 export default function Login() {
   const [, navigate] = useLocation();
@@ -39,7 +40,7 @@ export default function Login() {
       if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
         setError(null);
       } else {
-        setError("Google sign-in could not be completed. Please try again.");
+        setError(errorText(err, "Google sign-in could not be completed. Please try again."));
       }
     } finally {
       setGoogleBusy(false);
@@ -73,8 +74,8 @@ export default function Login() {
     try {
       await apiRequest("POST", "/api/auth/login", { email, password });
       await routeAfterSignIn();
-    } catch {
-      setError("Invalid email or password.");
+    } catch (err) {
+      setError(errorText(err, "Sign-in could not be completed. Please try again."));
     } finally {
       setBusy(false);
     }
@@ -92,7 +93,7 @@ export default function Login() {
       setResetMsg(data.message);
       setResetStep("confirm");
     } catch (err: any) {
-      setResetMsg(err?.message || "Could not request password reset.");
+      setResetMsg(errorText(err, "Could not request password reset."));
     }
   }
 
@@ -107,7 +108,7 @@ export default function Login() {
       setResetStep("done");
       setResetMsg("Password updated! You can now sign in.");
     } catch (err: any) {
-      setResetMsg(err?.message || "Invalid or expired reset token.");
+      setResetMsg(errorText(err, "Invalid or expired reset token."));
     }
   }
 

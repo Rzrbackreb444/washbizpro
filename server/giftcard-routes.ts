@@ -6,6 +6,7 @@ import { giftCards } from "@shared/schema";
 import { storeIdsFor, MANAGER_ROLES } from "./store-staff-access";
 import { takeAttempt, clientIp } from "./rate-limit";
 import { round2 } from "@shared/trust";
+import { recordGiftCardSale } from "./payment-ledger";
 
 /**
  * Counter gift cards: staff sell a card after taking payment, staff redeem it,
@@ -32,12 +33,15 @@ export interface GiftCardDeps {
   list(laundromatId: string): Promise<GiftCardRow[]>;
   /** Take `amount` off only if the balance covers it. Null when it does not. */
   spend(id: string, amount: string): Promise<GiftCardRow | null>;
+  /** Put the money taken for the card in the payments ledger, so a cash sale is expected in the drawer. */
+  recordSale?(sale: { laundromatId: string; amount: string; method: "cash" | "card"; actorId: string; last4: string }): Promise<void>;
 }
 
 function defaultDeps(): GiftCardDeps {
   return {
     staffStoreIds: (userId) => storeIdsFor(userId),
     managedStoreIds: (userId) => storeIdsFor(userId, MANAGER_ROLES),
+    recordSale: recordGiftCardSale,
     insert: async (card) => {
       const [row] = await db.insert(giftCards).values(card as any).returning();
       return row as GiftCardRow;
@@ -102,6 +106,7 @@ export function registerGiftCardRoutes(app: Express, deps: GiftCardDeps = defaul
       if (!Number.isFinite(amount) || amount < 5 || amount > 500) return res.status(400).json({ error: "Sell a card from $5 to $500" });
       const laundromatId = await ownedStore(req, req.body?.laundromatId);
       if (!laundromatId) return res.status(403).json({ error: "Access denied to this store" });
+      const method = req.body?.paymentMethod === "card" ? "card" : "cash";
       const code = newGiftCode();
       const card = await deps.insert({
         laundromatId,
@@ -111,6 +116,7 @@ export function registerGiftCardRoutes(app: Express, deps: GiftCardDeps = defaul
         balance: amount.toFixed(2),
         createdBy: operatorId(req)!,
       });
+      await deps.recordSale?.({ laundromatId, amount: amount.toFixed(2), method, actorId: operatorId(req)!, last4: code.slice(-4) });
       return res.status(201).json({ code, card: publicCard(card) });
     } catch (error) {
       return fail(res, "sell", error);
