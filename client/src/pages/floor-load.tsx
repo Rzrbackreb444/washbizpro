@@ -56,15 +56,15 @@ export default function FloorLoadPage() {
   const m = metricsQuery.data?.metrics;
 
   return (
-    <div className="min-h-screen bg-background" data-testid="page-wdf-floor">
+    <div className="min-h-screen bg-[#f6f8fa]" data-testid="page-wdf-floor">
       <AppHeader surface="floor-load" />
       <main className="mx-auto max-w-6xl px-4 py-6 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
-              <Gauge className="h-6 w-6 text-accent" /> Floor load
+            <h1 className="text-2xl font-bold text-[#1d3f63] flex items-center gap-2">
+              <Gauge className="h-6 w-6 text-[#17b3a6]" /> Floor load
             </h1>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-slate-600">
               Live wash-and-fold saturation. These are the same numbers the pricing engine reads.
             </p>
           </div>
@@ -81,30 +81,30 @@ export default function FloorLoadPage() {
           </div>
         </div>
 
-        {metricsQuery.isLoading && <p className="text-sm text-muted-foreground">Loading floor metrics…</p>}
-        {metricsQuery.isError && <p className="text-sm text-red-400">Could not load floor metrics for this store.</p>}
+        {metricsQuery.isLoading && <p className="text-sm text-slate-500">Loading floor metrics…</p>}
+        {metricsQuery.isError && <p className="text-sm text-red-600">Could not load floor metrics for this store.</p>}
 
         {m && (
           <>
             <div className="grid gap-4 md:grid-cols-4">
               <Card>
                 <CardContent className="pt-4">
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Scale className="h-4 w-4 text-accent" /> Active load
+                  <div className="flex items-center gap-2 text-sm text-slate-500">
+                    <Scale className="h-4 w-4 text-[#17b3a6]" /> Active load
                   </div>
-                  <div className="mt-1 text-3xl font-bold tabular-nums text-foreground">{m.activePounds} lb</div>
-                  <div className="text-xs text-muted-foreground">{m.activeOrders} orders in the pipeline</div>
+                  <div className="mt-1 text-3xl font-bold tabular-nums text-[#1d3f63]">{m.activePounds} lb</div>
+                  <div className="text-xs text-slate-500">{m.activeOrders} orders in the pipeline</div>
                 </CardContent>
               </Card>
               <Card>
                 <CardContent className="pt-4">
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Timer className="h-4 w-4 text-accent" /> Avg turnaround (7d)
+                  <div className="flex items-center gap-2 text-sm text-slate-500">
+                    <Timer className="h-4 w-4 text-[#17b3a6]" /> Avg turnaround (7d)
                   </div>
-                  <div className="mt-1 text-3xl font-bold tabular-nums text-foreground">
+                  <div className="mt-1 text-3xl font-bold tabular-nums text-[#1d3f63]">
                     {m.avgTurnaroundHours != null ? `${m.avgTurnaroundHours}h` : "-"}
                   </div>
-                  <div className="text-xs text-muted-foreground">
+                  <div className="text-xs text-slate-500">
                     {m.completedLast7Days > 0
                       ? `Across ${m.completedLast7Days} completed orders`
                       : "No completed orders in the last 7 days"}
@@ -113,30 +113,30 @@ export default function FloorLoadPage() {
               </Card>
               <Card>
                 <CardContent className="pt-4">
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <AlertTriangle className={`h-4 w-4 ${m.slaBreaches.total > 0 ? "text-red-500" : "text-accent"}`} />
+                  <div className="flex items-center gap-2 text-sm text-slate-500">
+                    <AlertTriangle className={`h-4 w-4 ${m.slaBreaches.total > 0 ? "text-red-500" : "text-[#17b3a6]"}`} />
                     SLA breach risk
                   </div>
-                  <div className="mt-1 text-3xl font-bold tabular-nums text-foreground">{m.slaBreaches.total}</div>
-                  <div className="text-xs text-muted-foreground">
+                  <div className="mt-1 text-3xl font-bold tabular-nums text-[#1d3f63]">{m.slaBreaches.total}</div>
+                  <div className="text-xs text-slate-500">
                     {m.slaBreaches.standard} standard over 24h · {m.slaBreaches.sameDay} same-day over 6h
                   </div>
                 </CardContent>
               </Card>
               <Card>
                 <CardContent className="pt-4">
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Clock3 className="h-4 w-4 text-accent" /> Peak drop-off (7d)
+                  <div className="flex items-center gap-2 text-sm text-slate-500">
+                    <Clock3 className="h-4 w-4 text-[#17b3a6]" /> Peak drop-off (7d)
                   </div>
                   <div className="mt-1 flex flex-wrap gap-1.5">
-                    {m.peakArrivalHours.length === 0 && <span className="text-sm text-muted-foreground">No arrivals yet</span>}
+                    {m.peakArrivalHours.length === 0 && <span className="text-sm text-slate-500">No arrivals yet</span>}
                     {m.peakArrivalHours.map((p: any) => (
                       <Badge key={p.hour} variant="secondary" className="tabular-nums">
                         {hourLabel(p.hour)} · {p.count}
                       </Badge>
                     ))}
                   </div>
-                  <div className="text-xs text-muted-foreground mt-1">
+                  <div className="text-xs text-slate-500 mt-1">
                     {m.arrivalsLast7Days} arrivals in 7 days
                     {m.tueWedArrivalSharePct != null ? ` · Tue–Wed share ${m.tueWedArrivalSharePct}%` : ""}
                   </div>
@@ -145,19 +145,19 @@ export default function FloorLoadPage() {
             </div>
 
             <Card>
-              <CardHeader><CardTitle className="text-foreground">Pipeline by stage</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="text-[#1d3f63]">Pipeline by stage</CardTitle></CardHeader>
               <CardContent>
                 <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
                   {Object.entries(STAGE_LABELS).map(([key, label]) => (
-                    <div key={key} className="rounded-xl border border-border p-3 text-center">
-                      <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</div>
-                      <div className="mt-1 text-2xl font-bold tabular-nums text-foreground">
+                    <div key={key} className="rounded-xl border border-slate-200 p-3 text-center">
+                      <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</div>
+                      <div className="mt-1 text-2xl font-bold tabular-nums text-[#1d3f63]">
                         {m.stageCounts[key] ?? 0}
                       </div>
                     </div>
                   ))}
                 </div>
-                <p className="mt-3 text-xs text-muted-foreground">
+                <p className="mt-3 text-xs text-slate-500">
                   Updated {new Date(m.generatedAt).toLocaleTimeString()} · refreshes every minute. Surge pricing
                   triggers when the queue is heavy and live busyness runs hot; off-peak promos trigger when
                   Tue–Wed share runs low - see Pricing intelligence.

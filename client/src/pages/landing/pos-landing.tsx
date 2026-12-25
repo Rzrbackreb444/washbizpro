@@ -54,7 +54,7 @@ export default function PosLanding() {
         <header className="border-b sticky top-0 bg-background/95 backdrop-blur z-30">
           <div className="max-w-6xl mx-auto px-6 py-3.5 flex items-center justify-between gap-3">
             <span className="text-lg font-bold">
-              WashBiz<span className="text-accent">Pro</span>
+              WashBiz<span className="text-[#17b3a6]">Pro</span>
             </span>
             <nav className="flex items-center gap-2 sm:gap-3">
               <Button variant="ghost" size="sm" asChild>
@@ -73,7 +73,7 @@ export default function PosLanding() {
               <Button variant="ghost" size="sm" asChild>
                 <Link href="/login">Sign in</Link>
               </Button>
-              <Button size="sm" className="bg-accent hover:bg-accent/90 text-accent-foreground" asChild>
+              <Button size="sm" className="bg-[#0e8f84] hover:bg-[#0b7a70] text-white" asChild>
                 <Link href="/signup">Get Started</Link>
               </Button>
             </nav>
@@ -83,10 +83,10 @@ export default function PosLanding() {
         <div className="max-w-6xl mx-auto space-y-16 px-6 py-8">
           {/* Hero */}
           <div className="text-center space-y-6 py-14">
-            <Badge className="mx-auto bg-secondary text-white">
+            <Badge className="mx-auto bg-[#1d3f63] text-white">
               POS · 7-Archetype Website Builder · CVRPTW Routing · Powered by WashBizHub
             </Badge>
-            <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-foreground">
+            <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-[#1d3f63]">
               The Complete Operating System for Modern Laundromats
             </h1>
             <p className="text-lg sm:text-xl text-muted-foreground max-w-3xl mx-auto">
@@ -95,7 +95,7 @@ export default function PosLanding() {
             <div className="flex flex-wrap gap-3 justify-center pt-2">
               <Button
                 size="lg"
-                className="gap-2 bg-accent hover:bg-accent/90 text-accent-foreground"
+                className="gap-2 bg-[#0e8f84] hover:bg-[#0b7a70] text-white"
                 asChild
               >
                 <Link href="/demo">
@@ -110,9 +110,9 @@ export default function PosLanding() {
           </div>
 
           {/* Card Processing Savings Interactive Strip */}
-          <div className="bg-secondary text-white rounded-2xl p-6 sm:p-8 grid md:grid-cols-12 gap-6 items-center">
+          <div className="bg-slate-900 text-white rounded-2xl p-6 sm:p-8 grid md:grid-cols-12 gap-6 items-center">
             <div className="md:col-span-7 space-y-3">
-              <Badge className="bg-accent text-accent-foreground">Stop Overpaying Hidden 4% Card Fees</Badge>
+              <Badge className="bg-[#17b3a6] text-white">Stop Overpaying Hidden 4% Card Fees</Badge>
               <h2 className="text-2xl font-bold">
                 Your Card Rate Matters More Than Your Software Fee
               </h2>
@@ -131,20 +131,20 @@ export default function PosLanding() {
                   step={1000}
                   value={monthlyCardVolume}
                   onChange={(e) => setMonthlyCardVolume(Number(e.target.value))}
-                  className="w-full accent-accent"
+                  className="w-full accent-[#17b3a6]"
                 />
               </div>
             </div>
             <div className="md:col-span-5 grid grid-cols-2 gap-3">
-              <div className="bg-secondary border border-border rounded-xl p-4">
+              <div className="bg-slate-800 border border-slate-700 rounded-xl p-4">
                 <div className="text-xs text-slate-400">Saved Every Year</div>
                 <div className="text-2xl font-extrabold font-mono text-emerald-400 mt-1">
                   ${annualFeeSavings.toLocaleString()}
                 </div>
               </div>
-              <div className="bg-secondary border border-border rounded-xl p-4">
+              <div className="bg-slate-800 border border-slate-700 rounded-xl p-4">
                 <div className="text-xs text-slate-400">Added Exit Equity</div>
-                <div className="text-2xl font-extrabold font-mono text-accent mt-1">
+                <div className="text-2xl font-extrabold font-mono text-[#17b3a6] mt-1">
                   +${exitEquityAdded.toLocaleString()}
                 </div>
               </div>
@@ -155,7 +155,7 @@ export default function PosLanding() {
           <div id="features" className="grid md:grid-cols-2 lg:grid-cols-4 gap-5">
             <Card>
               <CardHeader>
-                <CreditCard className="w-7 h-7 text-accent mb-1" />
+                <CreditCard className="w-7 h-7 text-[#0e8f84] mb-1" />
                 <CardTitle className="text-base">Scale Tare &amp; Pre-Auth Billing</CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
@@ -165,7 +165,7 @@ export default function PosLanding() {
 
             <Card>
               <CardHeader>
-                <Globe className="w-7 h-7 text-blue-400 mb-1" />
+                <Globe className="w-7 h-7 text-blue-600 mb-1" />
                 <CardTitle className="text-base">7-Archetype Website Builder</CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
@@ -175,7 +175,7 @@ export default function PosLanding() {
 
             <Card>
               <CardHeader>
-                <Columns3 className="w-7 h-7 text-amber-400 mb-1" />
+                <Columns3 className="w-7 h-7 text-amber-600 mb-1" />
                 <CardTitle className="text-base">7-Column Kanban &amp; Theft Guard</CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
@@ -185,7 +185,7 @@ export default function PosLanding() {
 
             <Card>
               <CardHeader>
-                <Truck className="w-7 h-7 text-purple-400 mb-1" />
+                <Truck className="w-7 h-7 text-purple-600 mb-1" />
                 <CardTitle className="text-base">CVRPTW Dispatch &amp; Lockers</CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
@@ -195,7 +195,7 @@ export default function PosLanding() {
 
             <Card>
               <CardHeader>
-                <Zap className="w-7 h-7 text-emerald-400 mb-1" />
+                <Zap className="w-7 h-7 text-emerald-600 mb-1" />
                 <CardTitle className="text-base">Service Guy AI Diagnostics</CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
@@ -205,7 +205,7 @@ export default function PosLanding() {
 
             <Card>
               <CardHeader>
-                <BarChart3 className="w-7 h-7 text-indigo-400 mb-1" />
+                <BarChart3 className="w-7 h-7 text-indigo-600 mb-1" />
                 <CardTitle className="text-base">B2B Net-30 &amp; Win-Back CRM</CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
@@ -215,7 +215,7 @@ export default function PosLanding() {
 
             <Card>
               <CardHeader>
-                <Lock className="w-7 h-7 text-muted-foreground mb-1" />
+                <Lock className="w-7 h-7 text-slate-700 mb-1" />
                 <CardTitle className="text-base">Blind Shift Cash Reconciliation</CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
@@ -225,7 +225,7 @@ export default function PosLanding() {
 
             <Card>
               <CardHeader>
-                <TrendingUp className="w-7 h-7 text-foreground mb-1" />
+                <TrendingUp className="w-7 h-7 text-[#1d3f63] mb-1" />
                 <CardTitle className="text-base">WashBizHub SBA Exit Bridge</CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
@@ -236,7 +236,7 @@ export default function PosLanding() {
 
           {/* Checklist Callout */}
           <div className="bg-primary/10 border border-primary/30 rounded-xl p-8 space-y-6">
-            <h2 className="text-3xl font-bold text-foreground">
+            <h2 className="text-3xl font-bold text-[#1d3f63]">
               Everything Needed to Win Your Market - Zero Lock-In
             </h2>
             <div className="grid md:grid-cols-2 gap-4 text-sm">
@@ -249,7 +249,7 @@ export default function PosLanding() {
                 "Live WashBizHub SBA 7(a) DSCR & exit-equity tracking from real verified sales",
               ].map((benefit, i) => (
                 <div key={i} className="flex gap-2.5 items-start">
-                  <CheckCircle2 className="w-5 h-5 text-accent flex-shrink-0 mt-0.5" />
+                  <CheckCircle2 className="w-5 h-5 text-[#0e8f84] flex-shrink-0 mt-0.5" />
                   <span>{benefit}</span>
                 </div>
               ))}
@@ -258,7 +258,7 @@ export default function PosLanding() {
 
           {/* Pricing */}
           <div className="space-y-8" id="pricing">
-            <h2 className="text-3xl font-bold text-center text-foreground">
+            <h2 className="text-3xl font-bold text-center text-[#1d3f63]">
               Transparent Month-to-Month Pricing
             </h2>
             <div className="grid md:grid-cols-2 gap-6 max-w-4xl mx-auto">
@@ -279,7 +279,7 @@ export default function PosLanding() {
                     <li>✓ 24/7 Smart Locker PINs &amp; 30/60/90d Win-Back Segments</li>
                   </ul>
                   <Button
-                    className="w-full bg-accent hover:bg-accent/90 text-accent-foreground"
+                    className="w-full bg-[#0e8f84] hover:bg-[#0b7a70] text-white"
                     asChild
                   >
                     <Link href="/signup?plan=standard">Start Standard - $99/mo</Link>
@@ -287,11 +287,11 @@ export default function PosLanding() {
                 </CardContent>
               </Card>
 
-              <Card className="border-accent border-2">
+              <Card className="border-[#0e8f84] border-2">
                 <CardHeader>
                   <div className="flex items-center justify-between">
                     <CardTitle>Enterprise</CardTitle>
-                    <Badge className="bg-accent text-accent-foreground">Multi-Store &amp; Fleet</Badge>
+                    <Badge className="bg-[#0e8f84] text-white">Multi-Store &amp; Fleet</Badge>
                   </div>
                   <p className="text-sm text-muted-foreground">
                     Multi-location portfolios &amp; high-volume P&amp;D fleets
@@ -308,7 +308,7 @@ export default function PosLanding() {
                     <li>✓ Automated Commercial B2B Net-15 / Net-30 Account Suite</li>
                     <li>✓ Portfolio WashBizHub SBA 7(a) Exit-Readiness Dossiers</li>
                   </ul>
-                  <Button className="w-full bg-secondary hover:bg-[#16304c] text-white" asChild>
+                  <Button className="w-full bg-[#1d3f63] hover:bg-[#16304c] text-white" asChild>
                     <Link href="/signup?plan=enterprise">Start Enterprise - $299/mo</Link>
                   </Button>
                 </CardContent>
@@ -320,7 +320,7 @@ export default function PosLanding() {
         <footer className="border-t mt-12">
           <div className="max-w-6xl mx-auto px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-muted-foreground">
             <span>
-              WashBiz<span className="text-accent">Pro</span> - Laundromat POS &amp; Website OS, powered by WashBizHub
+              WashBiz<span className="text-[#17b3a6]">Pro</span> - Laundromat POS &amp; Website OS, powered by WashBizHub
             </span>
             <nav className="flex items-center gap-4">
               <Link href="/demo" className="hover:text-foreground">

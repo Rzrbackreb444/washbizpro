@@ -183,12 +183,12 @@ function TeamSection({ storeId, access }: { storeId: string; access: any }) {
     <>
       <Card>
         <CardHeader>
-          <CardTitle className="text-foreground flex items-center gap-2">
-            <Users className="h-5 w-5 text-accent" /> Team &amp; pricing permissions
+          <CardTitle className="text-[#1d3f63] flex items-center gap-2">
+            <Users className="h-5 w-5 text-[#17b3a6]" /> Team &amp; pricing permissions
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-5">
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-slate-500">
             Pricing is admin-only by default. Owners and admins can grant a manager or attendant a capped
             pricing allowance (for example ±10%) — the server enforces the cap on every save, and every
             attempt, allowed or denied, lands in the pricing history below.
@@ -196,13 +196,13 @@ function TeamSection({ storeId, access }: { storeId: string; access: any }) {
 
           <div className="space-y-2">
             {teamQuery.data?.owner && (
-              <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-sm">
+              <div className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm">
                 <span>{teamQuery.data.owner.email || teamQuery.data.owner.userId}</span>
-                <Badge className="bg-secondary">Owner</Badge>
+                <Badge className="bg-[#1d3f63]">Owner</Badge>
               </div>
             )}
             {members.map((m: any) => (
-              <div key={m.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+              <div key={m.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm">
                 <span className="flex-1 min-w-[180px]">
                   {m.email || m.userId}
                   {m.status !== "active" && <span className="text-slate-400"> · removed</span>}
@@ -218,7 +218,7 @@ function TeamSection({ storeId, access }: { storeId: string; access: any }) {
                       </SelectContent>
                     </Select>
                     <Button size="icon" variant="ghost" onClick={() => removeMember.mutate(m.id)}>
-                      <Trash2 className="h-4 w-4 text-muted-foreground" />
+                      <Trash2 className="h-4 w-4 text-slate-500" />
                     </Button>
                   </>
                 ) : (
@@ -255,20 +255,20 @@ function TeamSection({ storeId, access }: { storeId: string; access: any }) {
             )}
           </div>
 
-          <div className="space-y-2 border-t border-border pt-4">
-            <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-              <ShieldCheck className="h-4 w-4 text-accent" /> Pricing grants
+          <div className="space-y-2 border-t border-slate-100 pt-4">
+            <div className="flex items-center gap-2 text-sm font-medium text-[#1d3f63]">
+              <ShieldCheck className="h-4 w-4 text-[#17b3a6]" /> Pricing grants
             </div>
-            {grants.length === 0 && <p className="text-xs text-muted-foreground">No grants. Admins edit pricing directly; everyone else needs one of these.</p>}
+            {grants.length === 0 && <p className="text-xs text-slate-500">No grants. Admins edit pricing directly; everyone else needs one of these.</p>}
             {grants.map((g: any) => (
-              <div key={g.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+              <div key={g.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm">
                 <span className="flex-1 min-w-[160px] tabular-nums">
                   ±{Number(g.maxDeltaPct)}% for member {String(g.userId).slice(0, 8)}…
                   {g.expiresAt ? ` · expires ${new Date(g.expiresAt).toLocaleDateString()}` : " · no expiry"}
                 </span>
                 {g.active ? (
                   <>
-                    <Badge className="bg-accent text-accent-foreground">Active</Badge>
+                    <Badge className="bg-[#17b3a6] text-white">Active</Badge>
                     {canManage && (
                       <Button size="sm" variant="outline" onClick={() => revokeGrant.mutate(g.id)}>
                         Revoke
@@ -332,10 +332,10 @@ function TeamSection({ storeId, access }: { storeId: string; access: any }) {
           </div>
 
           {overrides.length > 0 && (
-            <div className="space-y-2 border-t border-border pt-4">
-              <div className="text-sm font-medium text-foreground">Admin override requests</div>
+            <div className="space-y-2 border-t border-slate-100 pt-4">
+              <div className="text-sm font-medium text-[#1d3f63]">Admin override requests</div>
               {overrides.map((r: any) => (
-                <div key={r.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+                <div key={r.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm">
                   <span className="flex-1 min-w-[200px]">
                     {new Date(r.createdAt).toLocaleString()} ·{" "}
                     {Object.entries(r.changes || {})
@@ -345,7 +345,7 @@ function TeamSection({ storeId, access }: { storeId: string; access: any }) {
                   </span>
                   {r.status === "pending" && canManage ? (
                     <>
-                      <Button size="sm" className="bg-accent hover:bg-accent/90 text-accent-foreground" onClick={() => decideOverride.mutate({ id: r.id, decision: "approved" })}>
+                      <Button size="sm" className="bg-[#17b3a6] hover:bg-[#0e8f84] text-white" onClick={() => decideOverride.mutate({ id: r.id, decision: "approved" })}>
                         Approve &amp; apply
                       </Button>
                       <Button size="sm" variant="outline" onClick={() => decideOverride.mutate({ id: r.id, decision: "denied" })}>
@@ -353,7 +353,7 @@ function TeamSection({ storeId, access }: { storeId: string; access: any }) {
                       </Button>
                     </>
                   ) : (
-                    <Badge variant={r.status === "approved" ? "default" : "secondary"} className={r.status === "approved" ? "bg-accent" : ""}>
+                    <Badge variant={r.status === "approved" ? "default" : "secondary"} className={r.status === "approved" ? "bg-[#17b3a6]" : ""}>
                       {r.status}
                     </Badge>
                   )}
@@ -367,30 +367,30 @@ function TeamSection({ storeId, access }: { storeId: string; access: any }) {
       {canManage && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-foreground flex items-center gap-2">
-              <History className="h-5 w-5 text-accent" /> Pricing history
+            <CardTitle className="text-[#1d3f63] flex items-center gap-2">
+              <History className="h-5 w-5 text-[#17b3a6]" /> Pricing history
             </CardTitle>
           </CardHeader>
           <CardContent>
             {auditEntries.length === 0 && (
-              <p className="text-sm text-muted-foreground">No pricing attempts recorded yet. Every save — allowed or denied — will appear here.</p>
+              <p className="text-sm text-slate-500">No pricing attempts recorded yet. Every save — allowed or denied — will appear here.</p>
             )}
             <div className="space-y-1">
               {auditEntries.map((e: any) => (
-                <div key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-lg bg-background px-3 py-2 text-xs tabular-nums">
-                  <span className="text-muted-foreground">{new Date(e.createdAt).toLocaleString()}</span>
-                  <span className="font-medium text-foreground">{e.field}</span>
+                <div key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-lg bg-slate-50 px-3 py-2 text-xs tabular-nums">
+                  <span className="text-slate-500">{new Date(e.createdAt).toLocaleString()}</span>
+                  <span className="font-medium text-[#1d3f63]">{e.field}</span>
                   <span>
                     {e.oldRate != null ? `$${Number(e.oldRate).toFixed(2)}` : "—"} →{" "}
                     {e.newRate != null ? `$${Number(e.newRate).toFixed(2)}` : "—"}
                     {e.deltaPct != null ? ` (${Number(e.deltaPct) > 0 ? "+" : ""}${Number(e.deltaPct)}%)` : ""}
                   </span>
-                  <Badge variant={e.outcome === "allowed" ? "default" : "destructive"} className={e.outcome === "allowed" ? "bg-accent" : ""}>
+                  <Badge variant={e.outcome === "allowed" ? "default" : "destructive"} className={e.outcome === "allowed" ? "bg-[#17b3a6]" : ""}>
                     {e.outcome}
                   </Badge>
-                  <span className="text-muted-foreground">via {e.source}</span>
-                  {e.reason && <span className="text-muted-foreground">“{e.reason}”</span>}
-                  {e.denialReason && <span className="text-red-400">{e.denialReason}</span>}
+                  <span className="text-slate-500">via {e.source}</span>
+                  {e.reason && <span className="text-slate-500">“{e.reason}”</span>}
+                  {e.denialReason && <span className="text-red-600">{e.denialReason}</span>}
                 </div>
               ))}
             </div>
@@ -577,15 +577,15 @@ export default function SettingsPage() {
   }, [intel]);
 
   return (
-    <div className="min-h-screen bg-background" data-testid="page-settings">
+    <div className="min-h-screen bg-[#f6f8fa]" data-testid="page-settings">
       <AppHeader surface="settings" />
       <main className="mx-auto max-w-5xl px-4 py-6 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
-              <SettingsIcon className="h-6 w-6 text-accent" /> Store settings
+            <h1 className="text-2xl font-bold text-[#1d3f63] flex items-center gap-2">
+              <SettingsIcon className="h-6 w-6 text-[#17b3a6]" /> Store settings
             </h1>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-slate-600">
               Profile, hours, turnaround targets, notification templates, team permissions, and the pricing
               config the server engine reads.
             </p>
@@ -603,28 +603,28 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        {settingsQuery.isLoading && <p className="text-sm text-muted-foreground">Loading settings…</p>}
-        {settingsQuery.isError && <p className="text-sm text-red-400">Could not load settings for this store.</p>}
+        {settingsQuery.isLoading && <p className="text-sm text-slate-500">Loading settings…</p>}
+        {settingsQuery.isError && <p className="text-sm text-red-600">Could not load settings for this store.</p>}
 
         {pricing && (
           <>
             {access && (
               <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="settings-access-banner">
-                <Badge className="bg-secondary capitalize">{access.role}</Badge>
+                <Badge className="bg-[#1d3f63] capitalize">{access.role}</Badge>
                 {access.canEditPricing ? (
-                  <span className="text-muted-foreground">You can edit pricing without limits.</span>
+                  <span className="text-slate-600">You can edit pricing without limits.</span>
                 ) : access.pricingGrantCapPct ? (
-                  <span className="text-muted-foreground">
+                  <span className="text-slate-600">
                     You hold a pricing grant of ±{access.pricingGrantCapPct}% — larger moves need an admin override.
                   </span>
                 ) : (
-                  <span className="text-muted-foreground">Pricing is locked for your role — profile, hours and templates still save.</span>
+                  <span className="text-slate-600">Pricing is locked for your role — profile, hours and templates still save.</span>
                 )}
               </div>
             )}
 
             <Card>
-              <CardHeader><CardTitle className="text-foreground">Store profile</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="text-[#1d3f63]">Store profile</CardTitle></CardHeader>
               <CardContent className="grid gap-3 md:grid-cols-2">
                 <div className="space-y-1">
                   <Label>Store name</Label>
@@ -656,11 +656,11 @@ export default function SettingsPage() {
             </Card>
 
             <Card>
-              <CardHeader><CardTitle className="text-foreground">Hours</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="text-[#1d3f63]">Hours</CardTitle></CardHeader>
               <CardContent className="space-y-2">
                 {DAYS.map((d) => (
                   <div key={d} className="flex items-center gap-3">
-                    <span className="w-24 text-sm text-muted-foreground">{DAY_LABELS[d]}</span>
+                    <span className="w-24 text-sm text-slate-600">{DAY_LABELS[d]}</span>
                     <Input type="time" className="w-36" value={hours[d]?.open ?? ""} onChange={(e) => setHours({ ...hours, [d]: { ...hours[d], open: e.target.value } })} />
                     <span className="text-slate-400">to</span>
                     <Input type="time" className="w-36" value={hours[d]?.close ?? ""} onChange={(e) => setHours({ ...hours, [d]: { ...hours[d], close: e.target.value } })} />
@@ -670,7 +670,7 @@ export default function SettingsPage() {
             </Card>
 
             <Card>
-              <CardHeader><CardTitle className="text-foreground">Pricing — read by the server engine on every order</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="text-[#1d3f63]">Pricing — read by the server engine on every order</CardTitle></CardHeader>
               <CardContent className="space-y-5">
                 <PricingPrecisionControl
                   label="Standard wash-and-fold rate"
@@ -693,7 +693,7 @@ export default function SettingsPage() {
                   testId="precision-standard-rate"
                 />
                 {previewTotal != null && (
-                  <p className="text-xs text-muted-foreground" data-testid="pricing-preview-line">
+                  <p className="text-xs text-slate-500" data-testid="pricing-preview-line">
                     What this means: a 20 lb standard order totals{" "}
                     <strong className="tabular-nums">${Number(previewTotal).toFixed(2)}</strong> at these settings
                     (server engine preview, tax included).
@@ -736,7 +736,7 @@ export default function SettingsPage() {
                 </div>
 
                 <div className="space-y-3">
-                  <div className="text-sm font-medium text-foreground">Tier multipliers</div>
+                  <div className="text-sm font-medium text-[#1d3f63]">Tier multipliers</div>
                   <div className="grid gap-4 md:grid-cols-2">
                     {(
                       [
@@ -781,7 +781,7 @@ export default function SettingsPage() {
 
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <Label className="text-sm font-medium text-foreground">Promo / discount rules</Label>
+                    <Label className="text-sm font-medium text-[#1d3f63]">Promo / discount rules</Label>
                     <Button
                       size="sm"
                       variant="outline"
@@ -792,9 +792,9 @@ export default function SettingsPage() {
                       <Plus className="h-4 w-4 mr-1" /> Add rule
                     </Button>
                   </div>
-                  {promos.length === 0 && <p className="text-xs text-muted-foreground">No promo rules. Add one to offer a code at intake.</p>}
+                  {promos.length === 0 && <p className="text-xs text-slate-500">No promo rules. Add one to offer a code at intake.</p>}
                   {promos.map((p, i) => (
-                    <div key={i} className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2">
+                    <div key={i} className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 p-2">
                       <Input
                         className="w-32"
                         placeholder="CODE"
@@ -844,7 +844,7 @@ export default function SettingsPage() {
                         value={p.minSubtotal ?? ""}
                         onChange={(e) => setPromos(promos.map((x, j) => (j === i ? { ...x, minSubtotal: e.target.value ? Number(e.target.value) : undefined } : x)))}
                       />
-                      <label className="flex items-center gap-1 text-xs text-muted-foreground">
+                      <label className="flex items-center gap-1 text-xs text-slate-600">
                         <Switch
                           checked={p.active !== false}
                           disabled={pricingLocked}
@@ -859,7 +859,7 @@ export default function SettingsPage() {
                         onClick={() => setPromos(promos.filter((_, j) => j !== i))}
                         data-testid={`button-promo-remove-${i}`}
                       >
-                        <Trash2 className="h-4 w-4 text-muted-foreground" />
+                        <Trash2 className="h-4 w-4 text-slate-500" />
                       </Button>
                     </div>
                   ))}
@@ -867,7 +867,7 @@ export default function SettingsPage() {
 
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <Label className="text-sm font-medium text-foreground">Membership plans</Label>
+                    <Label className="text-sm font-medium text-[#1d3f63]">Membership plans</Label>
                     <Button
                       size="sm"
                       variant="outline"
@@ -893,18 +893,18 @@ export default function SettingsPage() {
                       <Plus className="h-4 w-4 mr-1" /> Add plan
                     </Button>
                   </div>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-slate-500">
                     Members are billed monthly through their card on file. Included pounds or credit are consumed first on every
                     wash &amp; fold order; the member discount then applies to the rest. Plan changes go through the same pricing
                     permissions and audit log as every other price.
                   </p>
-                  {plans.length === 0 && <p className="text-xs text-muted-foreground">No membership plans yet.</p>}
+                  {plans.length === 0 && <p className="text-xs text-slate-500">No membership plans yet.</p>}
                   {plans.map((p, i) => {
                     const benefitType = p.includedCredit != null && Number(p.includedCredit) > 0 ? "credit" : "pounds";
                     const update = (patch: Partial<MembershipPlanForm>) =>
                       setPlans(plans.map((x, j) => (j === i ? { ...x, ...patch } : x)));
                     return (
-                      <div key={p.id || i} className="space-y-2 rounded-lg border border-border p-3" data-testid={`plan-row-${i}`}>
+                      <div key={p.id || i} className="space-y-2 rounded-lg border border-slate-200 p-3" data-testid={`plan-row-${i}`}>
                         <div className="flex flex-wrap items-center gap-2">
                           <Input
                             className="w-44"
@@ -914,7 +914,7 @@ export default function SettingsPage() {
                             onChange={(e) => update({ name: e.target.value })}
                             data-testid={`input-plan-name-${i}`}
                           />
-                          <label className="flex items-center gap-1 text-xs text-muted-foreground">
+                          <label className="flex items-center gap-1 text-xs text-slate-600">
                             $
                             <Input
                               type="number"
@@ -944,7 +944,7 @@ export default function SettingsPage() {
                             </SelectContent>
                           </Select>
                           {benefitType === "pounds" ? (
-                            <label className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <label className="flex items-center gap-1 text-xs text-slate-600">
                               <Input
                                 type="number"
                                 step="0.5"
@@ -958,7 +958,7 @@ export default function SettingsPage() {
                               lb / month
                             </label>
                           ) : (
-                            <label className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <label className="flex items-center gap-1 text-xs text-slate-600">
                               $
                               <Input
                                 type="number"
@@ -973,7 +973,7 @@ export default function SettingsPage() {
                               / month
                             </label>
                           )}
-                          <label className="flex items-center gap-1 text-xs text-muted-foreground">
+                          <label className="flex items-center gap-1 text-xs text-slate-600">
                             <Input
                               type="number"
                               step="1"
@@ -994,13 +994,13 @@ export default function SettingsPage() {
                             onClick={() => setPlans(plans.filter((_, j) => j !== i))}
                             data-testid={`button-plan-remove-${i}`}
                           >
-                            <Trash2 className="h-4 w-4 text-muted-foreground" />
+                            <Trash2 className="h-4 w-4 text-slate-500" />
                           </Button>
                         </div>
                         <div className="flex flex-wrap items-center gap-4">
                           {benefitType === "pounds" && (
                             <>
-                              <label className="flex items-center gap-1 text-xs text-muted-foreground">
+                              <label className="flex items-center gap-1 text-xs text-slate-600">
                                 <Switch
                                   checked={!!p.rollover}
                                   disabled={pricingLocked}
@@ -1009,7 +1009,7 @@ export default function SettingsPage() {
                                 Unused pounds roll over
                               </label>
                               {p.rollover && (
-                                <label className="flex items-center gap-1 text-xs text-muted-foreground">
+                                <label className="flex items-center gap-1 text-xs text-slate-600">
                                   Bank cap
                                   <Input
                                     type="number"
@@ -1029,7 +1029,7 @@ export default function SettingsPage() {
                               )}
                             </>
                           )}
-                          <label className="flex items-center gap-1 text-xs text-muted-foreground">
+                          <label className="flex items-center gap-1 text-xs text-slate-600">
                             <Switch
                               checked={p.active !== false}
                               disabled={pricingLocked}
@@ -1057,16 +1057,16 @@ export default function SettingsPage() {
 
             <Card>
               <CardHeader>
-                <CardTitle className="text-foreground">Notification templates</CardTitle>
+                <CardTitle className="text-[#1d3f63]">Notification templates</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-slate-500">
                   Placeholders: {"{customerName}"}, {"{orderNumber}"}, {"{storeName}"}, {"{total}"}, {"{weight}"}, {"{trackingLink}"}. Attempts are
                   recorded on every order — if no SMS/email provider is configured, they are logged as “not configured”, never fake-sent.
                 </p>
                 {TEMPLATE_KEYS.map(({ key, label }) => (
-                  <div key={key} className="rounded-lg border border-border p-3 space-y-2">
-                    <div className="text-sm font-medium text-foreground">{label}</div>
+                  <div key={key} className="rounded-lg border border-slate-200 p-3 space-y-2">
+                    <div className="text-sm font-medium text-[#1d3f63]">{label}</div>
                     <div className="space-y-1">
                       <Label className="text-xs">SMS text</Label>
                       <Textarea
@@ -1101,7 +1101,7 @@ export default function SettingsPage() {
 
             <div className="flex justify-end pb-8">
               <Button
-                className="bg-accent hover:bg-accent/90 text-accent-foreground"
+                className="bg-[#17b3a6] hover:bg-[#0e8f84] text-white"
                 onClick={() => saveMutation.mutate()}
                 disabled={saveMutation.isPending}
                 data-testid="button-settings-save"
@@ -1137,7 +1137,7 @@ export default function SettingsPage() {
                 Cancel
               </Button>
               <Button
-                className="bg-accent hover:bg-accent/90 text-accent-foreground"
+                className="bg-[#17b3a6] hover:bg-[#0e8f84] text-white"
                 disabled={overrideMutation.isPending}
                 onClick={() => overrideMutation.mutate()}
                 data-testid="button-override-send"

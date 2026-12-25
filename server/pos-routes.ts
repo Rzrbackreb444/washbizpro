@@ -3670,7 +3670,7 @@ ${symptomsContext ? `\n${symptomsContext}` : ""}`;
           id: "general-upgrade",
           title: "Boost Your Laundromat",
           message: "Upgrade to Pro to unlock advanced analytics, route optimization, and customer loyalty features.",
-          benefit: "Join 5,000+ laundromat owners growing with WashBizHub Pro",
+          benefit: "See what each customer, route and machine is really earning",
           targetPlan: "pro",
           priority: 3,
           icon: "rocket",

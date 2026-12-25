@@ -12,6 +12,27 @@ export function CustomBlocks({ blocks, accent }: { blocks: PageBlock[]; accent: 
       {blocks.map((b) => {
         const items = b.items.filter((i) => i.title || i.body);
         if (!b.title && !b.body && !items.length && !b.images.length && !b.buttonText) return null;
+        const alt = (at: number) => b.imageAlts?.[at] || b.title || "Store photo";
+        if (b.type === "image") {
+          if (!b.images.length) return null;
+          const beside = b.layout === "left" || b.layout === "right";
+          return (
+            <section key={b.id} className={`overflow-hidden rounded-2xl border bg-white shadow-sm ${beside ? "grid items-center md:grid-cols-2" : ""}`}>
+              <img src={b.images[0]} alt={alt(0)} loading="lazy" className={`w-full object-cover ${beside ? "h-full max-h-[28rem]" : "max-h-[32rem]"} ${b.layout === "right" ? "md:order-2" : ""}`} />
+              {(b.title || b.body || (b.buttonText && b.buttonUrl)) && (
+                <div className="p-6">
+                  {b.title && <h2 className="text-2xl font-bold text-slate-900">{b.title}</h2>}
+                  {b.body && <p className="mt-2 whitespace-pre-line text-slate-700">{b.body}</p>}
+                  {b.buttonText && b.buttonUrl && (
+                    <a href={b.buttonUrl} className="mt-4 inline-block rounded-lg px-5 py-3 font-semibold text-white" style={{ backgroundColor: accent }}>
+                      {b.buttonText}
+                    </a>
+                  )}
+                </div>
+              )}
+            </section>
+          );
+        }
         return (
           <section key={b.id} className="rounded-2xl border bg-white p-6 shadow-sm">
             {b.title && <h2 className="text-2xl font-bold text-slate-900">{b.title}</h2>}
@@ -35,8 +56,8 @@ export function CustomBlocks({ blocks, accent }: { blocks: PageBlock[]; accent: 
             )}
             {b.images.length > 0 && (
               <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {b.images.map((src) => (
-                  <img key={src} src={src} alt={b.title || "Store photo"} loading="lazy" className="aspect-square w-full rounded-lg object-cover" />
+                {b.images.map((src, at) => (
+                  <img key={src} src={src} alt={alt(at)} loading="lazy" className="aspect-square w-full rounded-lg object-cover" />
                 ))}
               </div>
             )}
@@ -237,5 +258,44 @@ export function StoreChat({ slug, storeName, accent }: { slug: string; storeName
         </Button>
       </form>
     </div>
+  );
+}
+
+/** Three newest blog posts. The links are plain so the server renders the article. */
+export function LatestPosts({ slug, es }: { slug: string; es: boolean }) {
+  const [posts, setPosts] = useState<Array<{ slug: string; title: string; excerpt: string; imageUrl: string; imageAlt: string }>>([]);
+
+  useEffect(() => {
+    let current = true;
+    fetch(`/api/public/content/${encodeURIComponent(slug)}`)
+      .then((r) => (r.ok ? r.json() : { posts: [] }))
+      .then((d) => current && setPosts(Array.isArray(d.posts) ? d.posts : []))
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [slug]);
+
+  if (!posts.length) return null;
+  return (
+    <section style={{ order: 900 }} className="space-y-3" data-testid="latest-posts">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-2xl font-bold text-slate-900">{es ? "De nuestro blog" : "From our blog"}</h2>
+        <a className="text-sm font-semibold underline" href={`/site/${slug}/blog`}>
+          {es ? "Ver todo" : "See all"}
+        </a>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-3">
+        {posts.map((p) => (
+          <a key={p.slug} href={`/site/${slug}/blog/${p.slug}`} className="overflow-hidden rounded-2xl border bg-white shadow-sm">
+            {p.imageUrl && <img src={p.imageUrl} alt={p.imageAlt} loading="lazy" className="aspect-video w-full object-cover" />}
+            <div className="p-4">
+              <p className="font-semibold text-slate-900">{p.title}</p>
+              <p className="mt-1 text-sm text-slate-600">{p.excerpt}</p>
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
   );
 }

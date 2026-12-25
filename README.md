@@ -67,6 +67,27 @@ Before you turn things on:
 - **Texts** (approval requests, message alerts) need Twilio and `PUBLIC_BASE_URL`. Without them the app says the text was not sent.
 - **Distance fees** need the store's saved latitude and longitude. An address that cannot be located is charged no distance fee and the order is flagged.
 
+## Content Studio
+
+`/content` writes blog posts and landing pages, with a calendar and scheduled publishing. Live pages are served as
+complete HTML at `/site/<store>/blog`, `/site/<store>/blog/<slug>` and `/site/<store>/p/<slug>`, with a sitemap at
+`/site/<store>/sitemap.xml`. Set `PUBLIC_BASE_URL` so canonical and share links use your real domain, and submit the
+sitemap in Google Search Console.
+
+The AI coworkers use whichever keys are set: `GEMINI_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `XAI_API_KEY`.
+Nothing they write is saved or published until a person does it. Pictures can be placed anywhere on the storefront from
+Website Builder, under "Blocks, SEO & chat".
+
+The Rankings tab shows where the store comes in Google Maps and on the first web page for a phrase searched from a town
+or ZIP, and who is ahead. It needs `SERPAPI_KEY`. Set `RANK_CHECK_EVERY_DAYS` to have it re-check on its own.
+
+## Live route map
+
+Dispatch opens on a map of the day's routes: a colour per driver, numbered stops, arrival times, drag stops between
+drivers, share the work between vans, and a map link for each driver's phone. Set `GOOGLE_MAPS_API_KEY` (browser key,
+Maps JavaScript API) for the street map and `GOOGLE_ROUTES_API_KEY` (server key, Routes API) for real drive times.
+Without them it draws a to-scale sketch with estimated times.
+
 ## Owner tools
 
 | Page | What it does |

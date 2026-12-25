@@ -26,6 +26,10 @@ import { registerTrustRoutes } from "./trust-routes";
 import { registerGiftCardRoutes } from "./giftcard-routes";
 import { registerOpsRoutes } from "./ops-routes";
 import { registerInsightsRoutes } from "./insights-routes";
+import { registerContentRoutes } from "./content-routes";
+import { databaseState } from "./schema-check";
+import { registerRouteMapRoutes } from "./route-map-routes";
+import { registerRankRoutes, startRankSchedule } from "./rank-routes";
 import { registerMembershipRoutes } from "./membership";
 
 const app = express();
@@ -46,10 +50,14 @@ registerTrustRoutes(app);
 registerGiftCardRoutes(app);
 registerOpsRoutes(app);
 registerInsightsRoutes(app);
+registerContentRoutes(app);
+registerRankRoutes(app);
+startRankSchedule();
 registerBillingRoutes(app);
 registerWebsiteRoutes(app);
 registerFloorOpsRoutes(app);
 registerLogisticsRoutes(app);
+registerRouteMapRoutes(app);
 registerSquareRoutes(app);
 registerEquipmentRoutes(app);
 registerCrmRoutes(app);
@@ -61,9 +69,13 @@ registerFloorLoadRoutes(app);
 registerPricingIntelRoutes(app);
 registerMembershipRoutes(app);
 
-app.get("/api/health", (_req, res) => {
+// Says once at start-up when the database still needs `npm run db:push`.
+void databaseState();
+
+app.get("/api/health", async (_req, res) => {
   res.json({
     ok: true,
+    database: await databaseState(),
     service: "washbizpro",
     modules: ["pos", "payments", "wdf", "portal", "website-builder", "floor-ops", "cvrptw-logistics"],
   });
