@@ -214,6 +214,52 @@ export function diffPricingConfigs(oldCfg: any, newCfg: any): PricingChange[] {
     if (!newPromos.has(code)) push(structuralChange(`promoRules[${code}]`, op, null));
   }
 
+  // Membership plans matched by id (Wave P1). Add/remove/rename/rollover
+  // flips are structural; price and benefit amounts are numeric and can
+  // be covered by a grant's delta cap like any other rate.
+  const oldPlans = new Map<string, any>(
+    (oldCfg?.membershipPlans ?? []).map((p: any) => [String(p.id || ""), p])
+  );
+  const newPlans = new Map<string, any>(
+    (newCfg?.membershipPlans ?? []).map((p: any) => [String(p.id || ""), p])
+  );
+  for (const [id, np] of newPlans) {
+    const op = oldPlans.get(id);
+    if (!op) {
+      push(structuralChange(`membershipPlans[${id}]`, null, np));
+      continue;
+    }
+    push(numericChange(`membershipPlans[${id}].monthlyPrice`, op.monthlyPrice, np.monthlyPrice));
+    push(numericChange(`membershipPlans[${id}].includedPounds`, op.includedPounds ?? 0, np.includedPounds ?? 0));
+    push(numericChange(`membershipPlans[${id}].includedCredit`, op.includedCredit ?? 0, np.includedCredit ?? 0));
+    push(
+      numericChange(
+        `membershipPlans[${id}].memberDiscountPercent`,
+        op.memberDiscountPercent ?? 0,
+        np.memberDiscountPercent ?? 0
+      )
+    );
+    push(
+      numericChange(
+        `membershipPlans[${id}].rolloverCapPounds`,
+        op.rolloverCapPounds ?? 0,
+        np.rolloverCapPounds ?? 0
+      )
+    );
+    if ((op.name ?? null) !== (np.name ?? null)) {
+      push(structuralChange(`membershipPlans[${id}].name`, op.name ?? null, np.name ?? null));
+    }
+    if (!!op.rollover !== !!np.rollover) {
+      push(structuralChange(`membershipPlans[${id}].rollover`, !!op.rollover, !!np.rollover));
+    }
+    if ((op.active !== false) !== (np.active !== false)) {
+      push(structuralChange(`membershipPlans[${id}].active`, op.active !== false, np.active !== false));
+    }
+  }
+  for (const [id, op] of oldPlans) {
+    if (!newPlans.has(id)) push(structuralChange(`membershipPlans[${id}]`, op, null));
+  }
+
   // Register services matched by id.
   const oldSvc = new Map<string, any>((oldCfg?.registerServices ?? []).map((s: any) => [s.id, s]));
   const newSvc = new Map<string, any>((newCfg?.registerServices ?? []).map((s: any) => [s.id, s]));

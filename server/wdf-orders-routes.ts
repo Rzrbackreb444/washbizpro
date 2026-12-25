@@ -63,7 +63,14 @@ import {
 } from "./tracking";
 import { mirrorOrderStage } from "./firebase-bridge";
 import { computeOrderAging } from "./floor-ops";
-import { calculateWdfPrice, resolvePricingConfig } from "./pricing";
+import {
+  calculateWdfPrice,
+  resolvePricingConfig,
+  type MembershipBenefit,
+  type WdfPriceBreakdown,
+} from "./pricing";
+import { createDefaultMembershipDeps, createWdfMembershipHook } from "./membership";
+import { cancelPaymentIntentQuietly } from "./payments";
 import {
   getGeminiApiKey,
   estimateWeightFromPhoto,
@@ -326,6 +333,27 @@ export interface WdfDeps {
     transport: Transport;
     detectProviders: (env?: NodeJS.ProcessEnv) => ProviderConfig;
   };
+  /**
+   * Optional (Wave P1): membership benefit hook. When present, intake
+   * and confirm-weight price through the customer's membership (included
+   * pounds/credit first, member % on the overage) and record the
+   * consumption; cancellation reverses it and releases any card hold.
+   * Absent in older tests → pricing behaves exactly as before.
+   */
+  memberships?: {
+    applyToPrice: (input: {
+      laundromatId: string;
+      householdAccountId: string;
+      price: WdfPriceBreakdown;
+    }) => Promise<{ price: WdfPriceBreakdown; benefit: MembershipBenefit | null; membershipId: string | null }>;
+    commit: (input: {
+      membershipId: string;
+      transactionId: string;
+      laundromatId: string;
+      benefit: MembershipBenefit;
+    }) => Promise<void>;
+    reverse: (transactionId: string) => Promise<unknown>;
+  };
 }
 
 function defaultDeps(): WdfDeps {
@@ -336,6 +364,7 @@ function defaultDeps(): WdfDeps {
       estimate: (input) => estimateWeightFromPhoto(input),
     },
     notify: { transport: defaultTransport, detectProviders },
+    memberships: createWdfMembershipHook(createDefaultMembershipDeps()),
   };
 }
 
@@ -593,7 +622,7 @@ export function registerWdfOrderRoutes(app: Express, deps: WdfDeps = defaultDeps
       // weight yet, the engine prices at the configured minimums and the
       // order reprices when staff confirm the scale weight.
       const pricingConfig = resolvePricingConfig(laundromat);
-      const price = calculateWdfPrice({
+      let price: WdfPriceBreakdown = calculateWdfPrice({
         weight,
         serviceTier,
         includeDelivery: !!data.includeDelivery,
@@ -601,6 +630,22 @@ export function registerWdfOrderRoutes(app: Express, deps: WdfDeps = defaultDeps
         promoCode: data.promoCode || null,
         pricingConfig,
       });
+
+      // Wave P1: membership benefit — included pounds/credit first, then
+      // the member % on the overage. Recorded on the order (wdfDetails)
+      // and committed against the member's counters once the order exists.
+      let membershipBenefit: MembershipBenefit | null = null;
+      let membershipId: string | null = null;
+      if (customer && deps.memberships) {
+        const applied = await deps.memberships.applyToPrice({
+          laundromatId: data.laundromatId,
+          householdAccountId: customer.id,
+          price,
+        });
+        price = applied.price;
+        membershipBenefit = applied.benefit;
+        membershipId = applied.membershipId;
+      }
 
       const now = new Date();
       const turnaroundHours =
@@ -638,8 +683,18 @@ export function registerWdfOrderRoutes(app: Express, deps: WdfDeps = defaultDeps
           includeDelivery: !!data.includeDelivery,
           addOnIds: data.addOns || [],
           promoCode: data.promoCode || null,
+          membership: membershipBenefit,
         },
       } as any);
+
+      if (membershipId && membershipBenefit && deps.memberships) {
+        await deps.memberships.commit({
+          membershipId,
+          transactionId: order.id,
+          laundromatId: order.laundromatId,
+          benefit: membershipBenefit,
+        });
+      }
 
       await store.createItem({
         transactionId: order.id,
@@ -788,6 +843,18 @@ export function registerWdfOrderRoutes(app: Express, deps: WdfDeps = defaultDeps
       }
       const updated = await store.updateTransaction(order.id, patch);
       const saved = updated || { ...order, ...patch };
+
+      if (next === "cancelled") {
+        // Wave P1: a cancelled order gives its membership benefit back
+        // and releases any weigh-after card hold — both best-effort, so
+        // a Stripe hiccup never blocks the cancellation itself.
+        if (deps.memberships) {
+          await deps.memberships.reverse(order.id).catch(() => undefined);
+        }
+        if (order.stripePaymentIntentId) {
+          await cancelPaymentIntentQuietly(order.stripePaymentIntentId);
+        }
+      }
 
       await store.createOrderEvent({
         transactionId: order.id,
@@ -1007,7 +1074,7 @@ export function registerWdfOrderRoutes(app: Express, deps: WdfDeps = defaultDeps
         });
       }
 
-      const price = calculateWdfPrice({
+      let price: WdfPriceBreakdown = calculateWdfPrice({
         weight: actualWeight,
         serviceTier,
         includeDelivery: !!details.includeDelivery,
@@ -1016,6 +1083,25 @@ export function registerWdfOrderRoutes(app: Express, deps: WdfDeps = defaultDeps
         pricingConfig,
       });
 
+      // Wave P1: reprice the membership benefit against the real weight —
+      // reverse the intake consumption first so allowance is never
+      // double-counted, then apply and commit fresh.
+      let membershipBenefit: MembershipBenefit | null = null;
+      let membershipId: string | null = null;
+      if (deps.memberships) {
+        await deps.memberships.reverse(order.id).catch(() => undefined);
+        if (order.customerId) {
+          const applied = await deps.memberships.applyToPrice({
+            laundromatId: order.laundromatId,
+            householdAccountId: order.customerId,
+            price,
+          });
+          price = applied.price;
+          membershipBenefit = applied.benefit;
+          membershipId = applied.membershipId;
+        }
+      }
+
       const updated = await store.updateTransaction(order.id, {
         totalWeight: actualWeight.toFixed(2),
         pricePerPound: price.pricePerPound.toFixed(2),
@@ -1023,7 +1109,17 @@ export function registerWdfOrderRoutes(app: Express, deps: WdfDeps = defaultDeps
         tax: price.taxAmount.toFixed(2),
         discount: price.discount.toFixed(2),
         total: price.total.toFixed(2),
+        wdfDetails: { ...details, membership: membershipBenefit },
       } as any);
+
+      if (membershipId && membershipBenefit && deps.memberships) {
+        await deps.memberships.commit({
+          membershipId,
+          transactionId: order.id,
+          laundromatId: order.laundromatId,
+          benefit: membershipBenefit,
+        });
+      }
 
       const items = await store.listItems(order.id);
       for (const item of items) {
