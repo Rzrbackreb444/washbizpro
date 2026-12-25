@@ -41,7 +41,7 @@ npm start              # run production server
 ## Going Live Checklist
 
 - **Texts need Twilio.** Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM_NUMBER`. They send the 6-digit order-tracking code and the "your order is ready" text from the WDF floor board. Without them the storefront order tracker is switched off in production (it answers 503), because the code must only ever reach the customer's phone, and the floor board tells staff that no text was sent. In development the tracking code is shown on screen as a preview.
-- **Email needs Resend.** Set `RESEND_API_KEY` and `EMAIL_FROM` (a sender verified in Resend). They send password-reset codes and subscription-confirmation links. Without them, password reset answers 503 in production and marketing sign-ups stay unconfirmed.
+- **Email needs Resend.** Set `RESEND_API_KEY` and `NOTIFICATION_FROM_EMAIL` (a sender verified in Resend; the same two settings the order notifications use). They send password-reset codes and subscription-confirmation links. Without them, password reset answers 503 in production and marketing sign-ups stay unconfirmed.
 - **Set `PUBLIC_BASE_URL`** to the site's own address (for example `https://washbizpro.com`). It is used for the links inside those emails and texts.
 - **Double opt-in is real.** A marketing sign-up is stored as unconfirmed until the person follows the link sent to them. The win-back screen shows confirmed and unconfirmed counts separately.
 - **Route optimization uses real map positions.** Stop and store addresses are looked up with the free US Census geocoder (US street addresses, no key). If an address cannot be found, the optimizer names it and stops instead of guessing.

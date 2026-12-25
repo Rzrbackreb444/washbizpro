@@ -10,6 +10,10 @@ import {
   Columns3,
   Truck,
   Globe,
+  Wrench,
+  WashingMachine,
+  Users,
+  Settings,
 } from "lucide-react";
 import { apiRequest, getQueryFn, queryClient } from "@/lib/queryClient";
 import { logOut } from "@/lib/firebase";
@@ -19,11 +23,17 @@ export type OperatorSurface =
   | "wdf-floor"
   | "driver-dispatch"
   | "website-builder"
-  | "command-center";
+  | "command-center"
+  | "equipment"
+  | "wdf"
+  | "customers"
+  | "settings";
 
 /**
- * Shared chrome across all 5 WashBizPro operator workspaces:
- * Register · WDF Floor · Dispatch & Lockers · Website Builder · Command Center.
+ * Shared chrome across the WashBizPro operator workspaces: Register, WDF
+ * Floor, Dispatch & Lockers, Website Builder, Command Center, Equipment, WDF,
+ * Customers and Settings. With nine tabs the labels show from the lg width
+ * up; below that each tab is its icon with a tooltip.
  */
 export default function AppHeader({ surface }: { surface: OperatorSurface }) {
   const [, navigate] = useLocation();
@@ -71,25 +81,41 @@ export default function AppHeader({ surface }: { surface: OperatorSurface }) {
         )}
 
         <nav className="flex items-center gap-1 ml-1">
-          <Link href="/pos-suite" className={navLink(surface === "register")}>
+          <Link title="Register" aria-label="Register" href="/pos-suite" className={navLink(surface === "register")}>
             <ShoppingCart className="h-4 w-4 shrink-0" />
-            <span>Register</span>
+            <span className="hidden lg:inline">Register</span>
           </Link>
-          <Link href="/wdf-floor" className={navLink(surface === "wdf-floor")}>
+          <Link title="WDF Floor" aria-label="WDF Floor" href="/wdf-floor" className={navLink(surface === "wdf-floor")}>
             <Columns3 className="h-4 w-4 shrink-0" />
-            <span>WDF Floor</span>
+            <span className="hidden lg:inline">WDF Floor</span>
           </Link>
-          <Link href="/driver-dispatch" className={navLink(surface === "driver-dispatch")}>
+          <Link title="Dispatch & Lockers" aria-label="Dispatch & Lockers" href="/driver-dispatch" className={navLink(surface === "driver-dispatch")}>
             <Truck className="h-4 w-4 shrink-0" />
-            <span>Dispatch &amp; Lockers</span>
+            <span className="hidden lg:inline">Dispatch &amp; Lockers</span>
           </Link>
-          <Link href="/website-builder" className={navLink(surface === "website-builder")}>
+          <Link title="Website Builder" aria-label="Website Builder" href="/website-builder" className={navLink(surface === "website-builder")}>
             <Globe className="h-4 w-4 shrink-0" />
-            <span>Website Builder</span>
+            <span className="hidden lg:inline">Website Builder</span>
           </Link>
-          <Link href="/pos-command-center" className={navLink(surface === "command-center")}>
+          <Link title="Command Center" aria-label="Command Center" href="/pos-command-center" className={navLink(surface === "command-center")}>
             <LayoutDashboard className="h-4 w-4 shrink-0" />
-            <span>Command Center</span>
+            <span className="hidden lg:inline">Command Center</span>
+          </Link>
+          <Link title="Equipment" aria-label="Equipment" href="/equipment" className={navLink(surface === "equipment")}>
+            <Wrench className="h-4 w-4 shrink-0" />
+            <span className="hidden lg:inline">Equipment</span>
+          </Link>
+          <Link title="WDF" aria-label="WDF" href="/wdf" className={navLink(surface === "wdf")}>
+            <WashingMachine className="h-4 w-4 shrink-0" />
+            <span className="hidden lg:inline">WDF</span>
+          </Link>
+          <Link title="Customers" aria-label="Customers" href="/customers" className={navLink(surface === "customers")}>
+            <Users className="h-4 w-4 shrink-0" />
+            <span className="hidden lg:inline">Customers</span>
+          </Link>
+          <Link title="Settings" aria-label="Settings" href="/settings" className={navLink(surface === "settings")}>
+            <Settings className="h-4 w-4 shrink-0" />
+            <span className="hidden lg:inline">Settings</span>
           </Link>
         </nav>
 

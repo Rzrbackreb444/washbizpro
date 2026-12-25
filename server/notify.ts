@@ -44,14 +44,23 @@ export async function sendSms(toPhone: string, body: string): Promise<boolean> {
   }
 }
 
+/**
+ * The verified sender address. NOTIFICATION_FROM_EMAIL is the setting the
+ * order notifications (server/notifications.ts) already use, so one value
+ * covers every email the app sends; EMAIL_FROM is accepted as well.
+ */
+function emailFrom(): string {
+  return String(process.env.NOTIFICATION_FROM_EMAIL || process.env.EMAIL_FROM || "").trim();
+}
+
 export function emailConfigured(): boolean {
-  return Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
+  return Boolean(process.env.RESEND_API_KEY && emailFrom());
 }
 
 /** Send one plain-text email. Resolves true only when Resend accepted it. */
 export async function sendEmail(message: { to: string; subject: string; text: string }): Promise<boolean> {
   const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.EMAIL_FROM;
+  const from = emailFrom();
   if (!apiKey || !from || !message.to) return false;
   try {
     const res = await fetch("https://api.resend.com/emails", {

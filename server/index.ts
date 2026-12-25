@@ -11,6 +11,11 @@ import { registerBillingRoutes } from "./billing";
 import { registerWebsiteRoutes } from "./website-routes";
 import { registerFloorOpsRoutes } from "./floor-ops-routes";
 import { registerLogisticsRoutes } from "./logistics-routes";
+import { registerSquareRoutes } from "./square";
+import { registerEquipmentRoutes } from "./equipment-routes";
+import { registerCrmRoutes } from "./crm-routes";
+import { registerWdfOrderRoutes } from "./wdf-orders-routes";
+import { registerSettingsRoutes } from "./settings-routes";
 
 const app = express();
 
@@ -30,6 +35,11 @@ registerBillingRoutes(app);
 registerWebsiteRoutes(app);
 registerFloorOpsRoutes(app);
 registerLogisticsRoutes(app);
+registerSquareRoutes(app);
+registerEquipmentRoutes(app);
+registerCrmRoutes(app);
+registerWdfOrderRoutes(app);
+registerSettingsRoutes(app);
 
 app.get("/api/health", (_req, res) => {
   res.json({
