@@ -1727,3 +1727,12 @@ export const plantTransfers = pgTable("plant_transfers", {
 
 // ==================== MACHINE BOOKING/RESERVATIONS ====================
 
+
+/** Pictures an owner uploads for their public page. Resized in the browser before upload. */
+export const siteImages = pgTable("site_images", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  laundromatId: varchar("laundromat_id").notNull(),
+  mime: text("mime").notNull(),
+  data: text("data").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});

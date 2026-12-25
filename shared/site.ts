@@ -5,6 +5,7 @@ export const SECTIONS = [
   { id: "order", label: "Price estimator and order form" },
   { id: "b2b", label: "Commercial quote form" },
   { id: "howItWorks", label: "How it works" },
+  { id: "custom", label: "Your own blocks" },
   { id: "protection", label: "Order protection" },
   { id: "notAccepted", label: "What we can't take" },
   { id: "area", label: "Service area and waitlist" },

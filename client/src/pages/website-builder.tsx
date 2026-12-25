@@ -4,6 +4,7 @@ import { Helmet } from "react-helmet-async";
 import AppHeader from "@/components/AppHeader";
 import TrustSettings from "@/components/TrustSettings";
 import LayoutStudio from "@/components/LayoutStudio";
+import PageExtras from "@/components/PageExtras";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -198,6 +199,7 @@ export default function WebsiteBuilderPage() {
               <Monitor className="h-4 w-4 mr-1.5" />
               Layout &amp; Preview
             </TabsTrigger>
+            <TabsTrigger value="extras">Blocks, SEO &amp; chat</TabsTrigger>
             <TabsTrigger value="trust">
               <CheckCircle2 className="h-4 w-4 mr-1.5" />
               Trust &amp; Fees
@@ -681,6 +683,17 @@ export default function WebsiteBuilderPage() {
               }}
               publicPath={publicPath}
               previewKey={activeConfig.publishedAt || "draft"}
+            />
+          </TabsContent>
+
+          <TabsContent value="extras">
+            <PageExtras
+              config={activeConfig}
+              laundromatId={cfgData?.laundromatId}
+              onChange={(patch) => setDraft({ ...activeConfig, ...patch })}
+              onPublish={() => saveMutation.mutate()}
+              publishing={saveMutation.isPending}
+              facts={{ name: cfgData?.storeName || "Our laundry", city: cfgData?.city, phone: cfgData?.phone, pricePerLb: Number(rateLb) }}
             />
           </TabsContent>
 

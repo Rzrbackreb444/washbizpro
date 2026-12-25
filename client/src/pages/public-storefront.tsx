@@ -1,3 +1,4 @@
+import { CustomBlocks, SignupPrompt, StoreChat } from "@/components/StorefrontExtras";
 import { useEffect, useState } from "react";
 import { useRoute } from "wouter";
 import { SeoHead } from "@/components/SeoHead";
@@ -847,6 +848,12 @@ export default function PublicStorefrontPage() {
           )}
         </section>
 
+        {(website.blocks?.length || 0) > 0 && (
+          <div style={orderOf("custom")}>
+            <CustomBlocks blocks={website.blocks} accent={accent} />
+          </div>
+        )}
+
         <footer style={{ order: 100 }} className="border-t pt-6 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
           <span>
             © {new Date().getFullYear()} {store.name} · {website.hoursDisplay} · Last Wash{" "}
@@ -862,6 +869,8 @@ export default function PublicStorefrontPage() {
           </a>
         </footer>
       </main>
+      {website.signup && <SignupPrompt slug={website.slug} settings={website.signup} accent={accent} />}
+      {website.chat?.enabled && <StoreChat slug={website.slug} storeName={store.name} accent={accent} />}
     </div>
   );
 }

@@ -9,6 +9,8 @@ import { freshLiveStatus, type LiveStatus } from "@shared/ops";
 import { resolveSectionOrder, cleanCopy, type SectionId, type HeroCopy } from "@shared/site";
 import { takeAttempt, clientIp } from "./rate-limit";
 import { withStoreLock } from "./store-lock";
+import { registerStorefrontExtras, type ChatMessage } from "./storefront-extras";
+import { cleanBlocks, cleanChat, cleanSeo, cleanSignup, type PageBlock, type SeoSettings, type SignupSettings } from "@shared/storefront-extras";
 import { sendSms, sendEmail, smsConfigured, emailConfigured, publicBaseUrl } from "./notify";
 
 /**
@@ -228,6 +230,12 @@ export interface StoreWebsiteConfig {
   copy: HeroCopy;
   /** Posted by staff from the operations screen; shown only while fresh. */
   liveStatus?: LiveStatus;
+  blocks: PageBlock[];
+  seo: SeoSettings;
+  signup: SignupSettings;
+  chat: { enabled: boolean };
+  /** Private notes left in the store chat. */
+  chatMessages: ChatMessage[];
   /** Order protection, distance fees, tips, weight approval, custody, messaging. */
   trust: TrustConfig;
   b2bLeads: B2bQuoteLead[];
@@ -314,6 +322,11 @@ export function defaultWebsiteConfig(store: any, pricing: any): StoreWebsiteConf
     },
     sectionOrder: resolveSectionOrder([]),
     copy: cleanCopy({}),
+    blocks: [],
+    seo: cleanSeo({}),
+    signup: cleanSignup({}),
+    chat: cleanChat({}),
+    chatMessages: [],
     trust: defaultTrustConfig(),
     b2bLeads: [],
     subscribers: [],
@@ -332,6 +345,11 @@ export function resolveWebsiteConfig(store: any): StoreWebsiteConfig {
     modules: { ...defaults.modules, ...(saved.modules || {}) },
     sectionOrder: resolveSectionOrder(saved.sectionOrder),
     copy: cleanCopy(saved.copy),
+    blocks: cleanBlocks(saved.blocks),
+    seo: cleanSeo(saved.seo),
+    signup: cleanSignup(saved.signup),
+    chat: cleanChat(saved.chat),
+    chatMessages: Array.isArray(saved.chatMessages) ? saved.chatMessages : [],
     liveStatus: saved.liveStatus,
     trust: resolveTrustConfig(saved.trust),
     b2bLeads: Array.isArray(saved.b2bLeads) ? saved.b2bLeads : [],
@@ -544,6 +562,21 @@ function buildSchemasAndLlmInfo(store: any) {
   return { pricing, web, localBusinessSchema, faqSchema, llmSummary };
 }
 
+/** Title, description and picture for one store's public page, or null if there is no such store. */
+export async function storefrontMeta(slugOrId: string, baseUrl: string, loadAllStores = defaultWebsiteDeps().loadAllStores) {
+  const store = await findStoreBySlugOrId(slugOrId, loadAllStores);
+  if (!store) return null;
+  const web = resolveWebsiteConfig(store);
+  const where = store.city ? ` in ${store.city}` : "";
+  const image = web.seo.imageUrl;
+  return {
+    title: web.seo.title || `${store.name}: Wash & Fold${where}`,
+    description: web.seo.description || `See prices and hours for ${store.name}${where} and start a wash and fold order online.`,
+    image: image ? (image.startsWith("/") ? `${baseUrl}${image}` : image) : undefined,
+    url: `${baseUrl}/site/${web.slug}`,
+  };
+}
+
 export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = defaultWebsiteDeps()) {
   // Every change to a store's website config goes through here: one at a
   // time per store, starting from the row as it is now, so two requests that
@@ -567,6 +600,33 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
       return { store: fresh, web: next, json, saved: true };
     });
   }
+
+  registerStorefrontExtras(app, {
+    userId: getOperatorUserId,
+    userStores: (id) => deps.loadUserStores(id),
+    findStore: (slugOrId) => findStoreBySlugOrId(slugOrId, deps.loadAllStores),
+    storeFacts: (store) => {
+      const pricing = resolvePricingConfig(store);
+      const web = resolveWebsiteConfig(store);
+      return {
+        chatEnabled: web.chat.enabled,
+        name: store.name,
+        address: [store.address, store.city, store.state].filter(Boolean).join(", "),
+        phone: store.phone,
+        hours: web.hoursDisplay,
+        lastWashCutoff: web.lastWashCutoff,
+        pricePerLb: Number(pricing.standardPricePerPound),
+        minimumPounds: Number(pricing.minimumWeight),
+        pickupFee: Number(pricing.pickupDeliveryFee),
+        zips: web.serviceZipCodes,
+        faqs: web.customFaqs,
+        orderPath: `/site/${web.slug}#order`,
+      };
+    },
+    messages: (store) => resolveWebsiteConfig(store).chatMessages,
+    changeMessages: async (storeId, change) =>
+      !!(await changeWebsiteConfig(storeId, (web) => ({ ...web, chatMessages: change(web.chatMessages) }))),
+  });
 
   // 1. Public list of all 7 canonical website builder archetypes
   app.get("/api/website/templates", (_req: Request, res: Response) => {
@@ -639,6 +699,11 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
         modules: { ...currentWeb.modules, ...(incoming.modules || {}) },
         sectionOrder: resolveSectionOrder(incoming.sectionOrder ?? currentWeb.sectionOrder),
         copy: cleanCopy(incoming.copy ?? currentWeb.copy),
+        blocks: cleanBlocks(incoming.blocks ?? currentWeb.blocks),
+        seo: cleanSeo(incoming.seo ?? currentWeb.seo),
+        signup: cleanSignup(incoming.signup ?? currentWeb.signup),
+        chat: cleanChat(incoming.chat ?? currentWeb.chat),
+        chatMessages: currentWeb.chatMessages,
         // Every number in the trust settings is bounded on the way in.
         trust: resolveTrustConfig(incoming.trust ?? currentWeb.trust),
         // Preserve leads, subscribers & the waitlist unless explicitly managed
@@ -658,6 +723,7 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
           b2bLeads: freshWeb.b2bLeads,
           subscribers: freshWeb.subscribers,
           waitlist: freshWeb.waitlist,
+          chatMessages: freshWeb.chatMessages,
           // The live board is posted from the operations screen, not here.
           liveStatus: freshWeb.liveStatus,
         }),
@@ -690,7 +756,7 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
       const { pricing, web, localBusinessSchema, faqSchema, llmSummary } = buildSchemasAndLlmInfo(store);
       const template = WEBSITE_TEMPLATES.find((t) => t.id === web.archetypeId) || WEBSITE_TEMPLATES[0];
       // Strip private operator leads & subscriber lists from public response
-      const { b2bLeads: _leads, subscribers: _subs, waitlist: _waitlist, ...publicWeb } = web;
+      const { b2bLeads: _leads, subscribers: _subs, waitlist: _waitlist, chatMessages: _chat, ...publicWeb } = web;
       const lat = Number(store.latitude);
       const lon = Number(store.longitude);
 

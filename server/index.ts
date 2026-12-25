@@ -8,7 +8,9 @@ import { registerPaymentRoutes } from "./payments";
 import { registerWdfRoutes } from "./wdf-routes";
 import { registerPortalRoutes } from "./portal-routes";
 import { registerBillingRoutes } from "./billing";
-import { registerWebsiteRoutes } from "./website-routes";
+import { injectMeta } from "@shared/storefront-extras";
+import { publicBaseUrl } from "./notify";
+import { registerWebsiteRoutes, storefrontMeta } from "./website-routes";
 import { registerFloorOpsRoutes } from "./floor-ops-routes";
 import { registerLogisticsRoutes } from "./logistics-routes";
 import { registerSquareRoutes } from "./square";
@@ -90,6 +92,18 @@ if (process.env.NODE_ENV === "development") {
   const publicDir = path.resolve(import.meta.dirname, "public");
   if (fs.existsSync(publicDir)) {
     app.use(express.static(publicDir));
+    // Link previews and crawlers read the HTML as sent, so a store's own title,
+    // description and picture are written into it here.
+    app.get("/site/:slugOrId", async (req, res, next) => {
+      try {
+        const meta = await storefrontMeta(req.params.slugOrId, publicBaseUrl() || `${req.protocol}://${req.get("host")}`);
+        if (!meta) return next();
+        res.type("html").send(injectMeta(fs.readFileSync(path.join(publicDir, "index.html"), "utf-8"), meta));
+      } catch (error) {
+        console.error("Storefront meta failed:", error);
+        next();
+      }
+    });
     app.get("*", (_req, res) => {
       res.sendFile(path.join(publicDir, "index.html"));
     });
