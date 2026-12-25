@@ -67,6 +67,17 @@ Before you turn things on:
 - **Texts** (approval requests, message alerts) need Twilio and `PUBLIC_BASE_URL`. Without them the app says the text was not sent.
 - **Distance fees** need the store's saved latitude and longitude. An address that cannot be located is charged no distance fee and the order is flagged.
 
+## Content Studio
+
+`/content` writes blog posts and landing pages, with a calendar and scheduled publishing. Live pages are served as
+complete HTML at `/site/<store>/blog`, `/site/<store>/blog/<slug>` and `/site/<store>/p/<slug>`, with a sitemap at
+`/site/<store>/sitemap.xml`. Set `PUBLIC_BASE_URL` so canonical and share links use your real domain, and submit the
+sitemap in Google Search Console.
+
+The AI coworkers use whichever keys are set: `GEMINI_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `XAI_API_KEY`.
+Nothing they write is saved or published until a person does it. Pictures can be placed anywhere on the storefront from
+Website Builder, under "Blocks, SEO & chat".
+
 ## Owner tools
 
 | Page | What it does |

@@ -26,6 +26,7 @@ import { registerTrustRoutes } from "./trust-routes";
 import { registerGiftCardRoutes } from "./giftcard-routes";
 import { registerOpsRoutes } from "./ops-routes";
 import { registerInsightsRoutes } from "./insights-routes";
+import { registerContentRoutes } from "./content-routes";
 import { registerMembershipRoutes } from "./membership";
 
 const app = express();
@@ -46,6 +47,7 @@ registerTrustRoutes(app);
 registerGiftCardRoutes(app);
 registerOpsRoutes(app);
 registerInsightsRoutes(app);
+registerContentRoutes(app);
 registerBillingRoutes(app);
 registerWebsiteRoutes(app);
 registerFloorOpsRoutes(app);

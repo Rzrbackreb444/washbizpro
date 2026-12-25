@@ -15,7 +15,7 @@ export function isGeminiConfigured(): boolean {
   return !!getGeminiApiKey();
 }
 
-export const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.0-flash";
+export const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
 export const GEMINI_NOT_CONFIGURED_ERROR =
   "Scan-to-weight is not configured for this store yet (GEMINI_API_KEY is not set). Weigh the order on a scale instead.";

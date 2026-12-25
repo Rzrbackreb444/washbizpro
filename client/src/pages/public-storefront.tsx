@@ -1,4 +1,5 @@
-import { CustomBlocks, SignupPrompt, StoreChat } from "@/components/StorefrontExtras";
+import { CustomBlocks, LatestPosts, SignupPrompt, StoreChat } from "@/components/StorefrontExtras";
+import type { PageBlock } from "@shared/storefront-extras";
 import { useEffect, useState } from "react";
 import { useRoute } from "wouter";
 import { SeoHead } from "@/components/SeoHead";
@@ -163,7 +164,10 @@ export default function PublicStorefrontPage() {
   const accent = website.accentColor || "#0e8f84";
   const es = lang === "es";
   const sectionOrder = resolveSectionOrder(website.sectionOrder);
-  const orderOf = (id: string) => ({ order: sectionOrder.indexOf(id as any) });
+  // Steps of ten leave room for the owner's blocks between sections.
+  const orderOf = (id: string) => ({ order: sectionOrder.indexOf(id as any) * 10 });
+  const placed = ((website.blocks || []) as PageBlock[]).filter((b) => b.place);
+  const grouped = ((website.blocks || []) as PageBlock[]).filter((b) => !b.place);
 
   async function onCheckZip() {
     try {
@@ -850,13 +854,21 @@ export default function PublicStorefrontPage() {
           )}
         </section>
 
-        {(website.blocks?.length || 0) > 0 && (
+        {placed.map((b) => (
+          <div key={b.id} style={{ order: b.place === "top" ? -5 : orderOf(b.place).order + 5 }}>
+            <CustomBlocks blocks={[b]} accent={accent} />
+          </div>
+        ))}
+
+        <LatestPosts slug={website.slug} es={es} />
+
+        {grouped.length > 0 && (
           <div style={orderOf("custom")}>
-            <CustomBlocks blocks={website.blocks} accent={accent} />
+            <CustomBlocks blocks={grouped} accent={accent} />
           </div>
         )}
 
-        <footer style={{ order: 100 }} className="border-t pt-6 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
+        <footer style={{ order: 1000 }} className="border-t pt-6 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
           <span>
             © {new Date().getFullYear()} {store.name} · {website.hoursDisplay} · Last Wash{" "}
             {website.lastWashCutoff}

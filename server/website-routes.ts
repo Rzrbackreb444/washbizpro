@@ -562,6 +562,11 @@ function buildSchemasAndLlmInfo(store: any) {
   return { pricing, web, localBusinessSchema, faqSchema, llmSummary };
 }
 
+/** The store behind a public address, by id or published web name. */
+export async function findPublicStore(slugOrId: string) {
+  return findStoreBySlugOrId(slugOrId, defaultWebsiteDeps().loadAllStores);
+}
+
 /** Title, description and picture for one store's public page, or null if there is no such store. */
 export async function storefrontMeta(slugOrId: string, baseUrl: string, loadAllStores = defaultWebsiteDeps().loadAllStores) {
   const store = await findStoreBySlugOrId(slugOrId, loadAllStores);

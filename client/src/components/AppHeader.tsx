@@ -20,6 +20,7 @@ import {
   DraftingCompass,
   Factory,
   Calculator,
+  Newspaper,
 } from "lucide-react";
 import { apiRequest, getQueryFn, queryClient } from "@/lib/queryClient";
 import { logOut } from "@/lib/firebase";
@@ -40,7 +41,8 @@ export type OperatorSurface =
   | "planner"
   | "ops"
   | "dashboard"
-  | "simulator";
+  | "simulator"
+  | "content";
 
 /**
  * Shared chrome across the WashBizPro operator workspaces: Register, WDF
@@ -109,6 +111,10 @@ export default function AppHeader({ surface }: { surface: OperatorSurface }) {
           <Link title="Website Builder" aria-label="Website Builder" href="/website-builder" className={navLink(surface === "website-builder")}>
             <Globe className="h-4 w-4 shrink-0" />
             <span className="hidden 2xl:inline">Website Builder</span>
+          </Link>
+          <Link title="Content Studio" aria-label="Content Studio" href="/content" className={navLink(surface === "content")}>
+            <Newspaper className="h-4 w-4 shrink-0" />
+            <span className="hidden 2xl:inline">Content</span>
           </Link>
           <Link title="Command Center" aria-label="Command Center" href="/pos-command-center" className={navLink(surface === "command-center")}>
             <LayoutDashboard className="h-4 w-4 shrink-0" />

@@ -11,6 +11,8 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, getQueryFn, queryClient } from "@/lib/queryClient";
+import { shrink } from "@/lib/shrink-image";
+import { SECTIONS } from "@shared/site";
 import { BLOCK_TYPES, newBlock, seoScore, type PageBlock, type SeoSettings, type SignupSettings } from "@shared/storefront-extras";
 
 interface Props {
@@ -20,21 +22,6 @@ interface Props {
   onPublish: () => void;
   publishing: boolean;
   facts: { name: string; city?: string | null; phone?: string | null; pricePerLb: number };
-}
-
-/** Shrink a photo in the browser so uploads stay small. */
-async function shrink(file: File): Promise<string> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 1400 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  for (const quality of [0.82, 0.65, 0.5, 0.35]) {
-    const url = canvas.toDataURL("image/jpeg", quality);
-    if (url.length < 500_000) return url;
-  }
-  throw new Error("That picture is too detailed. Try a smaller one.");
 }
 
 function BlockEditor({ block, onChange, onRemove, upload }: { block: PageBlock; onChange: (b: PageBlock) => void; onRemove: () => void; upload: (f: File) => Promise<string | null> }) {
@@ -55,6 +42,35 @@ function BlockEditor({ block, onChange, onRemove, upload }: { block: PageBlock; 
       </div>
       <Input value={block.title} maxLength={90} placeholder="Heading" onChange={(e) => onChange({ ...block, title: e.target.value })} />
       <Textarea value={block.body} maxLength={1500} rows={3} placeholder="Text" onChange={(e) => onChange({ ...block, body: e.target.value })} />
+      <label className="flex flex-wrap items-center gap-2 text-sm">
+        Show it
+        <select
+          className="h-9 rounded-md border bg-background px-2"
+          aria-label={`Where the ${label} block shows`}
+          value={block.place}
+          onChange={(e) => onChange({ ...block, place: e.target.value as PageBlock["place"] })}
+        >
+          <option value="">with my other blocks</option>
+          <option value="top">at the very top</option>
+          {SECTIONS.filter((x) => x.id !== "custom").map((x) => (
+            <option key={x.id} value={x.id}>
+              after {x.label}
+            </option>
+          ))}
+        </select>
+        {block.type === "image" && (
+          <select
+            className="h-9 rounded-md border bg-background px-2"
+            aria-label="Picture layout"
+            value={block.layout}
+            onChange={(e) => onChange({ ...block, layout: e.target.value as PageBlock["layout"] })}
+          >
+            <option value="wide">full width</option>
+            <option value="left">picture on the left</option>
+            <option value="right">picture on the right</option>
+          </select>
+        )}
+      </label>
       {(block.type === "features" || quotes) && (
         <div className="space-y-2">
           {quotes && <p className="text-xs text-amber-300">Use only words real customers gave you, with their permission. Made-up reviews break FTC rules.</p>}
@@ -74,16 +90,30 @@ function BlockEditor({ block, onChange, onRemove, upload }: { block: PageBlock; 
           )}
         </div>
       )}
-      {block.type === "gallery" && (
-        <div className="flex flex-wrap gap-2">
-          {block.images.map((src) => (
-            <button key={src} type="button" className="relative" aria-label="Remove picture" onClick={() => onChange({ ...block, images: block.images.filter((s) => s !== src) })}>
-              <img src={src} alt="" className="h-20 w-20 rounded object-cover" />
-              <Trash2 className="absolute right-1 top-1 h-4 w-4 rounded bg-card" />
-            </button>
+      {(block.type === "gallery" || block.type === "image") && (
+        <div className="space-y-2">
+          {block.images.map((src, at) => (
+            <div key={src} className="flex items-center gap-2">
+              <img src={src} alt="" className="h-16 w-16 rounded object-cover" />
+              <Input
+                value={block.imageAlts?.[at] || ""}
+                maxLength={160}
+                placeholder="Alt text: say what is in the picture"
+                aria-label={`Alt text for picture ${at + 1}`}
+                onChange={(e) => onChange({ ...block, imageAlts: block.images.map((_, i) => (i === at ? e.target.value : block.imageAlts?.[i] || "")) })}
+              />
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label="Remove picture"
+                onClick={() => onChange({ ...block, images: block.images.filter((_, i) => i !== at), imageAlts: (block.imageAlts || []).filter((_, i) => i !== at) })}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
           ))}
-          {block.images.length < 8 && (
-            <label className="flex h-20 w-20 cursor-pointer items-center justify-center rounded border border-dashed">
+          {block.images.length < (block.type === "image" ? 1 : 8) && (
+            <label className="flex h-16 w-16 cursor-pointer items-center justify-center rounded border border-dashed">
               <ImagePlus className="h-5 w-5" />
               <input
                 type="file"
