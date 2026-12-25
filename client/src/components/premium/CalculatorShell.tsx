@@ -749,7 +749,7 @@ function InsightsPanel({
                       transition={{ duration: 0.6, ease: "easeOut", delay: 0.2 }}
                       className={cn(
                         "absolute left-0 top-0 h-full rounded-full",
-                        isAboveAvg ? "bg-emerald-500" : "bg-[#C8A661]"
+                        isAboveAvg ? "bg-emerald-500" : "bg-[#D97706]"
                       )}
                     />
                     <div

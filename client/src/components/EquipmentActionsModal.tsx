@@ -223,10 +223,10 @@ export function EquipmentActionsModal({ equipment, propertyId, open, onOpenChang
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto bg-secondary border-white/10 text-white">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto bg-[#1d3f63] border-white/10 text-white">
         <DialogHeader>
           <DialogTitle className="text-white flex items-center gap-2">
-            <Wrench className="h-4 w-4 text-accent" />
+            <Wrench className="h-4 w-4 text-[#17b3a6]" />
             {equipment.brand} {equipment.model || ""}
           </DialogTitle>
           <DialogDescription className="text-white/50 flex items-center gap-3 flex-wrap">
@@ -238,7 +238,7 @@ export function EquipmentActionsModal({ equipment, propertyId, open, onOpenChang
         </DialogHeader>
 
         <Tabs value={tab} onValueChange={(v) => setTab(v as "diagnose" | "appraise")} className="mt-2">
-          <TabsList className="bg-card/[0.04] border border-white/10">
+          <TabsList className="bg-white/[0.04] border border-white/10">
             <TabsTrigger value="diagnose" data-testid="tab-diagnose">
               <Stethoscope className="h-3 w-3 mr-1" /> Diagnose
             </TabsTrigger>
@@ -248,8 +248,8 @@ export function EquipmentActionsModal({ equipment, propertyId, open, onOpenChang
           </TabsList>
 
           <TabsContent value="diagnose" className="space-y-3 mt-4">
-            <div className="bg-card/[0.03] rounded-lg p-3 border border-white/[0.06] text-xs text-white/60">
-              <Sparkles className="h-3 w-3 text-accent inline mr-1" />
+            <div className="bg-white/[0.03] rounded-lg p-3 border border-white/[0.06] text-xs text-white/60">
+              <Sparkles className="h-3 w-3 text-[#17b3a6] inline mr-1" />
               Pre-loaded with this machine's brand, type, and age. Add an error code or symptom for a focused diagnosis.
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -260,7 +260,7 @@ export function EquipmentActionsModal({ equipment, propertyId, open, onOpenChang
                   placeholder="e.g. E-21, F02"
                   value={errorCode}
                   onChange={(e) => setErrorCode(e.target.value)}
-                  className="bg-card/[0.04] border-white/10 text-white"
+                  className="bg-white/[0.04] border-white/10 text-white"
                   data-testid="input-error-code"
                 />
               </div>
@@ -268,7 +268,7 @@ export function EquipmentActionsModal({ equipment, propertyId, open, onOpenChang
                 <Button
                   onClick={() => diagnoseMutation.mutate()}
                   disabled={diagnoseMutation.isPending}
-                  style={{ backgroundColor: "#B87333", color: "#0b0c0e" }}
+                  style={{ backgroundColor: "#17b3a6", color: "#ffffff" }}
                   className="w-full"
                   data-testid="button-run-diagnose"
                 >
@@ -287,16 +287,16 @@ export function EquipmentActionsModal({ equipment, propertyId, open, onOpenChang
                 placeholder="e.g. drum not spinning, water leaking from door, no heat in dryer"
                 value={symptom}
                 onChange={(e) => setSymptom(e.target.value)}
-                className="bg-card/[0.04] border-white/10 text-white resize-none"
+                className="bg-white/[0.04] border-white/10 text-white resize-none"
                 rows={2}
                 data-testid="input-symptom"
               />
             </div>
 
             {diagnoseResult?.knowledge && (
-              <div className="bg-card/[0.03] rounded-lg p-4 border border-white/[0.06] space-y-3" data-testid="diagnose-result">
+              <div className="bg-white/[0.03] rounded-lg p-4 border border-white/[0.06] space-y-3" data-testid="diagnose-result">
                 {diagnoseResult.cached && (
-                  <Badge className="no-default-hover-elevate no-default-active-elevate text-[10px] border-0 bg-accent/15 text-accent">
+                  <Badge className="no-default-hover-elevate no-default-active-elevate text-[10px] border-0 bg-[#17b3a6]/15 text-[#17b3a6]">
                     Cached · free lookup
                   </Badge>
                 )}
@@ -350,7 +350,7 @@ export function EquipmentActionsModal({ equipment, propertyId, open, onOpenChang
                     onClick={() => logAsRepairMutation.mutate()}
                     disabled={logAsRepairMutation.isPending}
                     variant="outline"
-                    className="w-full border-accent/30 text-accent"
+                    className="w-full border-[#17b3a6]/30 text-[#17b3a6]"
                     data-testid="button-log-as-repair"
                   >
                     {logAsRepairMutation.isPending ? (
@@ -364,18 +364,18 @@ export function EquipmentActionsModal({ equipment, propertyId, open, onOpenChang
             )}
 
             {diagnoseResult && !diagnoseResult.success && diagnoseResult.upgradeRequired && (
-              <div className="bg-accent/10 border border-accent/30 rounded-lg p-3 text-xs text-white/80">
+              <div className="bg-[#17b3a6]/10 border border-[#17b3a6]/30 rounded-lg p-3 text-xs text-white/80">
                 {diagnoseResult.error}
                 {diagnoseResult.upgradeUrl && (
-                  <a href={diagnoseResult.upgradeUrl} className="ml-2 underline text-accent">Upgrade</a>
+                  <a href={diagnoseResult.upgradeUrl} className="ml-2 underline text-[#17b3a6]">Upgrade</a>
                 )}
               </div>
             )}
           </TabsContent>
 
           <TabsContent value="appraise" className="space-y-3 mt-4">
-            <div className="bg-card/[0.03] rounded-lg p-3 border border-white/[0.06] text-xs text-white/60">
-              <Sparkles className="h-3 w-3 text-accent inline mr-1" />
+            <div className="bg-white/[0.03] rounded-lg p-3 border border-white/[0.06] text-xs text-white/60">
+              <Sparkles className="h-3 w-3 text-[#17b3a6] inline mr-1" />
               Upload a photo of the machine. We'll use the brand and purchase year already on file to estimate current market value.
             </div>
 
@@ -414,7 +414,7 @@ export function EquipmentActionsModal({ equipment, propertyId, open, onOpenChang
                   <Button
                     onClick={() => appraiseMutation.mutate()}
                     disabled={appraiseMutation.isPending}
-                    style={{ backgroundColor: "#B87333", color: "#0b0c0e" }}
+                    style={{ backgroundColor: "#17b3a6", color: "#ffffff" }}
                     className="flex-1"
                     data-testid="button-run-appraise"
                   >
@@ -429,17 +429,17 @@ export function EquipmentActionsModal({ equipment, propertyId, open, onOpenChang
             )}
 
             {appraiseResult?.data && (
-              <div className="bg-card/[0.03] rounded-lg p-4 border border-white/[0.06] space-y-3" data-testid="appraise-result">
+              <div className="bg-white/[0.03] rounded-lg p-4 border border-white/[0.06] space-y-3" data-testid="appraise-result">
                 <div className="flex items-baseline justify-between">
                   <p className="text-xs font-bold text-white/40 uppercase tracking-wider">Estimated Current Value</p>
                   {appraiseResult.data.confidence && (
-                    <Badge className="no-default-hover-elevate no-default-active-elevate text-[10px] border-0 bg-accent/15 text-accent">
+                    <Badge className="no-default-hover-elevate no-default-active-elevate text-[10px] border-0 bg-[#17b3a6]/15 text-[#17b3a6]">
                       {appraiseResult.data.confidence} confidence
                     </Badge>
                   )}
                 </div>
                 {appraiseResult.data.estimatedCurrentValue != null && (
-                  <p className="text-3xl font-bold text-accent">${appraiseResult.data.estimatedCurrentValue.toLocaleString()}</p>
+                  <p className="text-3xl font-bold text-[#17b3a6]">${appraiseResult.data.estimatedCurrentValue.toLocaleString()}</p>
                 )}
                 {appraiseResult.data.estimatedRange && (
                   <p className="text-xs text-white/50">
@@ -459,15 +459,15 @@ export function EquipmentActionsModal({ equipment, propertyId, open, onOpenChang
                   </div>
                 )}
                 {appraiseResult.data.recommendedAction && (
-                  <div className="bg-accent/[0.06] border border-accent/15 rounded p-2">
-                    <p className="text-xs text-accent">{appraiseResult.data.recommendedAction}</p>
+                  <div className="bg-[#17b3a6]/[0.06] border border-[#17b3a6]/15 rounded p-2">
+                    <p className="text-xs text-[#17b3a6]">{appraiseResult.data.recommendedAction}</p>
                   </div>
                 )}
                 <Button
                   onClick={() => saveAppraisalMutation.mutate()}
                   disabled={saveAppraisalMutation.isPending}
                   variant="outline"
-                  className="w-full border-accent/30 text-accent"
+                  className="w-full border-[#17b3a6]/30 text-[#17b3a6]"
                   data-testid="button-save-appraisal"
                 >
                   {saveAppraisalMutation.isPending ? (

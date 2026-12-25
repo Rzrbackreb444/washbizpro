@@ -54,8 +54,8 @@ const PremiumCard = forwardRef<HTMLDivElement, PremiumCardProps>(
     };
 
     const gradientAccentStyles = {
-      top: "before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-gradient-to-r before:from-accent before:via-accent/80 before:to-[#C8A661]",
-      left: "before:absolute before:top-0 before:bottom-0 before:left-0 before:w-1 before:bg-gradient-to-b before:from-accent before:via-accent/80 before:to-[#C8A661]",
+      top: "before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-gradient-to-r before:from-accent before:via-accent/80 before:to-[#D97706]",
+      left: "before:absolute before:top-0 before:bottom-0 before:left-0 before:w-1 before:bg-gradient-to-b before:from-accent before:via-accent/80 before:to-[#D97706]",
       none: "",
     };
 

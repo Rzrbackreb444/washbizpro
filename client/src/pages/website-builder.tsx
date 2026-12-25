@@ -123,7 +123,7 @@ export default function WebsiteBuilderPage() {
 
   if (isLoading || !activeConfig) {
     return (
-      <div className="min-h-screen bg-background">
+      <div className="min-h-screen bg-slate-50">
         <AppHeader surface="website-builder" />
         <div className="max-w-7xl mx-auto p-6 text-sm text-muted-foreground">
           Loading 7-Archetype Website Studio…
@@ -139,7 +139,7 @@ export default function WebsiteBuilderPage() {
     }));
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-slate-50">
       <Helmet>
         <title>Website Builder &amp; AI SEO Studio | WashBizPro</title>
       </Helmet>
@@ -148,7 +148,7 @@ export default function WebsiteBuilderPage() {
       <div className="max-w-[1600px] mx-auto px-4 py-6 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-foreground">
+            <h1 className="text-2xl font-bold text-[#1d3f63]">
               7-Archetype Website Builder &amp; AI Search Studio
             </h1>
             <p className="text-sm text-muted-foreground">
@@ -173,7 +173,7 @@ export default function WebsiteBuilderPage() {
               size="sm"
               onClick={() => saveMutation.mutate()}
               disabled={saveMutation.isPending}
-              className="bg-accent hover:bg-accent/90 text-accent-foreground"
+              className="bg-[#0e8f84] hover:bg-[#0b7a70] text-white"
             >
               <Save className="h-4 w-4 mr-1.5" />
               {saveMutation.isPending ? "Publishing…" : "Save & Publish"}
@@ -229,12 +229,12 @@ export default function WebsiteBuilderPage() {
                           onClick={() => setDraft({ ...activeConfig, archetypeId: tpl.id })}
                           className={`w-full text-left p-2.5 rounded-lg border transition ${
                             active
-                              ? "border-accent bg-accent/10"
-                              : "border-border hover:bg-muted/50"
+                              ? "border-[#0e8f84] bg-[#0e8f84]/10"
+                              : "border-slate-200 hover:bg-slate-50"
                           }`}
                         >
                           <div className="flex items-center justify-between">
-                            <span className="text-xs font-semibold text-foreground">{tpl.name}</span>
+                            <span className="text-xs font-semibold text-slate-900">{tpl.name}</span>
                             <Badge variant="outline" className="text-[10px]">
                               {tpl.tag}
                             </Badge>
@@ -416,9 +416,9 @@ export default function WebsiteBuilderPage() {
 
               {/* LIVE PREVIEW */}
               <div className="lg:col-span-8 space-y-3">
-                <div className="bg-card border rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                <div className="bg-white border rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-medium text-slate-600">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                     Live POS Price Sync: <strong>${rateLb}/lb</strong> ({minLb} lb min)
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -459,11 +459,11 @@ export default function WebsiteBuilderPage() {
 
                 <div className="flex justify-center">
                   <div
-                    className={`bg-card border border-border rounded-xl shadow-sm overflow-hidden transition-all ${
+                    className={`bg-white border border-slate-300 rounded-xl shadow-sm overflow-hidden transition-all ${
                       viewport === "mobile" ? "w-[390px]" : "w-full"
                     }`}
                   >
-                    <div className="bg-muted border-b px-3 py-1.5 flex items-center justify-between text-xs font-mono text-muted-foreground">
+                    <div className="bg-slate-100 border-b px-3 py-1.5 flex items-center justify-between text-xs font-mono text-slate-600">
                       <span>{publicPath}</span>
                       <span>{activeTpl?.name}</span>
                     </div>
@@ -482,7 +482,7 @@ export default function WebsiteBuilderPage() {
                     <div className="p-6 space-y-6">
                       <div className="flex items-center justify-between border-b pb-3">
                         <div>
-                          <div className="font-bold text-base text-foreground">
+                          <div className="font-bold text-base text-slate-900">
                             {cfgData?.storeName || "Your Laundromat"}
                           </div>
                           <div className="text-xs text-muted-foreground">{cfgData?.address}</div>
@@ -498,17 +498,17 @@ export default function WebsiteBuilderPage() {
                       </div>
 
                       {activeTpl && (
-                        <div className="rounded-xl border bg-background/70 p-6 space-y-3">
+                        <div className="rounded-xl border bg-slate-50/70 p-6 space-y-3">
                           <span
                             style={{ backgroundColor: activeConfig.accentColor }}
                             className="inline-block text-white text-[11px] font-semibold px-2.5 py-0.5 rounded-full"
                           >
                             {activeTpl.badge[previewLang]}
                           </span>
-                          <h2 className="text-2xl font-extrabold text-foreground">
+                          <h2 className="text-2xl font-extrabold text-slate-900">
                             {activeTpl.heroTitle[previewLang]}
                           </h2>
-                          <p className="text-sm text-muted-foreground max-w-2xl">
+                          <p className="text-sm text-slate-600 max-w-2xl">
                             {activeTpl.heroSubtitle[previewLang]}
                           </p>
                           <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -518,7 +518,7 @@ export default function WebsiteBuilderPage() {
                             >
                               {activeTpl.primaryCta[previewLang]}
                             </span>
-                            <span className="text-xs text-muted-foreground">
+                            <span className="text-xs text-slate-600">
                               Max Washer: <strong>{activeConfig.maxWasherCapacityLbs} lb</strong> · Last Wash:{" "}
                               <strong>{activeConfig.lastWashCutoff}</strong>
                             </span>
@@ -528,26 +528,26 @@ export default function WebsiteBuilderPage() {
 
                       <div className="grid sm:grid-cols-2 gap-3 text-xs">
                         {activeConfig.modules?.zipChecker && (
-                          <div className="border rounded-lg p-3.5 bg-card">
-                            <div className="font-semibold text-foreground">ZIP Polygon Route Checker</div>
+                          <div className="border rounded-lg p-3.5 bg-white">
+                            <div className="font-semibold text-slate-900">ZIP Polygon Route Checker</div>
                             <p className="text-muted-foreground mt-1">
                               Active In-House ZIPs: <span className="font-mono">{zipsInput || "None"}</span> (auto-falls back to Uber Direct / DoorDash Drive outside route).
                             </p>
                           </div>
                         )}
                         {activeConfig.modules?.otpTracker && (
-                          <div className="border rounded-lg p-3.5 bg-emerald-500/10 border-emerald-500/30">
-                            <div className="font-semibold text-emerald-300">
+                          <div className="border rounded-lg p-3.5 bg-emerald-50/60 border-emerald-200">
+                            <div className="font-semibold text-emerald-950">
                               6-Digit SMS-OTP No-Login Tracker
                             </div>
-                            <p className="text-emerald-300 mt-1">
+                            <p className="text-emerald-800 mt-1">
                               Customers verify by phone + 6-digit SMS code to view live order weight &amp; Kanban stage.
                             </p>
                           </div>
                         )}
                         {activeConfig.modules?.loadEstimator && (
-                          <div className="border rounded-lg p-3.5 bg-card">
-                            <div className="font-semibold text-foreground">
+                          <div className="border rounded-lg p-3.5 bg-white">
+                            <div className="font-semibold text-slate-900">
                               Interactive Load Estimator &amp; Checkout
                             </div>
                             <p className="text-muted-foreground mt-1">
@@ -556,8 +556,8 @@ export default function WebsiteBuilderPage() {
                           </div>
                         )}
                         {activeConfig.modules?.b2bQuoteForm && (
-                          <div className="border rounded-lg p-3.5 bg-card">
-                            <div className="font-semibold text-foreground">
+                          <div className="border rounded-lg p-3.5 bg-white">
+                            <div className="font-semibold text-slate-900">
                               Commercial B2B Net-15 / Net-30 Intake
                             </div>
                             <p className="text-muted-foreground mt-1">
@@ -584,7 +584,7 @@ export default function WebsiteBuilderPage() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <pre className="bg-secondary text-emerald-300 p-4 rounded-lg text-xs font-mono overflow-x-auto whitespace-pre-wrap">
+                  <pre className="bg-slate-950 text-emerald-300 p-4 rounded-lg text-xs font-mono overflow-x-auto whitespace-pre-wrap">
                     {cfgData?.llmSummary}
                   </pre>
                 </CardContent>
@@ -600,7 +600,7 @@ export default function WebsiteBuilderPage() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <pre className="bg-secondary text-sky-300 p-4 rounded-lg text-xs font-mono overflow-x-auto">
+                  <pre className="bg-slate-900 text-sky-300 p-4 rounded-lg text-xs font-mono overflow-x-auto">
                     {JSON.stringify(cfgData?.schemas, null, 2)}
                   </pre>
                 </CardContent>
@@ -630,7 +630,7 @@ export default function WebsiteBuilderPage() {
                         className="py-3.5 flex flex-wrap items-center justify-between gap-3"
                       >
                         <div>
-                          <div className="font-semibold text-sm text-foreground">
+                          <div className="font-semibold text-sm text-slate-900">
                             {lead.businessName}{" "}
                             <Badge variant="outline" className="ml-1">
                               {lead.industry}
@@ -642,7 +642,7 @@ export default function WebsiteBuilderPage() {
                             <span className="uppercase">{lead.billingPreference.replace("_", "-")}</span>
                           </div>
                           {lead.notes && (
-                            <div className="text-xs text-muted-foreground mt-1">{lead.notes}</div>
+                            <div className="text-xs text-slate-600 mt-1">{lead.notes}</div>
                           )}
                         </div>
                         <div>
@@ -653,7 +653,7 @@ export default function WebsiteBuilderPage() {
                               size="sm"
                               onClick={() => convertLeadMutation.mutate(lead.id)}
                               disabled={convertLeadMutation.isPending}
-                              className="bg-accent hover:bg-accent/90 text-accent-foreground"
+                              className="bg-[#0e8f84] hover:bg-[#0b7a70] text-white"
                             >
                               Convert to Net Account
                             </Button>
@@ -732,15 +732,15 @@ export default function WebsiteBuilderPage() {
               <CardContent>
                 <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {(segData?.segments || []).map((seg: any) => (
-                    <div key={seg.id} className="border rounded-xl p-4 bg-card space-y-2">
+                    <div key={seg.id} className="border rounded-xl p-4 bg-white space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-muted-foreground">{seg.name}</span>
+                        <span className="text-xs font-semibold text-slate-700">{seg.name}</span>
                         <Badge variant="secondary">{seg.count} customers</Badge>
                       </div>
                       <div className="text-xs text-muted-foreground">
-                        Suggested Offer: <strong className="text-foreground">{seg.suggestedOffer}</strong>
+                        Suggested Offer: <strong className="text-slate-900">{seg.suggestedOffer}</strong>
                       </div>
-                      <div className="text-xs text-emerald-300 font-medium">
+                      <div className="text-xs text-emerald-700 font-medium">
                         Est. Campaign Recovery: ${seg.estimatedRecoveryValue}
                       </div>
                     </div>
@@ -761,17 +761,17 @@ export default function WebsiteBuilderPage() {
               Place at your folding counter and washers so walk-in customers bookmark no-login SMS tracking and double-opt-in to rewards.
             </DialogDescription>
           </DialogHeader>
-          <div className="border-2 border-dashed border-border rounded-xl p-6 text-center space-y-3 bg-card">
-            <div className="text-xs font-bold uppercase tracking-wider text-accent">
+          <div className="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center space-y-3 bg-white">
+            <div className="text-xs font-bold uppercase tracking-wider text-[#0e8f84]">
               {cfgData?.storeName}
             </div>
-            <div className="text-xl font-extrabold text-foreground">
+            <div className="text-xl font-extrabold text-slate-900">
               Track Your Laundry &amp; Get 15% Off
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-slate-600">
               Visit our live portal - no app download or password needed:
             </p>
-            <div className="font-mono text-sm font-bold bg-muted py-2 px-3 rounded">
+            <div className="font-mono text-sm font-bold bg-slate-100 py-2 px-3 rounded">
               {window.location.origin}
               {publicPath}
             </div>
@@ -790,7 +790,7 @@ export default function WebsiteBuilderPage() {
               <Button
                 size="sm"
                 onClick={() => window.print()}
-                className="bg-secondary text-white"
+                className="bg-[#1d3f63] text-white"
               >
                 Print Counter Sign
               </Button>

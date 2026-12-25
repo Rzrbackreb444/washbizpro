@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import AppHeader from "@/components/AppHeader";
-import { IndustrialHeader } from "@/components/industrial/IndustrialHeader";
+import { PageHeader } from "@/components/shell/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -211,7 +211,7 @@ function Timeclock({ store }: { store: string }) {
                     <td className="py-1">
                       {p.staffName}
                       {(p.openShifts > 0 || p.shiftsMissingRate > 0) && (
-                        <span className="block text-xs text-amber-300">
+                        <span className="block text-xs text-amber-700">
                           {p.openShifts > 0 && "Still clocked in (not counted). "}
                           {p.shiftsMissingRate > 0 && "A shift has no rate."}
                         </span>
@@ -236,7 +236,7 @@ function Timeclock({ store }: { store: string }) {
 
       <div className="space-y-2">
         {(data.data?.entries || []).map((e: any) => (
-          <div key={e.id} className="bg-card border rounded-lg p-3 flex flex-wrap items-center gap-2 text-sm">
+          <div key={e.id} className="bg-white border rounded-lg p-3 flex flex-wrap items-center gap-2 text-sm">
             <span className="font-semibold">{e.staffName}</span>
             <span className="text-muted-foreground">
               {time(e.clockIn)} to {e.clockOut ? time(e.clockOut) : "now"}
@@ -293,7 +293,7 @@ function Transfers({ store, stores }: { store: string; stores: any[] }) {
       ) : (
         <Card>
           <CardContent className="pt-4 space-y-3">
-            <select className="border rounded-md px-3 h-10 text-sm bg-card" value={plant} onChange={(e) => setPlant(e.target.value)} aria-label="Plant">
+            <select className="border rounded-md px-3 h-10 text-sm bg-white" value={plant} onChange={(e) => setPlant(e.target.value)} aria-label="Plant">
               <option value="">Send to which plant?</option>
               {others.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -326,7 +326,7 @@ function Transfers({ store, stores }: { store: string; stores: any[] }) {
       )}
       <Problem error={list.error} />
       {(list.data?.transfers || []).map((t: any) => (
-        <div key={t.id} className="bg-card border rounded-lg p-3 flex flex-wrap items-center gap-2 text-sm">
+        <div key={t.id} className="bg-white border rounded-lg p-3 flex flex-wrap items-center gap-2 text-sm">
           <span className="font-semibold">{t.code}</span>
           <span>
             {t.origin} to {t.plant}
@@ -407,10 +407,10 @@ function Integrations({ store }: { store: string }) {
       <Problem error={data.error} />
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {(data.data?.integrations || []).map((i: any) => (
-          <div key={i.name} className="bg-card border rounded-lg p-3 text-sm">
+          <div key={i.name} className="bg-white border rounded-lg p-3 text-sm">
             <p className="font-semibold">{i.name}</p>
             <p className="text-muted-foreground">{i.does}</p>
-            <p className={i.configured ? "text-emerald-300" : "text-amber-300"}>{i.configured ? "Set up" : `Needs ${i.needs.join(", ")}`}</p>
+            <p className={i.configured ? "text-emerald-700" : "text-amber-700"}>{i.configured ? "Set up" : `Needs ${i.needs.join(", ")}`}</p>
           </div>
         ))}
       </div>
@@ -426,13 +426,13 @@ export default function OperationsHubPage() {
   const list = stores.data?.stores || [];
   const store = picked || list[0]?.id || "";
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-slate-50">
       <AppHeader surface="ops" />
       <main className="max-w-[1200px] mx-auto px-4 py-5 space-y-4">
-        <IndustrialHeader eyebrow="Floor and staff" title="Operations" />
+        <PageHeader eyebrow="Floor and staff" title="Operations" />
         <div className="flex flex-wrap items-center gap-3">
                     {list.length > 1 && (
-            <select className="border rounded-md px-3 h-10 text-sm bg-card" value={store} onChange={(e) => setPicked(e.target.value)} aria-label="Store">
+            <select className="border rounded-md px-3 h-10 text-sm bg-white" value={store} onChange={(e) => setPicked(e.target.value)} aria-label="Store">
               {list.map((s: any) => (
                 <option key={s.id} value={s.id}>
                   {s.name}

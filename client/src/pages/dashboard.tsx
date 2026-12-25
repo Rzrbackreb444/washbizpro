@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import AppHeader from "@/components/AppHeader";
 import StoreAssistant from "@/components/StoreAssistant";
-import { IndustrialHeader } from "@/components/industrial/IndustrialHeader";
+import { PageHeader } from "@/components/shell/PageHeader";
 import { MetricCard } from "@/components/premium/MetricCard";
 import { DashboardSkeleton } from "@/components/premium/skeletons";
 import { Button } from "@/components/ui/button";
@@ -80,7 +80,7 @@ const WIDGETS: Widget[] = [
 
 const DEFAULT_LAYOUT = ["revenue", "orders", "averageTicket", "readyOrders", "chartRevenue", "chartOrders", "pounds", "newCustomers", "machinesDown", "clockedIn"];
 const LAYOUT_KEY = "wbp-dashboard-layout";
-const COPPER = "hsl(29 57% 52%)";
+const TEAL = "#17b3a6";
 
 function loadLayout(): string[] {
   try {
@@ -135,22 +135,22 @@ function ChartTile({ widget, series }: { widget: Widget; series: DashboardData["
               <CartesianGrid stroke="hsl(213 11% 18%)" vertical={false} />
               <XAxis dataKey="label" tick={axis} tickLine={false} axisLine={false} minTickGap={24} />
               <YAxis tick={axis} tickLine={false} axisLine={false} allowDecimals={false} width={40} />
-              <Tooltip contentStyle={{ background: "#111418", border: "1px solid #2A2F35" }} cursor={{ fill: "#ffffff10" }} />
-              <Bar dataKey="orders" name="Orders" fill={COPPER} radius={[3, 3, 0, 0]} />
+              <Tooltip contentStyle={{ background: "#12293f", border: "1px solid rgba(23,179,166,0.45)" }} cursor={{ fill: "#ffffff10" }} />
+              <Bar dataKey="orders" name="Orders" fill={TEAL} radius={[3, 3, 0, 0]} />
             </BarChart>
           ) : (
             <AreaChart data={data}>
               <defs>
                 <linearGradient id={`fill-${key}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={COPPER} stopOpacity={0.5} />
-                  <stop offset="100%" stopColor={COPPER} stopOpacity={0} />
+                  <stop offset="0%" stopColor={TEAL} stopOpacity={0.5} />
+                  <stop offset="100%" stopColor={TEAL} stopOpacity={0} />
                 </linearGradient>
               </defs>
               <CartesianGrid stroke="hsl(213 11% 18%)" vertical={false} />
               <XAxis dataKey="label" tick={axis} tickLine={false} axisLine={false} minTickGap={24} />
               <YAxis tick={axis} tickLine={false} axisLine={false} width={48} />
-              <Tooltip contentStyle={{ background: "#111418", border: "1px solid #2A2F35" }} formatter={(v: number) => format(v)} />
-              <Area type="monotone" dataKey={key} name={widget.title} stroke={COPPER} strokeWidth={2} fill={`url(#fill-${key})`} />
+              <Tooltip contentStyle={{ background: "#12293f", border: "1px solid rgba(23,179,166,0.45)" }} formatter={(v: number) => format(v)} />
+              <Area type="monotone" dataKey={key} name={widget.title} stroke={TEAL} strokeWidth={2} fill={`url(#fill-${key})`} />
             </AreaChart>
           )}
         </ResponsiveContainer>
@@ -241,13 +241,13 @@ export default function DashboardPage() {
   return (
     <div className="min-h-screen">
       <AppHeader surface="dashboard" />
-      <div className="industrial min-h-screen bg-background">
+      <div className="min-h-screen bg-background">
       <main className="mx-auto max-w-7xl space-y-5 p-4 pb-24 sm:p-6">
-        <IndustrialHeader
+        <PageHeader
           eyebrow="Owner dashboard"
           title={storeName || "Your store"}
           subtitle="Live numbers from your own orders, machines and staff."
-          badges={[{ label: `${shortDay(range.from)} to ${shortDay(range.to)}`, tone: "copper" }]}
+          badges={[{ label: `${shortDay(range.from)} to ${shortDay(range.to)}`, tone: "teal" }]}
         />
 
         <div className="flex flex-wrap items-center gap-2">
@@ -352,7 +352,7 @@ export default function DashboardPage() {
       </main>
 
       <Dialog open={libraryOpen} onOpenChange={setLibraryOpen}>
-        <DialogContent className="industrial max-h-[80vh] overflow-y-auto bg-card">
+        <DialogContent className="max-h-[80vh] overflow-y-auto bg-card">
           <DialogHeader>
             <DialogTitle>Add a tile</DialogTitle>
             <DialogDescription>Tap a tile to put it on your dashboard.</DialogDescription>

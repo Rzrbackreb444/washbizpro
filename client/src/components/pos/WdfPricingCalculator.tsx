@@ -273,11 +273,11 @@ export default function WdfPricingCalculator({
 
   return (
     <Card className="bg-card border shadow-sm overflow-hidden" data-testid="wdf-pricing-calculator">
-      <div className="h-1 bg-accent" />
+      <div className="h-1 bg-[#17b3a6]" />
       <CardHeader className="pb-4">
         <CardTitle className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-lg bg-secondary flex items-center justify-center">
-            <Calculator className="h-5 w-5 text-accent" />
+          <div className="h-10 w-10 rounded-lg bg-[#1d3f63] flex items-center justify-center">
+            <Calculator className="h-5 w-5 text-[#17b3a6]" />
           </div>
           <div>
             <span className="text-lg font-bold text-foreground">Wash & Fold Pricing</span>
@@ -290,10 +290,10 @@ export default function WdfPricingCalculator({
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <Label className="text-sm font-medium flex items-center gap-2">
-              <Scale className="h-4 w-4 text-accent" />
+              <Scale className="h-4 w-4 text-[#17b3a6]" />
               Weight (lbs)
             </Label>
-            <Badge variant="outline" className="border-accent/40 text-accent">
+            <Badge variant="outline" className="border-[#17b3a6]/40 text-[#17b3a6]">
               {currentTier?.tierName} Rate
             </Badge>
           </div>
@@ -339,9 +339,9 @@ export default function WdfPricingCalculator({
                   key={tier.id}
                   className={`p-3 rounded-lg border transition-all ${
                     isActive 
-                      ? "border-accent bg-accent/5" 
+                      ? "border-[#17b3a6] bg-[#17b3a6]/5" 
                       : tierData 
-                        ? "border-green-500/30 bg-green-500/10 dark:bg-green-900/10" 
+                        ? "border-green-500/30 bg-green-50/50 dark:bg-green-900/10" 
                         : "border-border bg-muted/30"
                   }`}
                   data-testid={`pricing-tier-${tier.id}`}
@@ -349,7 +349,7 @@ export default function WdfPricingCalculator({
                   <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-2">
                       {tierData && tierData.poundsInTier > 0 && (
-                        <CheckCircle2 className="h-4 w-4 text-green-400" />
+                        <CheckCircle2 className="h-4 w-4 text-green-600" />
                       )}
                       <span className="font-medium text-sm">{tier.tierName}</span>
                       <span className="text-xs text-muted-foreground">
@@ -357,7 +357,7 @@ export default function WdfPricingCalculator({
                       </span>
                     </div>
                     <div className="text-right">
-                      <span className="font-bold text-accent">{formatCurrency(tier.pricePerPound)}</span>
+                      <span className="font-bold text-[#17b3a6]">{formatCurrency(tier.pricePerPound)}</span>
                       <span className="text-xs text-muted-foreground">/lb</span>
                     </div>
                   </div>
@@ -366,7 +366,7 @@ export default function WdfPricingCalculator({
                       <Progress value={Math.min(100, progressPct)} className="h-1.5" />
                       <div className="flex justify-between text-xs text-muted-foreground">
                         <span>{tierData.poundsInTier.toFixed(1)} lbs in tier</span>
-                        <span className="text-green-400 font-medium">{formatCurrency(tierData.tierCost)}</span>
+                        <span className="text-green-600 font-medium">{formatCurrency(tierData.tierCost)}</span>
                       </div>
                     </div>
                   )}
@@ -376,9 +376,9 @@ export default function WdfPricingCalculator({
           </div>
           
           {calculation.savings > 0 && (
-            <div className="flex items-center gap-2 p-2 rounded-lg bg-green-500/10 dark:bg-green-900/20 border border-green-500/30 dark:border-green-800">
-              <TrendingDown className="h-4 w-4 text-green-400" />
-              <span className="text-sm text-green-300 dark:text-green-400">
+            <div className="flex items-center gap-2 p-2 rounded-lg bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800">
+              <TrendingDown className="h-4 w-4 text-green-600" />
+              <span className="text-sm text-green-700 dark:text-green-400">
                 You save <strong>{formatCurrency(calculation.savings)}</strong> with bulk pricing
               </span>
             </div>
@@ -400,14 +400,14 @@ export default function WdfPricingCalculator({
                   onClick={() => setServiceType(service.id)}
                   className={`p-3 rounded-lg border text-left transition-all ${
                     isSelected 
-                      ? "border-accent bg-accent/10" 
+                      ? "border-[#17b3a6] bg-[#17b3a6]/10" 
                       : "border-border hover-elevate"
                   }`}
                   data-testid={`service-type-${service.id}`}
                 >
                   <div className="flex items-center gap-2 mb-1">
-                    <Icon className={`h-4 w-4 ${isSelected ? "text-accent" : "text-muted-foreground"}`} />
-                    <span className={`font-medium text-sm ${isSelected ? "text-accent" : ""}`}>
+                    <Icon className={`h-4 w-4 ${isSelected ? "text-[#17b3a6]" : "text-muted-foreground"}`} />
+                    <span className={`font-medium text-sm ${isSelected ? "text-[#17b3a6]" : ""}`}>
                       {service.name}
                     </span>
                   </div>
@@ -437,7 +437,7 @@ export default function WdfPricingCalculator({
                   key={addon.id}
                   className={`p-3 rounded-lg border cursor-pointer transition-all ${
                     isSelected 
-                      ? "border-accent bg-accent/5" 
+                      ? "border-[#17b3a6] bg-[#17b3a6]/5" 
                       : "border-border hover-elevate"
                   }`}
                   onClick={() => toggleAddon(addon.id)}
@@ -451,12 +451,12 @@ export default function WdfPricingCalculator({
                     />
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
-                        <Icon className={`h-4 w-4 ${isSelected ? "text-accent" : "text-muted-foreground"}`} />
+                        <Icon className={`h-4 w-4 ${isSelected ? "text-[#17b3a6]" : "text-muted-foreground"}`} />
                         <span className="font-medium text-sm">{addon.name}</span>
                       </div>
                       <p className="text-xs text-muted-foreground mt-0.5">{addon.description}</p>
                       <div className="mt-1">
-                        <span className="text-sm font-semibold text-accent">
+                        <span className="text-sm font-semibold text-[#17b3a6]">
                           {formatCurrency(addon.price)}
                           {addon.type === "per_pound" && "/lb"}
                           {addon.type === "per_item" && "/item"}
@@ -533,7 +533,7 @@ export default function WdfPricingCalculator({
             
             <div className="flex justify-between text-lg font-bold">
               <span>Total</span>
-              <span className="text-accent" data-testid="text-total-price">
+              <span className="text-[#17b3a6]" data-testid="text-total-price">
                 {formatCurrency(calculation.total)}
               </span>
             </div>
@@ -546,7 +546,7 @@ export default function WdfPricingCalculator({
 
         {onAddToCart && (
           <Button 
-            className="w-full bg-secondary hover:bg-secondary text-white"
+            className="w-full bg-[#1d3f63] hover:bg-[#1d3f63] text-white"
             onClick={() => onAddToCart(calculation)}
             data-testid="button-add-to-cart"
           >
