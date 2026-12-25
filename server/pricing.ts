@@ -36,6 +36,12 @@ export interface WdfPriceBreakdown {
   addOnsTotal: number;
   bulkyItemsTotal: number;
   deliveryFee: number;
+  /** Part of deliveryFee charged for miles beyond the store's free radius. */
+  distanceFee: number;
+  /** Order protection fee (0 when none was chosen or the store has it off). */
+  protectionFee: number;
+  /** Customer tip. Added after tax, never taxed, never discounted. */
+  tip: number;
   subtotal: number;
   discount: number;
   promoApplied: string | null;
@@ -83,6 +89,8 @@ export function calculateWdfPrice(config: {
   addOns?: string[];
   bulkyItems?: BulkyItemInput[];
   promoCode?: string | null;
+  /** Already-validated extras from shared/trust.ts. All default to 0. */
+  extras?: { distanceFee?: number; protectionFee?: number; tip?: number; freeDeliveryThreshold?: number };
   pricingConfig: any;
 }): WdfPriceBreakdown {
   const pricing = config.pricingConfig || {};
@@ -147,15 +155,24 @@ export function calculateWdfPrice(config: {
   }
 
   // Delivery fee
-  const deliveryFee = config.includeDelivery ? pickupDeliveryFee : 0;
+  // Distance fee only ever applies to an order that includes pickup/delivery.
+  const distanceFee = config.includeDelivery ? Math.max(0, numOr(config.extras?.distanceFee, 0)) : 0;
+  // "Free pickup over $X" waives the flat pickup fee, not miles past the free area.
+  const threshold = Math.max(0, numOr(config.extras?.freeDeliveryThreshold, 0));
+  const waived = threshold > 0 && basePrice + addOnsTotal + bulkyItemsTotal >= threshold;
+  const deliveryFee = config.includeDelivery ? (waived ? 0 : pickupDeliveryFee) + distanceFee : 0;
+  const protectionFee = Math.max(0, numOr(config.extras?.protectionFee, 0));
+  const tip = Math.max(0, numOr(config.extras?.tip, 0));
 
   // Subtotal (with bulky items), promo discount, then tax on what is left.
   // Respects 0% service tax states.
-  const subtotal = basePrice + addOnsTotal + bulkyItemsTotal + deliveryFee;
-  const { discount, promoApplied } = computePromoDiscount(subtotal, config.promoCode, pricing);
+  // A promo discounts the laundry, not the protection fee, and never the tip.
+  const laundrySubtotal = basePrice + addOnsTotal + bulkyItemsTotal + deliveryFee;
+  const { discount, promoApplied } = computePromoDiscount(laundrySubtotal, config.promoCode, pricing);
+  const subtotal = laundrySubtotal + protectionFee;
   const taxable = subtotal - discount;
   const taxAmount = taxable * (taxRate / 100);
-  const total = taxable + taxAmount;
+  const total = taxable + taxAmount + tip;
 
   return {
     weight: config.weight,
@@ -168,6 +185,9 @@ export function calculateWdfPrice(config: {
     addOnsTotal: round2(addOnsTotal),
     bulkyItemsTotal: round2(bulkyItemsTotal),
     deliveryFee: round2(deliveryFee),
+    distanceFee: round2(distanceFee),
+    protectionFee: round2(protectionFee),
+    tip: round2(tip),
     subtotal: round2(subtotal),
     discount,
     promoApplied,
@@ -256,7 +276,8 @@ export function applyMembershipBenefit(
   let benefitTotal = Math.round((coveredValue + memberDiscountAmount) * 100) / 100;
 
   // Never discount below zero: cap at what is left after the promo.
-  const maxBenefit = Math.max(0, price.subtotal - price.discount);
+  // The order protection fee is not laundry, so membership never covers it.
+  const maxBenefit = Math.max(0, price.subtotal - price.discount - (price.protectionFee || 0));
   if (benefitTotal > maxBenefit) {
     benefitTotal = maxBenefit;
     // Keep the parts summing to the capped total (discount absorbs the cap).
@@ -267,7 +288,8 @@ export function applyMembershipBenefit(
   const discount = Math.round((price.discount + benefitTotal) * 100) / 100;
   const taxable = Math.round((price.subtotal - discount) * 100) / 100;
   const taxAmount = Math.round(taxable * (price.taxRate / 100) * 100) / 100;
-  const total = Math.round((taxable + taxAmount) * 100) / 100;
+  // The tip sits outside tax and outside any member discount.
+  const total = Math.round((taxable + taxAmount + (price.tip || 0)) * 100) / 100;
 
   const benefit: MembershipBenefit = {
     planId: plan.id,

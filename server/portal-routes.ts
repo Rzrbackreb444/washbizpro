@@ -3,6 +3,9 @@ import { eq, and } from "drizzle-orm";
 import { db } from "./db";
 import { laundromats, posTransactions, posItems, householdAccounts } from "@shared/schema";
 import { calculateWdfPrice, resolvePricingConfig } from "./pricing";
+import { preparePortalExtras, publicTrust, storeTrustConfig } from "./trust-routes";
+import { takeAttempt, clientIp } from "./rate-limit";
+import { writeTrustDetails } from "@shared/trust";
 
 /**
  * Public customer portal API — the real backend for /laundry-order.
@@ -46,6 +49,8 @@ function publicStore(store: any) {
       serviceTiers: pricing.serviceTiers,
       addOns: pricing.addOns,
     },
+    // Order protection, tips and distance pricing, as the owner set them.
+    trust: publicTrust(storeTrustConfig(store)),
   };
 }
 
@@ -69,19 +74,33 @@ export function registerPortalRoutes(app: Express) {
     try {
       const { laundromatId, weight, serviceTier = "standard", addOns = [], includeDelivery = false } = req.body || {};
       if (!laundromatId) return res.status(400).json({ error: "laundromatId is required" });
+      // A quote with a pickup address can call the geocoder, so it is metered.
+      const wait = takeAttempt(`quote:${clientIp(req)}`, 120, 10 * 60 * 1000);
+      if (wait > 0) {
+        res.setHeader("Retry-After", String(wait));
+        return res.status(429).json({ error: "Too many requests. Please try again in a few minutes." });
+      }
       const store = await loadStore(laundromatId);
       if (!store) return res.status(404).json({ error: "Store not found" });
       const w = parseFloat(weight);
       if (!Number.isFinite(w) || w <= 0) return res.status(400).json({ error: "A valid weight is required" });
       if (!VALID_TIERS.includes(serviceTier)) return res.status(400).json({ error: "Unknown service tier" });
+      const prepared = await preparePortalExtras(store, req.body);
+      if (!prepared.ok) return res.status(prepared.status).json({ error: prepared.error });
       const breakdown = calculateWdfPrice({
         weight: w,
         serviceTier,
         includeDelivery: !!includeDelivery,
         addOns: Array.isArray(addOns) ? addOns : [],
+        extras: prepared.value.extras,
         pricingConfig: resolvePricingConfig(store),
       });
-      return res.json(breakdown);
+      return res.json({
+        ...breakdown,
+        protection: prepared.value.protection,
+        distance: prepared.value.distance,
+        distanceUnverified: prepared.value.distanceUnverified,
+      });
     } catch (error) {
       console.error("Portal quote failed:", error);
       return res.status(500).json({ error: "Failed to calculate quote" });
@@ -121,12 +140,16 @@ export function registerPortalRoutes(app: Express) {
         return res.status(400).json({ error: "Pickup address is required for delivery orders" });
       }
 
+      const prepared = await preparePortalExtras(store, req.body);
+      if (!prepared.ok) return res.status(prepared.status).json({ error: prepared.error });
       const pricingConfig = resolvePricingConfig(store);
+      const cleanAddOns = Array.isArray(addOns) ? addOns.map(String).slice(0, 20) : [];
       const breakdown = calculateWdfPrice({
         weight: w,
         serviceTier,
         includeDelivery: !!includeDelivery,
-        addOns: Array.isArray(addOns) ? addOns : [],
+        addOns: cleanAddOns,
+        extras: prepared.value.extras,
         pricingConfig,
       });
 
@@ -158,6 +181,9 @@ export function registerPortalRoutes(app: Express) {
         specialInstructions ? String(specialInstructions) : null,
         includeDelivery ? `Pickup/delivery requested. Address: ${pickupAddress}` : "Drop-off at counter.",
         `Online order — estimated weight ${w} lb, final price set at weigh-in.`,
+        prepared.value.protection ? `Protection: ${prepared.value.protection.planName}.` : null,
+        prepared.value.tip > 0 ? `Tip: $${prepared.value.tip.toFixed(2)}.` : null,
+        prepared.value.distanceUnverified ? "Address could not be measured: no distance fee was charged." : null,
       ]
         .filter(Boolean)
         .join(" ");
@@ -179,6 +205,23 @@ export function registerPortalRoutes(app: Express) {
           total: breakdown.total.toFixed(2),
           totalWeight: String(w),
           specialInstructions: instructions,
+          // What the order was priced from, so a re-weigh reprices it the same way.
+          // The top-level keys are what the counter screens read.
+          wdfDetails: writeTrustDetails({ serviceTier, includeDelivery: !!includeDelivery, addOnIds: cleanAddOns }, {
+            estimatedWeight: w,
+            bagTags: [],
+            protection: prepared.value.protection,
+            tip: prepared.value.tip,
+            distance: prepared.value.distance ? { miles: prepared.value.distance.miles, fee: prepared.value.distance.fee } : null,
+            weightApproval: null,
+            claims: [],
+            pricedWith: {
+              serviceTier,
+              addOns: cleanAddOns,
+              includeDelivery: !!includeDelivery,
+              freeDeliveryThreshold: prepared.value.extras.freeDeliveryThreshold,
+            },
+          }),
         } as any)
         .returning();
 
@@ -203,6 +246,9 @@ export function registerPortalRoutes(app: Express) {
           tax: breakdown.taxAmount,
           total: breakdown.total,
           estimatedWeight: w,
+          protection: prepared.value.protection,
+          tip: breakdown.tip,
+          trackingPath: `/my-order/${order.id}`,
         },
       });
     } catch (error) {

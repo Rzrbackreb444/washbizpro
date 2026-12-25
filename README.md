@@ -48,3 +48,21 @@ npm start              # run production server
 - **Reviews are yours to enter.** A new storefront shows no Google rating and no testimonials. Enter your own rating and review count in the Website Builder; with a count of 0 nothing is shown and no rating markup is published.
 - **No-show records are a time and a note.** There is no photo upload yet, so a "Nothing to Pickup" stop is logged, not photo-proven.
 - **Public endpoints are rate limited in memory** (`server/rate-limit.ts`): tracking-code requests, locker PIN attempts, B2B quote requests and marketing sign-ups. The counters are per server process.
+
+## Storefront Trust Pack and Store Planner
+
+Run `npm run db:push` once after deploying: counter gift cards add one table (`gift_cards`). Everything else uses existing tables.
+
+| Where | What |
+|---|---|
+| `/my-order/:orderId` | Customer order page: bag-by-bag progress, weight-change approval, messages, claims (needs the checkout phone number) |
+| `/bags` | Staff: print QR bag tags, scan each handoff, weigh, reply, decide claims, sell and redeem gift cards |
+| `/website-builder` (Trust & Fees) | Protection plans, distance fees, free-pickup offer, tips, approval tolerance, policy text, waitlist demand |
+| `/store-planner` | Automation walkthrough and shopping list, floor plan with camera coverage, repair or replace, buying check, fault codes |
+
+Before you turn things on:
+
+- **Order protection and tips are off** until the owner switches them on. The default limits are placeholders, not advice: set amounts you can pay and check your insurance.
+- **"How it works", "Items we can't take" and "Gift card balance" blocks are off** until you turn them on in the builder, so read the wording first.
+- **Texts** (approval requests, message alerts) need Twilio and `PUBLIC_BASE_URL`. Without them the app says the text was not sent.
+- **Distance fees** need the store's saved latitude and longitude. An address that cannot be located is charged no distance fee and the order is flagged.

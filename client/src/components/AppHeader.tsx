@@ -16,6 +16,8 @@ import {
   Settings,
   Gauge,
   BrainCircuit,
+  PackageCheck,
+  DraftingCompass,
 } from "lucide-react";
 import { apiRequest, getQueryFn, queryClient } from "@/lib/queryClient";
 import { logOut } from "@/lib/firebase";
@@ -31,12 +33,14 @@ export type OperatorSurface =
   | "customers"
   | "settings"
   | "floor-load"
-  | "pricing";
+  | "pricing"
+  | "bags"
+  | "planner";
 
 /**
  * Shared chrome across the WashBizPro operator workspaces: Register, WDF
  * Floor, Dispatch & Lockers, Website Builder, Command Center, Equipment, WDF,
- * Customers and Settings. With nine tabs the labels show from the lg width
+ * Customers, Settings, Bags & Claims and Store Planner. With eleven tabs the labels show from the 2xl width
  * up; below that each tab is its icon with a tooltip.
  */
 export default function AppHeader({ surface }: { surface: OperatorSurface }) {
@@ -124,6 +128,14 @@ export default function AppHeader({ surface }: { surface: OperatorSurface }) {
           <Link title="Customers" aria-label="Customers" href="/customers" className={navLink(surface === "customers")}>
             <Users className="h-4 w-4 shrink-0" />
             <span className="hidden 2xl:inline">Customers</span>
+          </Link>
+          <Link title="Bags & Claims" aria-label="Bags & Claims" href="/bags" className={navLink(surface === "bags")}>
+            <PackageCheck className="h-4 w-4 shrink-0" />
+            <span className="hidden 2xl:inline">Bags</span>
+          </Link>
+          <Link title="Store Planner" aria-label="Store Planner" href="/store-planner" className={navLink(surface === "planner")}>
+            <DraftingCompass className="h-4 w-4 shrink-0" />
+            <span className="hidden 2xl:inline">Planner</span>
           </Link>
           <Link title="Settings" aria-label="Settings" href="/settings" className={navLink(surface === "settings")}>
             <Settings className="h-4 w-4 shrink-0" />

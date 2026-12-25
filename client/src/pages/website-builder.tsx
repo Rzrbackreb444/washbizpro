@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Helmet } from "react-helmet-async";
 import AppHeader from "@/components/AppHeader";
+import TrustSettings from "@/components/TrustSettings";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -189,6 +190,10 @@ export default function WebsiteBuilderPage() {
               <Building2 className="h-4 w-4 mr-1.5" />
               Commercial B2B Leads ({leadsData?.leads?.length || 0})
             </TabsTrigger>
+            <TabsTrigger value="trust">
+              <CheckCircle2 className="h-4 w-4 mr-1.5" />
+              Trust &amp; Fees
+            </TabsTrigger>
             <TabsTrigger value="marketing">
               <Mail className="h-4 w-4 mr-1.5" />
               30/60/90d Win-Back Marketing
@@ -371,6 +376,12 @@ export default function WebsiteBuilderPage() {
                       ["reviews", "Google Reviews Rating Strip"],
                       ["faq", "Auto-Synced FAQPage Accordion"],
                       ["newsletter", "Double-Opt-In Rewards Capture"],
+                      ["howItWorks", "How It Works Steps"],
+                      ["protectionGuide", "Protection Plan Guide"],
+                      ["notAccepted", "Items We Can't Take"],
+                      ["serviceAreaMap", "Service Area Map"],
+                      ["waitlist", "Out-of-Area Waitlist"],
+                      ["giftCards", "Gift Card Balance Check"],
                     ].map(([key, label]) => (
                       <div key={key} className="flex items-center justify-between">
                         <span>{label}</span>
@@ -647,6 +658,26 @@ export default function WebsiteBuilderPage() {
           </TabsContent>
 
           {/* TAB 4: WIN-BACK MARKETING */}
+          <TabsContent value="trust" className="space-y-3">
+            <label className="block max-w-xs text-sm space-y-1">
+              <span>Free pickup when the laundry is over ($, 0 = no offer)</span>
+              <Input
+                type="number"
+                min={0}
+                value={activeConfig.freeDeliveryThreshold ?? 0}
+                onChange={(e) => setDraft({ ...activeConfig, freeDeliveryThreshold: Number(e.target.value) || 0 })}
+              />
+            </label>
+            <TrustSettings
+              trust={activeConfig.trust}
+              laundromatId={cfgData?.laundromatId}
+              onChange={(trust) => setDraft({ ...activeConfig, trust })}
+            />
+            <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
+              {saveMutation.isPending ? "Publishing…" : "Save & Publish"}
+            </Button>
+          </TabsContent>
+
           <TabsContent value="marketing">
             <Card>
               <CardHeader>

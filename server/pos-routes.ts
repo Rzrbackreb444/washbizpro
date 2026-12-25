@@ -36,6 +36,7 @@ import {
   loyaltyBalances,
   loyaltyLedger,
 } from "@shared/schema";
+import { readTrustDetails, writeTrustDetails } from "@shared/trust";
 import { z } from "zod";
 import { pricingConfigSchema } from "./settings-routes";
 import { diffPricingConfigs } from "./permissions";
@@ -555,13 +556,28 @@ export function registerPosRoutes(app: Express) {
         items.map((i) => i.subtotal || "0"),
         pricingConfig
       );
+      let { subtotal: newSubtotal, tax, total } = totals;
+      let trustPatch: { wdfDetails?: unknown } = {};
+
+      // An online order also carries delivery, protection and tip that are not
+      // line items, so add the new item on top instead of rebuilding from lines.
+      const online = readTrustDetails((order as any).wdfDetails);
+      if (online.pricedWith) {
+        const rate = Number(pricingConfig.taxRate) || 0;
+        const added = Number(item.subtotal || 0);
+        newSubtotal = (Number(order.subtotal || 0) + added).toFixed(2);
+        tax = (Number(order.tax || 0) + added * (rate / 100)).toFixed(2);
+        total = (Number(order.total || 0) + added * (1 + rate / 100)).toFixed(2);
+        trustPatch = { wdfDetails: writeTrustDetails((order as any).wdfDetails, { extraItems: (online.extraItems || 0) + added }) };
+      }
 
       await db
         .update(posTransactions)
         .set({
-          subtotal: totals.subtotal,
-          tax: totals.tax,
-          total: totals.total,
+          subtotal: newSubtotal,
+          tax,
+          total,
+          ...(trustPatch as any),
           updatedAt: new Date(),
         })
         .where(eq(posTransactions.id, id));

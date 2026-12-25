@@ -20,6 +20,8 @@ import { registerTeamRoutes } from "./team-routes";
 import { registerTrackingRoutes } from "./tracking-routes";
 import { registerFloorLoadRoutes } from "./floor-load-routes";
 import { registerPricingIntelRoutes } from "./pricing-intel-routes";
+import { registerTrustRoutes } from "./trust-routes";
+import { registerGiftCardRoutes } from "./giftcard-routes";
 import { registerMembershipRoutes } from "./membership";
 
 const app = express();
@@ -36,6 +38,8 @@ registerPosRoutes(app);
 registerPaymentRoutes(app);
 registerWdfRoutes(app);
 registerPortalRoutes(app);
+registerTrustRoutes(app);
+registerGiftCardRoutes(app);
 registerBillingRoutes(app);
 registerWebsiteRoutes(app);
 registerFloorOpsRoutes(app);
