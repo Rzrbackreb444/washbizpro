@@ -167,10 +167,10 @@ import {
 // Status badge styling
 const getStatusColor = (status: string) => {
   switch (status) {
-    case "pending": return "bg-amber-500 text-black";
+    case "pending": return "bg-amber-500 text-white";
     case "processing": return "bg-blue-500 text-white";
     case "weighing": return "bg-purple-500 text-white";
-    case "ready": return "bg-emerald-500 text-black";
+    case "ready": return "bg-emerald-500 text-white";
     case "completed": return "bg-green-600 text-white";
     case "cancelled": return "bg-red-500 text-white";
     default: return "bg-gray-500 text-white";
@@ -189,8 +189,8 @@ const getOrderTypeIcon = (type: string) => {
 
 // Order type distribution for pie chart (derived from actual data)
 const ORDER_TYPE_COLORS = {
-  wash_dry_fold: "#B87333",
-  pickup_delivery: "#8B95A1",
+  wash_dry_fold: "#17b3a6",
+  pickup_delivery: "#1d3f63",
   dry_cleaning: "#10B981",
   self_service: "#8B5CF6",
 };
@@ -297,7 +297,7 @@ function GlobalSearchResults({
               className="w-full flex items-center gap-3 px-2 py-2 rounded-md hover:bg-muted/50 text-left"
               data-testid={`search-result-page-${page.id}`}
             >
-              <page.icon className="w-4 h-4 text-accent" />
+              <page.icon className="w-4 h-4 text-[#17b3a6]" />
               <span className="text-sm font-medium text-foreground">{page.label}</span>
             </button>
           ))}
@@ -1686,8 +1686,8 @@ export default function POSCommandCenter() {
     const regular = customers.filter((c: any) => (c.orderCount || 0) >= 5 && (c.orderCount || 0) < 20).length;
     const occasional = total - frequent - regular;
     return [
-      { label: "Frequent (20+ orders)", pct: pct(frequent), color: "bg-accent" },
-      { label: "Regular (5–19 orders)", pct: pct(regular), color: "bg-secondary" },
+      { label: "Frequent (20+ orders)", pct: pct(frequent), color: "bg-[#17b3a6]" },
+      { label: "Regular (5–19 orders)", pct: pct(regular), color: "bg-[#1d3f63]" },
       { label: "Occasional (under 5 orders)", pct: pct(occasional), color: "bg-muted/60" },
     ];
   })();
@@ -1915,7 +1915,7 @@ export default function POSCommandCenter() {
         
         {/* Mobile & PWA */}
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
-        <meta name="theme-color" content="#0b0c0e" />
+        <meta name="theme-color" content="#1d3f63" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -1972,9 +1972,9 @@ export default function POSCommandCenter() {
 
       <div className="min-h-screen bg-background text-foreground flex flex-col lg:flex-row">
         {/* Desktop Sidebar Navigation - Hidden on mobile */}
-        <aside className="hidden lg:flex w-16 xl:w-20 bg-secondary flex-col items-center py-4 gap-2 border-r border shrink-0">
+        <aside className="hidden lg:flex w-16 xl:w-20 bg-[#1d3f63] flex-col items-center py-4 gap-2 border-r border shrink-0">
           <div 
-            className="w-10 h-10 rounded-lg bg-accent flex items-center justify-center mb-4 cursor-pointer overflow-hidden hover:ring-2 hover:ring-border transition-all"
+            className="w-10 h-10 rounded-lg bg-[#17b3a6] flex items-center justify-center mb-4 cursor-pointer overflow-hidden hover:ring-2 hover:ring-border transition-all"
             onClick={() => setActiveSection("settings")}
             title="Business Logo - Click to open Settings"
             data-testid="header-logo"
@@ -1995,7 +1995,7 @@ export default function POSCommandCenter() {
                   onClick={() => setActiveSection(item.id)}
                   className={`w-12 h-12 rounded-lg flex items-center justify-center transition-all ${
                     activeSection === item.id 
-                      ? "bg-accent text-accent-foreground" 
+                      ? "bg-[#17b3a6] text-white" 
                       : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
                   }`}
                   data-testid={`nav-${item.id}`}
@@ -2011,7 +2011,7 @@ export default function POSCommandCenter() {
         </aside>
 
         {/* Mobile Bottom Navigation - Fixed at bottom */}
-        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-secondary border-t border-[#2a4a6f] safe-area-bottom">
+        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#1d3f63] border-t border-[#2a4a6f] safe-area-bottom">
           <div className="grid grid-cols-5 gap-1 px-2 py-2">
             {MOBILE_NAV_ITEMS.map((item) => (
               <button
@@ -2019,7 +2019,7 @@ export default function POSCommandCenter() {
                 onClick={() => setActiveSection(item.id)}
                 className={`flex flex-col items-center justify-center py-2 px-1 rounded-lg transition-all ${
                   activeSection === item.id 
-                    ? "bg-accent text-accent-foreground" 
+                    ? "bg-[#17b3a6] text-white" 
                     : "text-white/70 hover:bg-white/10 hover:text-white"
                 }`}
                 data-testid={`mobile-nav-${item.id}`}
@@ -2040,7 +2040,7 @@ export default function POSCommandCenter() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <div 
-                    className="w-8 h-8 rounded-lg bg-accent flex items-center justify-center cursor-pointer overflow-hidden"
+                    className="w-8 h-8 rounded-lg bg-[#17b3a6] flex items-center justify-center cursor-pointer overflow-hidden"
                     onClick={() => setActiveSection("settings")}
                   >
                     {settingsForm.logoUrl ? (
@@ -2052,7 +2052,7 @@ export default function POSCommandCenter() {
                   <h1 className="text-base font-bold text-foreground">POS</h1>
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Badge className={`${isLiveConnected ? 'bg-emerald-500' : 'bg-amber-500'} text-black border-0 text-xs px-1.5 py-0.5 animate-pulse`}>
+                      <Badge className={`${isLiveConnected ? 'bg-emerald-500' : 'bg-amber-500'} text-white border-0 text-xs px-1.5 py-0.5 animate-pulse`}>
                         {isLiveConnected ? <Wifi className="w-2.5 h-2.5 mr-0.5" /> : <WifiOff className="w-2.5 h-2.5 mr-0.5" />}
                         LIVE
                       </Badge>
@@ -2104,7 +2104,7 @@ export default function POSCommandCenter() {
                 <h1 className="text-lg font-bold text-foreground">POS Command Center</h1>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <Badge className={`${isLiveConnected ? 'bg-emerald-500' : 'bg-amber-500'} text-black border-0 animate-pulse cursor-help`} data-testid="live-indicator">
+                    <Badge className={`${isLiveConnected ? 'bg-emerald-500' : 'bg-amber-500'} text-white border-0 animate-pulse cursor-help`} data-testid="live-indicator">
                       {isLiveConnected ? <Wifi className="w-3 h-3 mr-1" /> : <WifiOff className="w-3 h-3 mr-1" />}
                       LIVE
                     </Badge>
@@ -2151,12 +2151,12 @@ export default function POSCommandCenter() {
               <div className="flex items-center gap-3">
                 <div className="text-right mr-2 hidden xl:block">
                   <p className="text-xs text-muted-foreground">Last Update</p>
-                  <p className="text-sm font-medium text-accent">{new Date().toLocaleTimeString()}</p>
+                  <p className="text-sm font-medium text-[#17b3a6]">{new Date().toLocaleTimeString()}</p>
                 </div>
                 
                 <Select value={selectedTimeframe} onValueChange={setSelectedTimeframe}>
                   <SelectTrigger className="w-28 xl:w-32 bg-background border text-foreground text-sm h-9" data-testid="select-timeframe">
-                    <Calendar className="w-4 h-4 mr-1 xl:mr-2 text-accent" />
+                    <Calendar className="w-4 h-4 mr-1 xl:mr-2 text-[#17b3a6]" />
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -2171,7 +2171,7 @@ export default function POSCommandCenter() {
                   <RefreshCw className="w-4 h-4" />
                 </Button>
                 
-                <Button className="bg-accent hover:bg-accent/90 text-accent-foreground h-9" onClick={() => setNewOrderOpen(true)} data-testid="button-new-order">
+                <Button className="bg-[#17b3a6] hover:bg-[#0e8f84] text-white h-9" onClick={() => setNewOrderOpen(true)} data-testid="button-new-order">
                   <Plus className="w-4 h-4 mr-1" />
                   <span className="hidden xl:inline">New Order</span>
                   <span className="xl:hidden">New</span>
@@ -2183,7 +2183,7 @@ export default function POSCommandCenter() {
           {/* Dashboard Content - Added padding-bottom for mobile nav */}
           <main className="flex-1 overflow-auto p-3 lg:p-4 pb-24 lg:pb-4 bg-background">
             {!storesLoading && !hasStore && (
-              <div className="mb-4 rounded-xl border border-accent/40 bg-accent/10 p-4 flex flex-col sm:flex-row sm:items-center gap-3" data-testid="banner-no-store">
+              <div className="mb-4 rounded-xl border border-[#17b3a6]/40 bg-[#17b3a6]/10 p-4 flex flex-col sm:flex-row sm:items-center gap-3" data-testid="banner-no-store">
                 <div className="flex-1">
                   <p className="font-semibold text-foreground">You haven't set up a store yet</p>
                   <p className="text-sm text-muted-foreground">
@@ -2191,7 +2191,7 @@ export default function POSCommandCenter() {
                     every section below starts working.
                   </p>
                 </div>
-                <Button className="bg-accent hover:bg-accent/90 text-accent-foreground shrink-0" asChild>
+                <Button className="bg-[#17b3a6] hover:bg-[#0e8f84] text-white shrink-0" asChild>
                   <Link href="/onboarding">Set up your store</Link>
                 </Button>
               </div>
@@ -2207,14 +2207,14 @@ export default function POSCommandCenter() {
                 {/* Upgrade Prompt Banner */}
                 {!upgradeBannerDismissed && upgradePromptsData?.prompts?.[0] && (
                   <div 
-                    className="relative overflow-hidden rounded-xl bg-gradient-to-r from-secondary via-secondary to-[#0d7377] p-4 shadow-lg border border-accent/30"
+                    className="relative overflow-hidden rounded-xl bg-gradient-to-r from-[#1d3f63] via-[#1e4a6f] to-[#0d7377] p-4 shadow-lg border border-[#17b3a6]/30"
                     data-testid="upgrade-banner"
                   >
                     <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent animate-pulse"></div>
                     <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                       <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-accent/20 flex items-center justify-center shrink-0">
-                          <TrendingUp className="w-5 h-5 text-accent" />
+                        <div className="w-10 h-10 rounded-lg bg-[#17b3a6]/20 flex items-center justify-center shrink-0">
+                          <TrendingUp className="w-5 h-5 text-[#17b3a6]" />
                         </div>
                         <div>
                           <h3 className="text-white font-semibold text-sm mb-1">
@@ -2232,7 +2232,7 @@ export default function POSCommandCenter() {
                       <div className="flex items-center gap-2 shrink-0">
                         <Button 
                           size="sm" 
-                          className="bg-accent hover:bg-accent/90 text-accent-foreground font-semibold shadow-lg"
+                          className="bg-[#17b3a6] hover:bg-[#0e8f84] text-white font-semibold shadow-lg"
                           onClick={() => setPlanComparisonOpen(true)}
                           data-testid="button-upgrade-now"
                         >
@@ -2263,7 +2263,7 @@ export default function POSCommandCenter() {
                     <Button 
                       variant="outline" 
                       size="sm" 
-                      className="text-accent border-accent/30 hover:bg-accent/10 text-xs"
+                      className="text-[#17b3a6] border-[#17b3a6]/30 hover:bg-[#17b3a6]/10 text-xs"
                       onClick={() => setPlanComparisonOpen(true)}
                       data-testid="button-view-plans"
                     >
@@ -2273,7 +2273,7 @@ export default function POSCommandCenter() {
                     <Button 
                       variant="ghost" 
                       size="sm" 
-                      className="text-muted-foreground hover:text-accent text-xs"
+                      className="text-muted-foreground hover:text-[#17b3a6] text-xs"
                       onClick={() => setActiveSection("doctrine")}
                       data-testid="button-learn-more-clean"
                     >
@@ -2286,12 +2286,12 @@ export default function POSCommandCenter() {
                 {/* KPI Strip - Glassmorphism Cards */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 lg:gap-4">
                   {/* Revenue Today */}
-                  <div className="relative overflow-hidden rounded-xl p-4 bg-gradient-to-br from-secondary/90 to-secondary/70 backdrop-blur-sm border border-accent/20 shadow-lg">
-                    <div className="absolute inset-0 bg-gradient-to-br from-accent/5 to-transparent"></div>
+                  <div className="relative overflow-hidden rounded-xl p-4 bg-gradient-to-br from-[#1d3f63]/90 to-[#1d3f63]/70 backdrop-blur-sm border border-[#17b3a6]/20 shadow-lg">
+                    <div className="absolute inset-0 bg-gradient-to-br from-[#17b3a6]/5 to-transparent"></div>
                     <div className="relative z-10">
                       <div className="flex items-center justify-between mb-2">
-                        <div className="w-8 h-8 rounded-lg bg-accent/20 flex items-center justify-center">
-                          <DollarSign className="w-4 h-4 text-accent" />
+                        <div className="w-8 h-8 rounded-lg bg-[#17b3a6]/20 flex items-center justify-center">
+                          <DollarSign className="w-4 h-4 text-[#17b3a6]" />
                         </div>
                         <div className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${
                           ((analyticsKPIs as any)?.today?.revenueChange ?? 0) >= 0 
@@ -2307,7 +2307,7 @@ export default function POSCommandCenter() {
                         </div>
                       </div>
                       <p className="text-xs text-white/60 uppercase tracking-wide mb-1">Revenue Today</p>
-                      <p className="text-2xl lg:text-3xl font-black text-accent" data-testid="kpi-revenue">
+                      <p className="text-2xl lg:text-3xl font-black text-[#17b3a6]" data-testid="kpi-revenue">
                         ${((analyticsKPIs as any)?.today?.revenue ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </p>
                     </div>
@@ -2431,11 +2431,11 @@ export default function POSCommandCenter() {
                       </div>
                       <div className="flex items-center gap-4 text-xs">
                         <div className="flex items-center gap-2">
-                          <div className="w-3 h-3 rounded bg-gradient-to-r from-secondary to-[#2a4a6f]"></div>
+                          <div className="w-3 h-3 rounded bg-gradient-to-r from-[#1d3f63] to-[#2a4a6f]"></div>
                           <span className="text-muted-foreground">Revenue</span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <div className="w-3 h-0.5 bg-accent"></div>
+                          <div className="w-3 h-0.5 bg-[#17b3a6]"></div>
                           <span className="text-muted-foreground">Trend</span>
                         </div>
                       </div>
@@ -2445,9 +2445,9 @@ export default function POSCommandCenter() {
                         <AreaChart data={((revenueTrends as any)?.daily || revenueChartData).slice(-7)}>
                           <defs>
                             <linearGradient id="revenueGradient" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="5%" stopColor="#8B95A1" stopOpacity={0.8} />
-                              <stop offset="50%" stopColor="#8B95A1" stopOpacity={0.3} />
-                              <stop offset="95%" stopColor="#8B95A1" stopOpacity={0.05} />
+                              <stop offset="5%" stopColor="#1d3f63" stopOpacity={0.8} />
+                              <stop offset="50%" stopColor="#1d3f63" stopOpacity={0.3} />
+                              <stop offset="95%" stopColor="#1d3f63" stopOpacity={0.05} />
                             </linearGradient>
                           </defs>
                           <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.3} vertical={false} />
@@ -2484,11 +2484,11 @@ export default function POSCommandCenter() {
                           <Area 
                             type="monotone" 
                             dataKey="revenue" 
-                            stroke="#B87333" 
+                            stroke="#17b3a6" 
                             strokeWidth={3} 
                             fill="url(#revenueGradient)"
-                            dot={{ fill: "#B87333", strokeWidth: 2, r: 4, stroke: "#fff" }}
-                            activeDot={{ r: 6, fill: "#B87333", stroke: "#fff", strokeWidth: 2 }}
+                            dot={{ fill: "#17b3a6", strokeWidth: 2, r: 4, stroke: "#fff" }}
+                            activeDot={{ r: 6, fill: "#17b3a6", stroke: "#fff", strokeWidth: 2 }}
                           />
                         </AreaChart>
                       </ResponsiveContainer>
@@ -2612,7 +2612,7 @@ export default function POSCommandCenter() {
                           />
                           <Bar 
                             dataKey="orders" 
-                            fill="#8B95A1" 
+                            fill="#1d3f63" 
                             radius={[4, 4, 0, 0]}
                             maxBarSize={40}
                           />
@@ -2665,7 +2665,7 @@ export default function POSCommandCenter() {
                             }}
                           />
                           <Line type="monotone" dataKey="newCustomers" stroke="#39CCCC" strokeWidth={2} dot={{ r: 3, fill: "#39CCCC" }} name="New" />
-                          <Line type="monotone" dataKey="returningCustomers" stroke="#B87333" strokeWidth={2} dot={{ r: 3, fill: "#B87333" }} name="Returning" />
+                          <Line type="monotone" dataKey="returningCustomers" stroke="#17b3a6" strokeWidth={2} dot={{ r: 3, fill: "#17b3a6" }} name="Returning" />
                           <Legend 
                             iconType="circle"
                             iconSize={8}
@@ -2741,14 +2741,14 @@ export default function POSCommandCenter() {
                 {/* Bottom Row - Quick Actions + Live Orders + Today's Snapshot */}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6">
                   {/* Quick Actions Panel */}
-                  <div className="lg:col-span-3 bg-gradient-to-br from-secondary to-secondary/80 rounded-xl border border-accent/20 p-4 lg:p-5 shadow-lg">
+                  <div className="lg:col-span-3 bg-gradient-to-br from-[#1d3f63] to-[#1d3f63]/80 rounded-xl border border-[#17b3a6]/20 p-4 lg:p-5 shadow-lg">
                     <h3 className="text-sm font-bold text-white mb-4 flex items-center gap-2">
-                      <Zap className="w-4 h-4 text-accent" />
+                      <Zap className="w-4 h-4 text-[#17b3a6]" />
                       Quick Actions
                     </h3>
                     <div className="space-y-3">
                       <Button 
-                        className="w-full bg-accent hover:bg-accent/90 text-accent-foreground font-medium"
+                        className="w-full bg-[#17b3a6] hover:bg-[#0e8f84] text-white font-medium"
                         onClick={() => setNewOrderOpen(true)}
                         data-testid="quick-action-new-order"
                       >
@@ -2759,7 +2759,7 @@ export default function POSCommandCenter() {
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/50" />
                         <Input 
                           placeholder="Quick lookup..." 
-                          className="pl-9 bg-white/10 border-white/20 text-white placeholder:text-white/40 focus:border-accent"
+                          className="pl-9 bg-white/10 border-white/20 text-white placeholder:text-white/40 focus:border-[#17b3a6]"
                           data-testid="input-quick-lookup"
                         />
                       </div>
@@ -2783,10 +2783,10 @@ export default function POSCommandCenter() {
                   <div className="lg:col-span-5 bg-card rounded-xl border shadow-sm">
                     <div className="flex items-center justify-between p-4 border-b">
                       <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-                        <ShoppingCart className="w-4 h-4 text-accent" />
+                        <ShoppingCart className="w-4 h-4 text-[#17b3a6]" />
                         Live Orders
                       </h3>
-                      <Button variant="ghost" size="sm" className="text-accent text-xs h-7" onClick={() => setActiveSection("orders")}>
+                      <Button variant="ghost" size="sm" className="text-[#17b3a6] text-xs h-7" onClick={() => setActiveSection("orders")}>
                         View All <ChevronRight className="w-3 h-3 ml-1" />
                       </Button>
                     </div>
@@ -2809,7 +2809,7 @@ export default function POSCommandCenter() {
                             >
                               <td className="p-3 font-mono text-foreground">{order.transactionNumber}</td>
                               <td className="p-3 text-foreground hidden sm:table-cell">{order.customerName}</td>
-                              <td className="p-3 text-right font-bold text-accent">${order.total}</td>
+                              <td className="p-3 text-right font-bold text-[#17b3a6]">${order.total}</td>
                               <td className="p-3 text-center">
                                 <Badge className={`${getStatusColor(order.status)} text-xs px-2 py-0.5`}>
                                   {order.status}
@@ -2887,23 +2887,23 @@ export default function POSCommandCenter() {
                     <div className="bg-card rounded-xl border p-4 shadow-sm">
                       <div className="flex items-center justify-between mb-3">
                         <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
-                          <Users className="w-3.5 h-3.5 text-accent" />
+                          <Users className="w-3.5 h-3.5 text-[#17b3a6]" />
                           Top Customers
                         </h4>
-                        <Button variant="ghost" size="sm" className="text-accent text-xs h-6" onClick={() => setActiveSection("customers")}>
+                        <Button variant="ghost" size="sm" className="text-[#17b3a6] text-xs h-6" onClick={() => setActiveSection("customers")}>
                           View All
                         </Button>
                       </div>
                       <div className="space-y-2">
                         {topCustomers.slice(0, 3).map((customer: any, idx: any) => (
                           <div key={customer.name} className="flex items-center gap-2">
-                            <div className="w-6 h-6 rounded-full bg-secondary flex items-center justify-center text-[9px] font-bold text-white">
+                            <div className="w-6 h-6 rounded-full bg-[#1d3f63] flex items-center justify-center text-[9px] font-bold text-white">
                               {idx + 1}
                             </div>
                             <div className="flex-1 min-w-0">
                               <p className="text-xs font-medium text-foreground truncate">{customer.name}</p>
                             </div>
-                            <p className="text-xs font-bold text-accent">{customer.revenue}</p>
+                            <p className="text-xs font-bold text-[#17b3a6]">{customer.revenue}</p>
                           </div>
                         ))}
                       </div>
@@ -2917,7 +2917,7 @@ export default function POSCommandCenter() {
                     <div className="flex items-center justify-between">
                       <div>
                         <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
-                          <Rocket className="w-5 h-5 text-accent" />
+                          <Rocket className="w-5 h-5 text-[#17b3a6]" />
                           Recommended Features
                         </h3>
                         <p className="text-sm text-muted-foreground">
@@ -2927,7 +2927,7 @@ export default function POSCommandCenter() {
                       <Button 
                         variant="outline" 
                         size="sm"
-                        className="text-accent border-accent/30 hover:bg-accent/10"
+                        className="text-[#17b3a6] border-[#17b3a6]/30 hover:bg-[#17b3a6]/10"
                         onClick={() => setPlanComparisonOpen(true)}
                         data-testid="button-compare-plans"
                       >
@@ -2954,15 +2954,15 @@ export default function POSCommandCenter() {
                         return (
                           <Card 
                             key={feature.id} 
-                            className="bg-card/50 backdrop-blur border border-border/50 hover:border-accent/30 transition-all cursor-pointer group"
+                            className="bg-card/50 backdrop-blur border border-border/50 hover:border-[#17b3a6]/30 transition-all cursor-pointer group"
                             data-testid={`feature-card-${feature.id}`}
                           >
                             <CardContent className="p-4">
                               <div className="flex items-start justify-between mb-3">
-                                <div className="w-10 h-10 rounded-lg bg-secondary/20 flex items-center justify-center group-hover:bg-accent/20 transition-colors">
-                                  <FeatureIcon className="w-5 h-5 text-foreground group-hover:text-accent transition-colors" />
+                                <div className="w-10 h-10 rounded-lg bg-[#1d3f63]/20 flex items-center justify-center group-hover:bg-[#17b3a6]/20 transition-colors">
+                                  <FeatureIcon className="w-5 h-5 text-[#1d3f63] group-hover:text-[#17b3a6] transition-colors" />
                                 </div>
-                                <Badge className={`${feature.plan === 'pro' ? 'bg-accent/20 text-accent' : 'bg-purple-500/20 text-purple-400'} text-[9px]`}>
+                                <Badge className={`${feature.plan === 'pro' ? 'bg-[#17b3a6]/20 text-[#17b3a6]' : 'bg-purple-500/20 text-purple-400'} text-[9px]`}>
                                   {feature.plan === 'pro' ? 'Pro' : 'Enterprise'}
                                 </Badge>
                               </div>
@@ -2991,7 +2991,7 @@ export default function POSCommandCenter() {
                               
                               <div className="flex items-center justify-between text-xs">
                                 <span className="text-muted-foreground">{feature.metrics.current}</span>
-                                <span className="text-accent font-medium">{feature.metrics.potential}</span>
+                                <span className="text-[#17b3a6] font-medium">{feature.metrics.potential}</span>
                               </div>
                             </CardContent>
                           </Card>
@@ -3051,7 +3051,7 @@ export default function POSCommandCenter() {
                         <SelectItem value="completed">Completed</SelectItem>
                       </SelectContent>
                     </Select>
-                    <Button className="bg-accent hover:bg-accent/90 h-9" onClick={() => setNewOrderOpen(true)}>
+                    <Button className="bg-[#17b3a6] hover:bg-[#0e8f84] h-9" onClick={() => setNewOrderOpen(true)}>
                       <Plus className="w-4 h-4 mr-1" />
                       New Order
                     </Button>
@@ -3070,11 +3070,11 @@ export default function POSCommandCenter() {
                   <CardContent className="p-4">
                     <div className="flex items-center justify-between mb-4">
                       <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                        <Activity className="w-4 h-4 text-accent" />
+                        <Activity className="w-4 h-4 text-[#17b3a6]" />
                         WDF Order Pipeline
                       </h3>
                       <div className="flex items-center gap-2">
-                        <Badge className="bg-secondary/30 text-muted-foreground text-xs">
+                        <Badge className="bg-[#1d3f63]/30 text-muted-foreground text-xs">
                           {orders.filter((o: any) => o.status !== "completed" && o.status !== "cancelled").length} Active
                         </Badge>
                       </div>
@@ -3087,7 +3087,7 @@ export default function POSCommandCenter() {
                         { key: "drying", label: "Drying", icon: Wind, color: "bg-orange-500" },
                         { key: "folding", label: "Folding", icon: Shirt, color: "bg-purple-500" },
                         { key: "ready", label: "Ready", icon: CheckCircle2, color: "bg-green-500" },
-                        { key: "picked_up", label: "Picked Up", icon: UserCheck, color: "bg-accent" },
+                        { key: "picked_up", label: "Picked Up", icon: UserCheck, color: "bg-[#17b3a6]" },
                       ].map((stage, idx, arr) => {
                         const stageCount = orders.filter((o: any) => {
                           if (stage.key === "intake") return o.status === "pending";
@@ -3140,7 +3140,7 @@ export default function POSCommandCenter() {
                       {orders.map((order: any, idx: any) => (
                         <tr 
                           key={order.id} 
-                          className={`border-b border-border/50 hover:bg-muted/30 cursor-pointer ${idx % 2 === 0 ? '' : 'bg-muted/10'} ${selectedOrderId === order.id ? 'bg-accent/10 border-l-2 border-l-accent' : ''}`}
+                          className={`border-b border-border/50 hover:bg-muted/30 cursor-pointer ${idx % 2 === 0 ? '' : 'bg-muted/10'} ${selectedOrderId === order.id ? 'bg-[#17b3a6]/10 border-l-2 border-l-[#17b3a6]' : ''}`}
                           onClick={() => {
                             setSelectedOrderId(order.id);
                             setOrderDetailOpen(true);
@@ -3151,7 +3151,7 @@ export default function POSCommandCenter() {
                           <td className="p-3">
                             <div className="flex items-center gap-2">
                               <Avatar className="w-7 h-7">
-                                <AvatarFallback className="bg-secondary text-white text-xs">
+                                <AvatarFallback className="bg-[#1d3f63] text-white text-xs">
                                   {order.customerName.split(" ").map((n: any) => n[0]).join("")}
                                 </AvatarFallback>
                               </Avatar>
@@ -3178,7 +3178,7 @@ export default function POSCommandCenter() {
                             </div>
                           </td>
                           <td className="p-3 text-right text-foreground">{order.weight !== "-" ? `${order.weight} lbs` : "-"}</td>
-                          <td className="p-3 text-right font-bold text-accent">${order.total}</td>
+                          <td className="p-3 text-right font-bold text-[#17b3a6]">${order.total}</td>
                           <td className="p-3 text-center">
                             <Badge className={getStatusColor(order.status)}>
                               {order.status}
@@ -3206,7 +3206,7 @@ export default function POSCommandCenter() {
                               <Button 
                                 variant="ghost" 
                                 size="icon" 
-                                className="h-7 w-7 text-muted-foreground hover:text-accent" 
+                                className="h-7 w-7 text-muted-foreground hover:text-[#17b3a6]" 
                                 aria-label="Weigh order"
                                 data-testid={`button-weigh-order-${order.id}`}
                               >
@@ -3251,11 +3251,11 @@ export default function POSCommandCenter() {
                   const checklistProgress = (completedItems / foldingItems.length) * 100;
                   
                   return (
-                    <Card className="bg-card/90 backdrop-blur border border-accent/30" data-testid="order-detail-panel">
+                    <Card className="bg-card/90 backdrop-blur border border-[#17b3a6]/30" data-testid="order-detail-panel">
                       <CardHeader className="pb-2">
                         <div className="flex items-center justify-between">
                           <CardTitle className="text-lg flex items-center gap-2">
-                            <Package className="w-5 h-5 text-accent" />
+                            <Package className="w-5 h-5 text-[#17b3a6]" />
                             Order {selectedOrder.transactionNumber}
                           </CardTitle>
                           <Button 
@@ -3289,7 +3289,7 @@ export default function POSCommandCenter() {
                                     <button
                                       className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
                                         isCompleted ? 'bg-green-500 text-white' :
-                                        isCurrent ? 'bg-accent text-accent-foreground animate-pulse' :
+                                        isCurrent ? 'bg-[#17b3a6] text-white animate-pulse' :
                                         'bg-muted text-muted-foreground'
                                       }`}
                                       onClick={() => {
@@ -3304,7 +3304,7 @@ export default function POSCommandCenter() {
                                     >
                                       {isCompleted ? <Check className="w-4 h-4" /> : <StageIcon className="w-4 h-4" />}
                                     </button>
-                                    <span className={`text-[9px] mt-1 text-center ${isCurrent ? 'text-accent font-semibold' : 'text-muted-foreground'}`}>
+                                    <span className={`text-[9px] mt-1 text-center ${isCurrent ? 'text-[#17b3a6] font-semibold' : 'text-muted-foreground'}`}>
                                       {stage.label}
                                     </span>
                                     {idx < pipelineStages.length - 1 && (
@@ -3365,12 +3365,12 @@ export default function POSCommandCenter() {
                             
                             <div className="flex items-center justify-between border-t border-border/50 pt-2">
                               <span className="text-sm font-semibold text-foreground">Order Total:</span>
-                              <span className="text-lg font-bold text-accent">${selectedOrder.total}</span>
+                              <span className="text-lg font-bold text-[#17b3a6]">${selectedOrder.total}</span>
                             </div>
                             <Button 
                               variant="outline" 
                               size="sm" 
-                              className="w-full mt-2 border-accent/50 text-accent hover:bg-accent/10"
+                              className="w-full mt-2 border-[#17b3a6]/50 text-[#17b3a6] hover:bg-[#17b3a6]/10"
                               data-testid="button-add-weight-adjustment"
                             >
                               <Scale className="w-3 h-3 mr-2" />
@@ -3390,7 +3390,7 @@ export default function POSCommandCenter() {
                               <div className="flex items-center gap-2">
                                 <div className="w-24 h-2 bg-muted rounded-full overflow-hidden">
                                   <div 
-                                    className="h-full bg-accent transition-all" 
+                                    className="h-full bg-[#17b3a6] transition-all" 
                                     style={{ width: `${checklistProgress}%` }} 
                                   />
                                 </div>
@@ -3451,7 +3451,7 @@ export default function POSCommandCenter() {
                         {/* Quick Actions */}
                         <div className="flex gap-2 pt-2 border-t border-border/50">
                           <Button 
-                            className="flex-1 bg-accent hover:bg-accent/90"
+                            className="flex-1 bg-[#17b3a6] hover:bg-[#0e8f84]"
                             onClick={() => {
                               const nextStageIdx = currentStageIdx + 1;
                               if (nextStageIdx < pipelineStages.length) {
@@ -3497,7 +3497,7 @@ export default function POSCommandCenter() {
                       />
                     </div>
                     <Button 
-                      className="bg-accent hover:bg-accent/90 min-h-[44px] sm:h-9"
+                      className="bg-[#17b3a6] hover:bg-[#0e8f84] min-h-[44px] sm:h-9"
                       onClick={() => setNewCustomerOpen(true)}
                       data-testid="button-new-customer"
                     >
@@ -3515,8 +3515,8 @@ export default function POSCommandCenter() {
                         <p className="text-xs text-muted-foreground uppercase tracking-wide">Total Customers</p>
                         <p className="text-3xl font-black text-foreground" data-testid="stat-total-customers">{customers.length}</p>
                       </div>
-                      <div className="w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center">
-                        <Users className="w-5 h-5 text-accent" />
+                      <div className="w-10 h-10 rounded-full bg-[#17b3a6]/20 flex items-center justify-center">
+                        <Users className="w-5 h-5 text-[#17b3a6]" />
                       </div>
                     </CardContent>
                   </Card>
@@ -3550,12 +3550,12 @@ export default function POSCommandCenter() {
                     <CardContent className="p-4 flex items-center justify-between">
                       <div>
                         <p className="text-xs text-muted-foreground uppercase tracking-wide">Total Revenue</p>
-                        <p className="text-2xl font-black text-accent" data-testid="stat-total-revenue">
+                        <p className="text-2xl font-black text-[#17b3a6]" data-testid="stat-total-revenue">
                           ${customers.reduce((sum: number, c: any) => sum + c.lifetimeValue, 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </p>
                       </div>
-                      <div className="w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center">
-                        <DollarSign className="w-5 h-5 text-accent" />
+                      <div className="w-10 h-10 rounded-full bg-[#17b3a6]/20 flex items-center justify-center">
+                        <DollarSign className="w-5 h-5 text-[#17b3a6]" />
                       </div>
                     </CardContent>
                   </Card>
@@ -3565,7 +3565,7 @@ export default function POSCommandCenter() {
                 {customersLoading ? (
                   <div className="flex items-center justify-center h-48">
                     <div className="flex flex-col items-center gap-3">
-                      <RefreshCw className="w-8 h-8 text-accent animate-spin" />
+                      <RefreshCw className="w-8 h-8 text-[#17b3a6] animate-spin" />
                       <p className="text-muted-foreground text-sm">Loading customers...</p>
                     </div>
                   </div>
@@ -3580,8 +3580,8 @@ export default function POSCommandCenter() {
                 ) : filteredCustomers.length === 0 ? (
                   <div className="flex items-center justify-center h-48">
                     <div className="text-center">
-                      <div className="w-16 h-16 rounded-full bg-secondary/50 flex items-center justify-center mx-auto mb-4">
-                        <Users className="w-8 h-8 text-accent" />
+                      <div className="w-16 h-16 rounded-full bg-[#1d3f63]/50 flex items-center justify-center mx-auto mb-4">
+                        <Users className="w-8 h-8 text-[#17b3a6]" />
                       </div>
                       <h3 className="text-lg font-bold text-foreground mb-2">
                         {customerSearchQuery ? "No customers found" : "No customers yet"}
@@ -3593,7 +3593,7 @@ export default function POSCommandCenter() {
                       </p>
                       {!customerSearchQuery && (
                         <Button 
-                          className="bg-accent hover:bg-accent/90"
+                          className="bg-[#17b3a6] hover:bg-[#0e8f84]"
                           onClick={() => setNewCustomerOpen(true)}
                         >
                           <UserPlus className="w-4 h-4 mr-2" />
@@ -3607,7 +3607,7 @@ export default function POSCommandCenter() {
                     {filteredCustomers.map((customer: any) => (
                       <Card 
                         key={customer.id} 
-                        className="bg-card border hover:border-accent/50 transition-colors"
+                        className="bg-card border hover:border-[#17b3a6]/50 transition-colors"
                         data-testid={`card-customer-${customer.id}`}
                       >
                         <CardContent className="p-4">
@@ -3615,7 +3615,7 @@ export default function POSCommandCenter() {
                           <div className="flex items-start justify-between mb-4">
                             <div className="flex items-center gap-3">
                               <Avatar className="w-12 h-12">
-                                <AvatarFallback className="bg-secondary text-white font-bold">
+                                <AvatarFallback className="bg-[#1d3f63] text-white font-bold">
                                   {customer.contactName.split(" ").map((n: string) => n[0]).join("").substring(0, 2)}
                                 </AvatarFallback>
                               </Avatar>
@@ -3655,10 +3655,10 @@ export default function POSCommandCenter() {
                             </div>
                             <div className="bg-background rounded-lg p-3">
                               <div className="flex items-center gap-2 mb-1">
-                                <DollarSign className="w-3 h-3 text-accent" />
+                                <DollarSign className="w-3 h-3 text-[#17b3a6]" />
                                 <p className="text-xs text-muted-foreground">Lifetime Value</p>
                               </div>
-                              <p className="text-xl font-bold text-accent" data-testid={`text-customer-revenue-${customer.id}`}>
+                              <p className="text-xl font-bold text-[#17b3a6]" data-testid={`text-customer-revenue-${customer.id}`}>
                                 ${customer.lifetimeValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                               </p>
                             </div>
@@ -3696,7 +3696,7 @@ export default function POSCommandCenter() {
                               <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground/70 hover:text-foreground" aria-label="View customer">
                                 <Eye className="w-3.5 h-3.5" />
                               </Button>
-                              <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground/70 hover:text-accent" aria-label="Edit customer">
+                              <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground/70 hover:text-[#17b3a6]" aria-label="Edit customer">
                                 <Edit className="w-3.5 h-3.5" />
                               </Button>
                             </div>
@@ -3746,7 +3746,7 @@ export default function POSCommandCenter() {
                       />
                     </div>
                     <Button 
-                      className="bg-accent hover:bg-accent/90 min-h-[44px] sm:h-9"
+                      className="bg-[#17b3a6] hover:bg-[#0e8f84] min-h-[44px] sm:h-9"
                       onClick={() => setNewMachineOpen(true)}
                       data-testid="button-new-machine"
                     >
@@ -3764,8 +3764,8 @@ export default function POSCommandCenter() {
                         <p className="text-xs text-muted-foreground uppercase tracking-wide">Total Machines</p>
                         <p className="text-3xl font-black text-foreground" data-testid="stat-total-machines">{machineStatusCounts.total}</p>
                       </div>
-                      <div className="w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center">
-                        <Wrench className="w-5 h-5 text-accent" />
+                      <div className="w-10 h-10 rounded-full bg-[#17b3a6]/20 flex items-center justify-center">
+                        <Wrench className="w-5 h-5 text-[#17b3a6]" />
                       </div>
                     </CardContent>
                   </Card>
@@ -3814,7 +3814,7 @@ export default function POSCommandCenter() {
                 {machinesLoading ? (
                   <div className="flex items-center justify-center h-48">
                     <div className="flex flex-col items-center gap-3">
-                      <RefreshCw className="w-8 h-8 text-accent animate-spin" />
+                      <RefreshCw className="w-8 h-8 text-[#17b3a6] animate-spin" />
                       <p className="text-muted-foreground text-sm">Loading machines...</p>
                     </div>
                   </div>
@@ -3829,8 +3829,8 @@ export default function POSCommandCenter() {
                 ) : filteredMachines.length === 0 ? (
                   <div className="flex items-center justify-center h-48">
                     <div className="text-center">
-                      <div className="w-16 h-16 rounded-full bg-secondary/50 flex items-center justify-center mx-auto mb-4">
-                        <Wrench className="w-8 h-8 text-accent" />
+                      <div className="w-16 h-16 rounded-full bg-[#1d3f63]/50 flex items-center justify-center mx-auto mb-4">
+                        <Wrench className="w-8 h-8 text-[#17b3a6]" />
                       </div>
                       <h3 className="text-lg font-bold text-foreground mb-2">
                         {machineSearchQuery ? "No machines found" : "No machines yet"}
@@ -3842,7 +3842,7 @@ export default function POSCommandCenter() {
                       </p>
                       {!machineSearchQuery && (
                         <Button 
-                          className="bg-accent hover:bg-accent/90"
+                          className="bg-[#17b3a6] hover:bg-[#0e8f84]"
                           onClick={() => setNewMachineOpen(true)}
                         >
                           <Plus className="w-4 h-4 mr-2" />
@@ -3857,7 +3857,7 @@ export default function POSCommandCenter() {
                       <Card 
                         key={machine.id} 
                         className={`border transition-colors ${
-                          machine.status === 'operational' ? 'bg-card border hover:border-accent/50' :
+                          machine.status === 'operational' ? 'bg-card border hover:border-[#17b3a6]/50' :
                           machine.status === 'needs_maintenance' ? 'bg-amber-500/5 border-amber-500/30 hover:border-amber-500/50' :
                           'bg-red-500/5 border-red-500/30 hover:border-red-500/50'
                         }`}
@@ -3926,10 +3926,10 @@ export default function POSCommandCenter() {
                             </div>
                             <div className="bg-background rounded-lg p-3">
                               <div className="flex items-center gap-2 mb-1">
-                                <DollarSign className="w-3 h-3 text-accent" />
+                                <DollarSign className="w-3 h-3 text-[#17b3a6]" />
                                 <p className="text-xs text-muted-foreground">Revenue</p>
                               </div>
-                              <p className="text-xl font-bold text-accent" data-testid={`text-machine-revenue-${machine.id}`}>
+                              <p className="text-xl font-bold text-[#17b3a6]" data-testid={`text-machine-revenue-${machine.id}`}>
                                 ${machine.revenue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                               </p>
                             </div>
@@ -3988,7 +3988,7 @@ export default function POSCommandCenter() {
                               <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground/70 hover:text-foreground" aria-label="View machine">
                                 <Eye className="w-3.5 h-3.5" />
                               </Button>
-                              <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground/70 hover:text-accent" aria-label="Edit machine">
+                              <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground/70 hover:text-[#17b3a6]" aria-label="Edit machine">
                                 <Edit className="w-3.5 h-3.5" />
                               </Button>
                             </div>
@@ -4002,16 +4002,16 @@ export default function POSCommandCenter() {
                 {/* Repair Logs & Maintenance Section */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 mt-6">
                   {/* Repair Log Panel */}
-                  <Card className="bg-card/80 backdrop-blur border border-border/30">
+                  <Card className="bg-card/80 backdrop-blur border border-[#1d3f63]/30">
                     <CardHeader className="pb-3">
                       <div className="flex items-center justify-between gap-2">
                         <CardTitle className="text-lg font-bold text-foreground flex items-center gap-2">
-                          <ClipboardList className="w-5 h-5 text-accent" />
+                          <ClipboardList className="w-5 h-5 text-[#17b3a6]" />
                           Repair Logs
                         </CardTitle>
                         <Button 
                           size="sm" 
-                          className="bg-accent hover:bg-accent/90 h-8"
+                          className="bg-[#17b3a6] hover:bg-[#0e8f84] h-8"
                           onClick={() => setNewRepairLogOpen(true)}
                           data-testid="button-new-repair-log"
                         >
@@ -4025,7 +4025,7 @@ export default function POSCommandCenter() {
                             key={tab}
                             size="sm"
                             variant={repairLogsTab === tab ? "default" : "outline"}
-                            className={`h-7 text-xs ${repairLogsTab === tab ? "bg-secondary hover:bg-[#2a4a6f]" : ""}`}
+                            className={`h-7 text-xs ${repairLogsTab === tab ? "bg-[#1d3f63] hover:bg-[#2a4a6f]" : ""}`}
                             onClick={() => setRepairLogsTab(tab)}
                             data-testid={`button-repair-filter-${tab}`}
                           >
@@ -4038,7 +4038,7 @@ export default function POSCommandCenter() {
                       <ScrollArea className="h-64">
                         {repairTicketsLoading ? (
                           <div className="flex items-center justify-center h-32">
-                            <RefreshCw className="w-6 h-6 text-accent animate-spin" />
+                            <RefreshCw className="w-6 h-6 text-[#17b3a6] animate-spin" />
                           </div>
                         ) : ((repairTicketsData as any)?.tickets || []).filter((t: any) => 
                           repairLogsTab === "all" || t.status === repairLogsTab
@@ -4054,7 +4054,7 @@ export default function POSCommandCenter() {
                               .map((ticket: any) => (
                                 <div 
                                   key={ticket.id} 
-                                  className="p-3 bg-background rounded-lg border hover:border-accent/30 transition-colors"
+                                  className="p-3 bg-background rounded-lg border hover:border-[#17b3a6]/30 transition-colors"
                                   data-testid={`repair-ticket-${ticket.id}`}
                                 >
                                   <div className="flex items-start justify-between gap-2 mb-2">
@@ -4123,10 +4123,10 @@ export default function POSCommandCenter() {
                   </Card>
 
                   {/* Maintenance Schedule Card */}
-                  <Card className="bg-card/80 backdrop-blur border border-border/30">
+                  <Card className="bg-card/80 backdrop-blur border border-[#1d3f63]/30">
                     <CardHeader className="pb-3">
                       <CardTitle className="text-lg font-bold text-foreground flex items-center gap-2">
-                        <CalendarDays className="w-5 h-5 text-accent" />
+                        <CalendarDays className="w-5 h-5 text-[#17b3a6]" />
                         Maintenance Schedule
                       </CardTitle>
                     </CardHeader>
@@ -4134,7 +4134,7 @@ export default function POSCommandCenter() {
                       <ScrollArea className="h-64">
                         {maintenanceScheduleLoading ? (
                           <div className="flex items-center justify-center h-32">
-                            <RefreshCw className="w-6 h-6 text-accent animate-spin" />
+                            <RefreshCw className="w-6 h-6 text-[#17b3a6] animate-spin" />
                           </div>
                         ) : ((maintenanceScheduleData as any)?.schedule || []).length === 0 ? (
                           <div className="text-center py-8 text-muted-foreground">
@@ -4171,7 +4171,7 @@ export default function POSCommandCenter() {
                                 {((maintenanceScheduleData as any)?.upcoming || []).map((task: any) => (
                                   <div 
                                     key={task.id} 
-                                    className="p-3 bg-background rounded-lg border hover:border-accent/30 transition-colors mb-2"
+                                    className="p-3 bg-background rounded-lg border hover:border-[#17b3a6]/30 transition-colors mb-2"
                                     data-testid={`maintenance-upcoming-${task.id}`}
                                   >
                                     <div className="flex items-start justify-between gap-2">
@@ -4210,18 +4210,18 @@ export default function POSCommandCenter() {
                 </div>
 
                 {/* Predictive Maintenance Dashboard */}
-                <Card className="bg-card/80 backdrop-blur border border-border/30 mt-4">
+                <Card className="bg-card/80 backdrop-blur border border-[#1d3f63]/30 mt-4">
                   <CardHeader className="pb-3">
                     <CardTitle className="text-lg font-bold text-foreground flex items-center gap-2">
-                      <Activity className="w-5 h-5 text-accent" />
+                      <Activity className="w-5 h-5 text-[#17b3a6]" />
                       Predictive Maintenance Dashboard
-                      <Badge className="bg-accent/20 text-accent text-xs ml-2">AI-Powered</Badge>
+                      <Badge className="bg-[#17b3a6]/20 text-[#17b3a6] text-xs ml-2">AI-Powered</Badge>
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="pt-0">
                     {predictiveMaintenanceLoading ? (
                       <div className="flex items-center justify-center h-32">
-                        <RefreshCw className="w-6 h-6 text-accent animate-spin" />
+                        <RefreshCw className="w-6 h-6 text-[#17b3a6] animate-spin" />
                       </div>
                     ) : (
                       <>
@@ -4300,18 +4300,18 @@ export default function POSCommandCenter() {
                 </Card>
 
                 {/* Service Guy AI Chat Widget */}
-                <Card className="bg-gradient-to-br from-secondary to-secondary/80 border border-accent/30 mt-4">
+                <Card className="bg-gradient-to-br from-[#1d3f63] to-[#1d3f63]/80 border border-[#17b3a6]/30 mt-4">
                   <CardHeader className="pb-3">
                     <div className="flex items-center justify-between">
                       <CardTitle className="text-lg font-bold text-white flex items-center gap-2">
-                        <Sparkles className="w-5 h-5 text-accent" />
+                        <Sparkles className="w-5 h-5 text-[#17b3a6]" />
                         Service Guy AI
-                        <Badge className="bg-accent text-accent-foreground text-xs">Expert Technician</Badge>
+                        <Badge className="bg-[#17b3a6] text-white text-xs">Expert Technician</Badge>
                       </CardTitle>
                       <Button 
                         size="sm" 
                         variant="outline" 
-                        className="border-accent/50 text-accent hover:bg-accent/20 h-8"
+                        className="border-[#17b3a6]/50 text-[#17b3a6] hover:bg-[#17b3a6]/20 h-8"
                         onClick={() => setServiceGuyOpen(!serviceGuyOpen)}
                         data-testid="button-toggle-service-guy"
                       >
@@ -4367,7 +4367,7 @@ export default function POSCommandCenter() {
                               <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
                                 <div className={`max-w-[80%] p-3 rounded-lg ${
                                   msg.role === "user" 
-                                    ? "bg-accent text-accent-foreground" 
+                                    ? "bg-[#17b3a6] text-white" 
                                     : "bg-white/10 text-white"
                                 }`}>
                                   <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
@@ -4411,7 +4411,7 @@ export default function POSCommandCenter() {
                           data-testid="input-service-guy-message"
                         />
                         <Button 
-                          className="bg-accent hover:bg-accent/90"
+                          className="bg-[#17b3a6] hover:bg-[#0e8f84]"
                           disabled={!serviceGuyMessage.trim() || serviceGuyAIMutation.isPending}
                           onClick={() => {
                             if (serviceGuyMessage.trim()) {
@@ -4457,7 +4457,7 @@ export default function POSCommandCenter() {
                       />
                     </div>
                     <Button 
-                      className="bg-accent hover:bg-accent/90 h-9"
+                      className="bg-[#17b3a6] hover:bg-[#0e8f84] h-9"
                       onClick={() => setNewRouteOpen(true)}
                       data-testid="button-new-route"
                     >
@@ -4468,11 +4468,11 @@ export default function POSCommandCenter() {
                 </div>
 
                 {/* Real-time Status Panel */}
-                <Card className="bg-card/80 backdrop-blur border border-accent/20">
+                <Card className="bg-card/80 backdrop-blur border border-[#17b3a6]/20">
                   <CardContent className="p-4">
                     <div className="flex items-center justify-between mb-3">
                       <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                        <Activity className="w-4 h-4 text-accent" />
+                        <Activity className="w-4 h-4 text-[#17b3a6]" />
                         Live Route Status
                       </h3>
                       <Badge className="bg-green-500/20 text-green-400 text-xs">
@@ -4503,7 +4503,7 @@ export default function POSCommandCenter() {
                         </p>
                       </div>
                       <div className="bg-background rounded-lg p-2 sm:p-3 text-center col-span-2 sm:col-span-1">
-                        <p className="text-lg sm:text-2xl font-bold text-accent">
+                        <p className="text-lg sm:text-2xl font-bold text-[#17b3a6]">
                           ${routes.reduce((acc: number, r: any) => acc + (r.estimatedRevenue || 0), 0).toFixed(0)}
                         </p>
                         <p className="text-xs sm:text-xs text-muted-foreground">Est. Revenue</p>
@@ -4520,8 +4520,8 @@ export default function POSCommandCenter() {
                         <p className="text-xs sm:text-xs text-muted-foreground uppercase tracking-wide">Total Routes</p>
                         <p className="text-2xl sm:text-3xl font-black text-foreground" data-testid="stat-total-routes">{routeStatusCounts.total}</p>
                       </div>
-                      <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-accent/20 flex items-center justify-center shrink-0">
-                        <Truck className="w-4 h-4 sm:w-5 sm:h-5 text-accent" />
+                      <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#17b3a6]/20 flex items-center justify-center shrink-0">
+                        <Truck className="w-4 h-4 sm:w-5 sm:h-5 text-[#17b3a6]" />
                       </div>
                     </CardContent>
                   </Card>
@@ -4555,12 +4555,12 @@ export default function POSCommandCenter() {
                     <CardContent className="p-3 sm:p-4 flex items-center justify-between gap-2">
                       <div>
                         <p className="text-xs sm:text-xs text-muted-foreground uppercase tracking-wide">Total Stops</p>
-                        <p className="text-2xl sm:text-3xl font-black text-accent" data-testid="stat-total-stops">
+                        <p className="text-2xl sm:text-3xl font-black text-[#17b3a6]" data-testid="stat-total-stops">
                           {routeStatusCounts.totalStops}
                         </p>
                       </div>
-                      <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-accent/20 flex items-center justify-center shrink-0">
-                        <MapPin className="w-4 h-4 sm:w-5 sm:h-5 text-accent" />
+                      <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#17b3a6]/20 flex items-center justify-center shrink-0">
+                        <MapPin className="w-4 h-4 sm:w-5 sm:h-5 text-[#17b3a6]" />
                       </div>
                     </CardContent>
                   </Card>
@@ -4570,7 +4570,7 @@ export default function POSCommandCenter() {
                 {routesLoading ? (
                   <div className="flex items-center justify-center h-48">
                     <div className="flex flex-col items-center gap-3">
-                      <RefreshCw className="w-8 h-8 text-accent animate-spin" />
+                      <RefreshCw className="w-8 h-8 text-[#17b3a6] animate-spin" />
                       <p className="text-muted-foreground text-sm">Loading routes...</p>
                     </div>
                   </div>
@@ -4585,8 +4585,8 @@ export default function POSCommandCenter() {
                 ) : filteredRoutes.length === 0 ? (
                   <div className="flex items-center justify-center h-48">
                     <div className="text-center">
-                      <div className="w-16 h-16 rounded-full bg-secondary/50 flex items-center justify-center mx-auto mb-4">
-                        <Truck className="w-8 h-8 text-accent" />
+                      <div className="w-16 h-16 rounded-full bg-[#1d3f63]/50 flex items-center justify-center mx-auto mb-4">
+                        <Truck className="w-8 h-8 text-[#17b3a6]" />
                       </div>
                       <h3 className="text-lg font-bold text-foreground mb-2">
                         {routeSearchQuery ? "No routes found" : "No routes yet"}
@@ -4598,7 +4598,7 @@ export default function POSCommandCenter() {
                       </p>
                       {!routeSearchQuery && (
                         <Button 
-                          className="bg-accent hover:bg-accent/90"
+                          className="bg-[#17b3a6] hover:bg-[#0e8f84]"
                           onClick={() => setNewRouteOpen(true)}
                         >
                           <Plus className="w-4 h-4 mr-2" />
@@ -4614,14 +4614,14 @@ export default function POSCommandCenter() {
                       <Button
                         variant={!selectedRouteId ? "default" : "outline"}
                         size="sm"
-                        className={!selectedRouteId ? "bg-accent hover:bg-accent/90" : ""}
+                        className={!selectedRouteId ? "bg-[#17b3a6] hover:bg-[#0e8f84]" : ""}
                         onClick={() => setSelectedRouteId(null)}
                         data-testid="button-view-all-routes"
                       >
                         All Routes
                       </Button>
                       {selectedRouteId && (
-                        <Badge className="bg-secondary/30 text-foreground">
+                        <Badge className="bg-[#1d3f63]/30 text-foreground">
                           Route Builder Active
                         </Badge>
                       )}
@@ -4655,7 +4655,7 @@ export default function POSCommandCenter() {
                                 <CardHeader className="pb-2">
                                   <div className="flex items-center justify-between">
                                     <CardTitle className="text-base flex items-center gap-2">
-                                      <MapPinned className="w-4 h-4 text-accent" />
+                                      <MapPinned className="w-4 h-4 text-[#17b3a6]" />
                                       Route Stops ({stops.length})
                                     </CardTitle>
                                     <div className="flex items-center gap-2">
@@ -4681,7 +4681,7 @@ export default function POSCommandCenter() {
                                       className={`flex items-center gap-3 p-3 rounded-lg border transition-colors cursor-move ${
                                         stop.status === 'completed' ? 'bg-green-500/5 border-green-500/20' :
                                         stop.status === 'in_transit' ? 'bg-blue-500/5 border-blue-500/20' :
-                                        'bg-background border-border/50 hover:border-accent/30'
+                                        'bg-background border-border/50 hover:border-[#17b3a6]/30'
                                       }`}
                                       data-testid={`stop-card-${stop.id}`}
                                     >
@@ -4768,7 +4768,7 @@ export default function POSCommandCenter() {
                               <Card className="bg-card border">
                                 <CardHeader className="pb-2">
                                   <CardTitle className="text-base flex items-center gap-2">
-                                    <Bell className="w-4 h-4 text-accent" />
+                                    <Bell className="w-4 h-4 text-[#17b3a6]" />
                                     Customer Notifications
                                   </CardTitle>
                                 </CardHeader>
@@ -4820,7 +4820,7 @@ export default function POSCommandCenter() {
                                     {selectedRoute.status !== 'in_progress' && selectedRoute.status !== 'completed' && selectedRoute.status !== 'cancelled' && (
                                       <Button
                                         size="sm"
-                                        className="flex-1 bg-accent hover:bg-accent/90 text-accent-foreground"
+                                        className="flex-1 bg-[#17b3a6] hover:bg-[#0e8f84] text-white"
                                         disabled={updateRouteStatusMutation.isPending}
                                         onClick={() => updateRouteStatusMutation.mutate({ routeId: selectedRoute.id, status: "in_progress" })}
                                         data-testid="button-start-route"
@@ -4831,7 +4831,7 @@ export default function POSCommandCenter() {
                                     {selectedRoute.status === 'in_progress' && (
                                       <Button
                                         size="sm"
-                                        className="flex-1 bg-accent hover:bg-accent/90 text-accent-foreground"
+                                        className="flex-1 bg-[#17b3a6] hover:bg-[#0e8f84] text-white"
                                         disabled={updateRouteStatusMutation.isPending}
                                         onClick={() => updateRouteStatusMutation.mutate({ routeId: selectedRoute.id, status: "completed" })}
                                         data-testid="button-complete-route"
@@ -4858,7 +4858,7 @@ export default function POSCommandCenter() {
                               <Card className="bg-card border">
                                 <CardHeader className="pb-2">
                                   <CardTitle className="text-base flex items-center gap-2">
-                                    <Users className="w-4 h-4 text-accent" />
+                                    <Users className="w-4 h-4 text-[#17b3a6]" />
                                     Driver
                                   </CardTitle>
                                 </CardHeader>
@@ -4867,7 +4867,7 @@ export default function POSCommandCenter() {
                                     <div className="bg-background rounded-lg p-3 space-y-2">
                                       <div className="flex items-center gap-3">
                                         <Avatar className="w-10 h-10">
-                                          <AvatarFallback className="bg-secondary text-white text-sm">
+                                          <AvatarFallback className="bg-[#1d3f63] text-white text-sm">
                                             {selectedRoute.driverName.split(" ").map((n: string) => n[0]).join("")}
                                           </AvatarFallback>
                                         </Avatar>
@@ -4893,7 +4893,7 @@ export default function POSCommandCenter() {
                               <Card className="bg-card border">
                                 <CardHeader className="pb-2">
                                   <CardTitle className="text-base flex items-center gap-2">
-                                    <MapPin className="w-4 h-4 text-accent" />
+                                    <MapPin className="w-4 h-4 text-[#17b3a6]" />
                                     Route Summary
                                   </CardTitle>
                                 </CardHeader>
@@ -4929,7 +4929,7 @@ export default function POSCommandCenter() {
                             className={`border transition-colors cursor-pointer ${
                               route.status === 'completed' ? 'bg-green-500/5 border-green-500/30 hover:border-green-500/50' :
                               route.status === 'in_progress' ? 'bg-blue-500/5 border-blue-500/30 hover:border-blue-500/50' :
-                              'bg-card border hover:border-accent/50'
+                              'bg-card border hover:border-[#17b3a6]/50'
                             }`}
                             onClick={() => setSelectedRouteId(route.id)}
                             data-testid={`card-route-${route.id}`}
@@ -4985,10 +4985,10 @@ export default function POSCommandCenter() {
                                 </div>
                                 <div className="bg-background rounded-lg p-3">
                                   <div className="flex items-center gap-2 mb-1">
-                                    <DollarSign className="w-3 h-3 text-accent" />
+                                    <DollarSign className="w-3 h-3 text-[#17b3a6]" />
                                     <p className="text-xs text-muted-foreground">Revenue</p>
                                   </div>
-                                  <p className="text-xl font-bold text-accent" data-testid={`text-route-revenue-${route.id}`}>
+                                  <p className="text-xl font-bold text-[#17b3a6]" data-testid={`text-route-revenue-${route.id}`}>
                                     ${route.estimatedRevenue.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
                                   </p>
                                 </div>
@@ -5010,7 +5010,7 @@ export default function POSCommandCenter() {
                                       className={`h-full rounded-full transition-all ${
                                         route.status === 'completed' ? 'bg-green-500' :
                                         route.status === 'in_progress' ? 'bg-blue-500' :
-                                        'bg-accent'
+                                        'bg-[#17b3a6]'
                                       }`}
                                       style={{ width: `${(route.completedStops / route.totalStops) * 100}%` }}
                                     ></div>
@@ -5021,7 +5021,7 @@ export default function POSCommandCenter() {
                               {/* Driver Info */}
                               <div className="flex items-center gap-2 text-sm border-t border pt-3">
                                 <Avatar className="w-6 h-6">
-                                  <AvatarFallback className="bg-secondary text-white text-xs">
+                                  <AvatarFallback className="bg-[#1d3f63] text-white text-xs">
                                     {route.driverName?.split(" ").map((n: string) => n[0]).join("") || "?"}
                                   </AvatarFallback>
                                 </Avatar>
@@ -5078,7 +5078,7 @@ export default function POSCommandCenter() {
                       </SelectContent>
                     </Select>
                     <Button 
-                      className="bg-accent hover:bg-accent/90 text-accent-foreground h-9" 
+                      className="bg-[#17b3a6] hover:bg-[#0e8f84] text-white h-9" 
                       onClick={() => setNewPartOpen(true)}
                       data-testid="button-new-part"
                     >
@@ -5113,12 +5113,12 @@ export default function POSCommandCenter() {
                       <div className="flex items-center justify-between gap-2">
                         <div>
                           <p className="text-muted-foreground text-xs sm:text-xs uppercase tracking-wide mb-1">Total Value</p>
-                          <p className="text-2xl sm:text-3xl font-bold text-accent" data-testid="text-total-inventory-value">
+                          <p className="text-2xl sm:text-3xl font-bold text-[#17b3a6]" data-testid="text-total-inventory-value">
                             ${inventoryStats.totalValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </p>
                         </div>
-                        <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg bg-accent/20 flex items-center justify-center shrink-0">
-                          <DollarSign className="w-5 h-5 sm:w-6 sm:h-6 text-accent" />
+                        <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg bg-[#17b3a6]/20 flex items-center justify-center shrink-0">
+                          <DollarSign className="w-5 h-5 sm:w-6 sm:h-6 text-[#17b3a6]" />
                         </div>
                       </div>
                     </CardContent>
@@ -5163,7 +5163,7 @@ export default function POSCommandCenter() {
                 <Card className="bg-card border" data-testid="card-inventory-table">
                   <CardHeader className="pb-3">
                     <CardTitle className="text-foreground text-lg flex items-center gap-2">
-                      <Package className="w-5 h-5 text-accent" />
+                      <Package className="w-5 h-5 text-[#17b3a6]" />
                       Inventory Items
                       <Badge className="bg-muted/50 text-muted-foreground ml-2">{filteredInventory.length} items</Badge>
                     </CardTitle>
@@ -5171,7 +5171,7 @@ export default function POSCommandCenter() {
                   <CardContent>
                     {inventoryLoading ? (
                       <div className="flex items-center justify-center py-12">
-                        <RefreshCw className="w-6 h-6 animate-spin text-accent" />
+                        <RefreshCw className="w-6 h-6 animate-spin text-[#17b3a6]" />
                         <span className="ml-2 text-muted-foreground">Loading inventory...</span>
                       </div>
                     ) : inventoryError ? (
@@ -5190,7 +5190,7 @@ export default function POSCommandCenter() {
                         <Button 
                           variant="outline" 
                           size="sm" 
-                          className="mt-3 border-accent text-accent hover:bg-accent/90 hover:text-foreground"
+                          className="mt-3 border-[#17b3a6] text-[#17b3a6] hover:bg-[#17b3a6] hover:text-foreground"
                           onClick={() => setNewPartOpen(true)}
                           data-testid="button-add-first-part"
                         >
@@ -5257,7 +5257,7 @@ export default function POSCommandCenter() {
                                     </span>
                                   </td>
                                   <td className="py-3 px-4">
-                                    <span className="text-accent font-medium" data-testid={`text-total-value-${item.id}`}>
+                                    <span className="text-[#17b3a6] font-medium" data-testid={`text-total-value-${item.id}`}>
                                       ${totalValue.toFixed(2)}
                                     </span>
                                   </td>
@@ -5287,7 +5287,7 @@ export default function POSCommandCenter() {
                                       <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground/70 hover:text-foreground" aria-label="View item">
                                         <Eye className="w-3.5 h-3.5" />
                                       </Button>
-                                      <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground/70 hover:text-accent" aria-label="Edit item">
+                                      <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground/70 hover:text-[#17b3a6]" aria-label="Edit item">
                                         <Edit className="w-3.5 h-3.5" />
                                       </Button>
                                     </div>
@@ -5339,8 +5339,8 @@ export default function POSCommandCenter() {
                         variant={analyticsPeriod === period ? "default" : "outline"}
                         size="sm"
                         className={analyticsPeriod === period 
-                          ? "bg-accent hover:bg-accent/90 text-accent-foreground" 
-                          : "border text-muted-foreground hover:text-foreground hover:border-accent"
+                          ? "bg-[#17b3a6] hover:bg-[#0e8f84] text-white" 
+                          : "border text-muted-foreground hover:text-foreground hover:border-[#17b3a6]"
                         }
                         onClick={() => setAnalyticsPeriod(period)}
                         data-testid={`button-period-${period}`}
@@ -5357,8 +5357,8 @@ export default function POSCommandCenter() {
                   <Card className="bg-card border" data-testid="kpi-revenue">
                     <CardContent className="p-3 sm:p-4">
                       <div className="flex items-center justify-between mb-1 sm:mb-2">
-                        <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-accent/20 flex items-center justify-center">
-                          <DollarSign className="w-4 h-4 sm:w-5 sm:h-5 text-accent" />
+                        <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-[#17b3a6]/20 flex items-center justify-center">
+                          <DollarSign className="w-4 h-4 sm:w-5 sm:h-5 text-[#17b3a6]" />
                         </div>
                         {analyticsPeriod === "month" && dashboardStats.month.growth !== null && (
                           <Badge className="bg-emerald-500/20 text-emerald-400 text-xs sm:text-xs px-1.5 sm:px-2">
@@ -5464,7 +5464,7 @@ export default function POSCommandCenter() {
                         <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-pink-500/20 flex items-center justify-center">
                           <Clock className="w-4 h-4 sm:w-5 sm:h-5 text-pink-400" />
                         </div>
-                        <Badge className="bg-secondary text-muted-foreground text-xs sm:text-xs px-1.5 sm:px-2">
+                        <Badge className="bg-[#1d3f63] text-muted-foreground text-xs sm:text-xs px-1.5 sm:px-2">
                           <Activity className="w-2.5 h-2.5 sm:w-3 sm:h-3 mr-0.5 sm:mr-1" />
                           Live
                         </Badge>
@@ -5489,11 +5489,11 @@ export default function POSCommandCenter() {
                         </div>
                         <div className="flex items-center gap-2">
                           <div className="flex items-center gap-1">
-                            <div className="w-3 h-3 rounded bg-accent"></div>
+                            <div className="w-3 h-3 rounded bg-[#17b3a6]"></div>
                             <span className="text-muted-foreground text-xs">Revenue</span>
                           </div>
                           <div className="flex items-center gap-1">
-                            <div className="w-3 h-3 rounded bg-secondary"></div>
+                            <div className="w-3 h-3 rounded bg-[#1d3f63]"></div>
                             <span className="text-muted-foreground text-xs">Target</span>
                           </div>
                         </div>
@@ -5502,7 +5502,7 @@ export default function POSCommandCenter() {
                     <CardContent className="pt-0">
                       {analyticsChartLoading ? (
                         <div className="h-[250px] flex items-center justify-center">
-                          <RefreshCw className="w-6 h-6 text-accent animate-spin" />
+                          <RefreshCw className="w-6 h-6 text-[#17b3a6] animate-spin" />
                         </div>
                       ) : (
                         <ResponsiveContainer width="100%" height={250}>
@@ -5513,8 +5513,8 @@ export default function POSCommandCenter() {
                           }))}>
                             <defs>
                               <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="5%" stopColor="#B87333" stopOpacity={0.4}/>
-                                <stop offset="95%" stopColor="#B87333" stopOpacity={0}/>
+                                <stop offset="5%" stopColor="#17b3a6" stopOpacity={0.4}/>
+                                <stop offset="95%" stopColor="#17b3a6" stopOpacity={0}/>
                               </linearGradient>
                             </defs>
                             <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.5} />
@@ -5525,8 +5525,8 @@ export default function POSCommandCenter() {
                               labelStyle={{ color: 'hsl(var(--foreground))' }}
                               formatter={(value: number) => [`$${value.toFixed(2)}`, 'Revenue']}
                             />
-                            <Area type="monotone" dataKey="target" stroke="#8B95A1" strokeDasharray="5 5" fill="none" />
-                            <Area type="monotone" dataKey="revenue" stroke="#B87333" strokeWidth={2} fill="url(#colorRevenue)" />
+                            <Area type="monotone" dataKey="target" stroke="#1d3f63" strokeDasharray="5 5" fill="none" />
+                            <Area type="monotone" dataKey="revenue" stroke="#17b3a6" strokeWidth={2} fill="url(#colorRevenue)" />
                           </AreaChart>
                         </ResponsiveContainer>
                       )}
@@ -5541,7 +5541,7 @@ export default function POSCommandCenter() {
                           <CardTitle className="text-foreground text-lg">Order Volume</CardTitle>
                           <p className="text-muted-foreground text-xs">Number of orders over selected period</p>
                         </div>
-                        <Badge className="bg-secondary/50 text-muted-foreground">
+                        <Badge className="bg-[#1d3f63]/50 text-muted-foreground">
                           {((analyticsChartData as any)?.chartData || []).reduce((sum: number, d: any) => sum + (d.orders || 0), 0)} total
                         </Badge>
                       </div>
@@ -5549,7 +5549,7 @@ export default function POSCommandCenter() {
                     <CardContent className="pt-0">
                       {analyticsChartLoading ? (
                         <div className="h-[250px] flex items-center justify-center">
-                          <RefreshCw className="w-6 h-6 text-accent animate-spin" />
+                          <RefreshCw className="w-6 h-6 text-[#17b3a6] animate-spin" />
                         </div>
                       ) : (
                         <ResponsiveContainer width="100%" height={250}>
@@ -5564,7 +5564,7 @@ export default function POSCommandCenter() {
                               contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '8px', color: 'hsl(var(--foreground))' }}
                               labelStyle={{ color: 'hsl(var(--foreground))' }}
                             />
-                            <Bar dataKey="orders" fill="#8B95A1" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="orders" fill="#1d3f63" radius={[4, 4, 0, 0]} />
                           </BarChart>
                         </ResponsiveContainer>
                       )}
@@ -5634,11 +5634,11 @@ export default function POSCommandCenter() {
                         <div className="flex items-center gap-2">
                           <span className="text-muted-foreground/70 text-xs">Low</span>
                           <div className="flex gap-0.5">
-                            <div className="w-4 h-4 rounded bg-secondary/30"></div>
-                            <div className="w-4 h-4 rounded bg-secondary/50"></div>
-                            <div className="w-4 h-4 rounded bg-secondary"></div>
-                            <div className="w-4 h-4 rounded bg-accent/70"></div>
-                            <div className="w-4 h-4 rounded bg-accent"></div>
+                            <div className="w-4 h-4 rounded bg-[#1d3f63]/30"></div>
+                            <div className="w-4 h-4 rounded bg-[#1d3f63]/50"></div>
+                            <div className="w-4 h-4 rounded bg-[#1d3f63]"></div>
+                            <div className="w-4 h-4 rounded bg-[#17b3a6]/70"></div>
+                            <div className="w-4 h-4 rounded bg-[#17b3a6]"></div>
                           </div>
                           <span className="text-muted-foreground/70 text-xs">High</span>
                         </div>
@@ -5683,11 +5683,11 @@ export default function POSCommandCenter() {
                       <div className="grid grid-cols-3 gap-4 mt-4 pt-4 border-t border">
                         <div className="text-center">
                           <p className="text-muted-foreground text-xs">Busiest Day</p>
-                          <p className="text-lg font-bold text-accent">{heatmap.total === 0 ? "—" : DAY_NAMES[heatmap.busiestDayIdx]}</p>
+                          <p className="text-lg font-bold text-[#17b3a6]">{heatmap.total === 0 ? "—" : DAY_NAMES[heatmap.busiestDayIdx]}</p>
                         </div>
                         <div className="text-center">
                           <p className="text-muted-foreground text-xs">Peak Hours</p>
-                          <p className="text-lg font-bold text-accent">
+                          <p className="text-lg font-bold text-[#17b3a6]">
                             {heatmap.total === 0 ? "—" : `${hourLabel(HEAT_HOUR_STARTS[heatmap.peakHourIdx])} - ${hourLabel(HEAT_HOUR_STARTS[heatmap.peakHourIdx] + 2)}`}
                           </p>
                         </div>
@@ -5785,7 +5785,7 @@ export default function POSCommandCenter() {
                       <div className="bg-background rounded-lg p-4">
                         <div className="flex items-center justify-between mb-2">
                           <span className="text-muted-foreground text-xs">Overall Utilization Rate</span>
-                          <span className="text-accent font-bold">
+                          <span className="text-[#17b3a6] font-bold">
                             {machineStatusCounts.total > 0 
                               ? Math.round((machineStatusCounts.operational / machineStatusCounts.total) * 100) 
                               : 0}%
@@ -5793,7 +5793,7 @@ export default function POSCommandCenter() {
                         </div>
                         <div className="h-4 bg-card rounded-full overflow-hidden">
                           <div 
-                            className="h-full bg-gradient-to-r from-primary to-accent rounded-full transition-all"
+                            className="h-full bg-gradient-to-r from-primary to-[#17b3a6] rounded-full transition-all"
                             style={{ 
                               width: `${machineStatusCounts.total > 0 
                                 ? (machineStatusCounts.operational / machineStatusCounts.total) * 100 
@@ -5827,7 +5827,7 @@ export default function POSCommandCenter() {
                                 </div>
                               </div>
                               <div className="text-right">
-                                <p className="text-sm font-bold text-accent">${machine.revenue.toFixed(2)}</p>
+                                <p className="text-sm font-bold text-[#17b3a6]">${machine.revenue.toFixed(2)}</p>
                                 <p className="text-xs text-muted-foreground/70 capitalize">{String(machine.status).replace(/_/g, " ")}</p>
                               </div>
                             </div>
@@ -5846,13 +5846,13 @@ export default function POSCommandCenter() {
                 <div className="flex items-center justify-between">
                   <div>
                     <h2 className="text-2xl font-bold text-foreground flex items-center gap-2">
-                      <GraduationCap className="w-7 h-7 text-accent" />
+                      <GraduationCap className="w-7 h-7 text-[#17b3a6]" />
                       The Laundromat Bible
                     </h2>
                     <p className="text-muted-foreground mt-1">Master the proven doctrines for laundromat success</p>
                   </div>
                   <Link href="/pricing">
-                    <Button className="bg-gradient-to-r from-secondary to-accent text-white" data-testid="button-unlock-training">
+                    <Button className="bg-gradient-to-r from-[#1d3f63] to-[#17b3a6] text-white" data-testid="button-unlock-training">
                       <Crown className="w-4 h-4 mr-2" />
                       Unlock Advanced Training
                     </Button>
@@ -5860,12 +5860,12 @@ export default function POSCommandCenter() {
                 </div>
 
                 {/* CLEAN Score Card */}
-                <Card className="bg-gradient-to-r from-secondary/20 to-accent/10 border border-accent/30" data-testid="card-clean-score">
+                <Card className="bg-gradient-to-r from-[#1d3f63]/20 to-[#17b3a6]/10 border border-[#17b3a6]/30" data-testid="card-clean-score">
                   <CardContent className="p-6">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-4">
-                        <div className="w-16 h-16 rounded-full bg-accent/20 flex items-center justify-center">
-                          <Target className="w-8 h-8 text-accent" />
+                        <div className="w-16 h-16 rounded-full bg-[#17b3a6]/20 flex items-center justify-center">
+                          <Target className="w-8 h-8 text-[#17b3a6]" />
                         </div>
                         <div>
                           <h3 className="text-xl font-bold text-foreground">Your C.L.E.A.N. Score</h3>
@@ -5873,7 +5873,7 @@ export default function POSCommandCenter() {
                         </div>
                       </div>
                       <div className="text-right">
-                        <div className="text-4xl font-bold text-accent" data-testid="text-clean-score">
+                        <div className="text-4xl font-bold text-[#17b3a6]" data-testid="text-clean-score">
                           {Math.min(100, Math.round(
                             (dashboardStats.today.revenue > 0 ? 20 : 0) +
                             (dashboardStats.today.orders > 0 ? 20 : 0) +
@@ -5888,7 +5888,7 @@ export default function POSCommandCenter() {
                     <div className="mt-4">
                       <div className="h-3 bg-background rounded-full overflow-hidden">
                         <div 
-                          className="h-full bg-gradient-to-r from-secondary to-accent rounded-full transition-all"
+                          className="h-full bg-gradient-to-r from-[#1d3f63] to-[#17b3a6] rounded-full transition-all"
                           style={{ width: `${Math.min(100, Math.round((dashboardStats.today.revenue > 0 ? 20 : 0) + (dashboardStats.today.orders > 0 ? 20 : 0) + (dashboardStats.customers.active > 0 ? 20 : 0) + (machines.length > 0 ? 20 : 0) + ((dashboardStats.customers.retention ?? 0) > 50 ? 20 : 0)))}%` }}
                         />
                       </div>
@@ -6130,7 +6130,7 @@ export default function POSCommandCenter() {
                 <Card className="bg-card border" data-testid="card-doctrine-insights">
                   <CardHeader>
                     <CardTitle className="text-foreground flex items-center gap-2">
-                      <Lightbulb className="w-5 h-5 text-accent" />
+                      <Lightbulb className="w-5 h-5 text-[#17b3a6]" />
                       Doctrine Insights from Your Data
                     </CardTitle>
                   </CardHeader>
@@ -6187,12 +6187,12 @@ export default function POSCommandCenter() {
                 </Card>
 
                 {/* Upgrade CTA Banner */}
-                <Card className="bg-gradient-to-r from-secondary to-secondary/80 border border-accent/50" data-testid="card-upgrade-cta">
+                <Card className="bg-gradient-to-r from-[#1d3f63] to-[#1d3f63]/80 border border-[#17b3a6]/50" data-testid="card-upgrade-cta">
                   <CardContent className="p-6">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 rounded-full bg-accent/20 flex items-center justify-center">
-                          <Crown className="w-7 h-7 text-accent" />
+                        <div className="w-14 h-14 rounded-full bg-[#17b3a6]/20 flex items-center justify-center">
+                          <Crown className="w-7 h-7 text-[#17b3a6]" />
                         </div>
                         <div>
                           <h3 className="text-xl font-bold text-white">Upgrade to Unlock Full Training</h3>
@@ -6200,7 +6200,7 @@ export default function POSCommandCenter() {
                         </div>
                       </div>
                       <Link href="/pricing">
-                        <Button className="bg-accent hover:bg-accent/90 text-accent-foreground" data-testid="button-upgrade-training">
+                        <Button className="bg-[#17b3a6] hover:bg-[#0e8f84] text-white" data-testid="button-upgrade-training">
                           View Plans
                           <ChevronRight className="w-4 h-4 ml-1" />
                         </Button>
@@ -6221,7 +6221,7 @@ export default function POSCommandCenter() {
                   <Card className="bg-card border" data-testid="card-business-profile">
                     <CardHeader>
                       <CardTitle className="text-foreground flex items-center gap-2">
-                        <Building className="w-5 h-5 text-accent" />
+                        <Building className="w-5 h-5 text-[#17b3a6]" />
                         Business Profile
                       </CardTitle>
                     </CardHeader>
@@ -6229,14 +6229,14 @@ export default function POSCommandCenter() {
                       {/* Logo Upload */}
                       <div className="flex items-center gap-4">
                         <div 
-                          className="w-20 h-20 rounded-lg bg-background border-2 border-dashed border flex items-center justify-center overflow-hidden cursor-pointer hover:border-accent transition-colors"
+                          className="w-20 h-20 rounded-lg bg-background border-2 border-dashed border flex items-center justify-center overflow-hidden cursor-pointer hover:border-[#17b3a6] transition-colors"
                           onClick={() => document.getElementById('logo-upload')?.click()}
                           data-testid="button-upload-logo"
                         >
                           {settingsForm.logoUrl ? (
                             <img src={settingsForm.logoUrl} alt="Logo" className="w-full h-full object-cover" />
                           ) : (
-                            <Upload className="w-8 h-8 text-accent" />
+                            <Upload className="w-8 h-8 text-[#17b3a6]" />
                           )}
                         </div>
                         <input 
@@ -6357,7 +6357,7 @@ export default function POSCommandCenter() {
                   <Card className="bg-card border" data-testid="card-service-pricing">
                     <CardHeader>
                       <CardTitle className="text-foreground flex items-center gap-2">
-                        <DollarSign className="w-5 h-5 text-accent" />
+                        <DollarSign className="w-5 h-5 text-[#17b3a6]" />
                         Service Pricing
                       </CardTitle>
                     </CardHeader>
@@ -6368,7 +6368,7 @@ export default function POSCommandCenter() {
                           onClick={() => setSettingsForm({ ...settingsForm, pricingMode: "flat_rate" })}
                           className={`flex-1 py-2 px-4 rounded-md text-sm font-medium transition-all ${
                             settingsForm.pricingMode === "flat_rate"
-                              ? "bg-accent text-accent-foreground"
+                              ? "bg-[#17b3a6] text-white"
                               : "text-muted-foreground hover:text-foreground"
                           }`}
                           data-testid="button-pricing-flat-rate"
@@ -6380,7 +6380,7 @@ export default function POSCommandCenter() {
                           onClick={() => setSettingsForm({ ...settingsForm, pricingMode: "per_pound" })}
                           className={`flex-1 py-2 px-4 rounded-md text-sm font-medium transition-all ${
                             settingsForm.pricingMode === "per_pound"
-                              ? "bg-accent text-accent-foreground"
+                              ? "bg-[#17b3a6] text-white"
                               : "text-muted-foreground hover:text-foreground"
                           }`}
                           data-testid="button-pricing-per-pound"
@@ -6547,7 +6547,7 @@ export default function POSCommandCenter() {
                   <Card className="bg-card border" data-testid="card-wdf-service-tiers">
                     <CardHeader>
                       <CardTitle className="text-foreground flex items-center gap-2">
-                        <Layers className="w-5 h-5 text-accent" />
+                        <Layers className="w-5 h-5 text-[#17b3a6]" />
                         WDF Service Tiers
                       </CardTitle>
                     </CardHeader>
@@ -6612,8 +6612,8 @@ export default function POSCommandCenter() {
                       </div>
                       
                       <div className="pt-2 border-t border-border/30">
-                        <div className="flex items-center gap-2 p-2 bg-accent/10 rounded-lg">
-                          <Lightbulb className="w-4 h-4 text-accent" />
+                        <div className="flex items-center gap-2 p-2 bg-[#17b3a6]/10 rounded-lg">
+                          <Lightbulb className="w-4 h-4 text-[#17b3a6]" />
                           <p className="text-xs text-muted-foreground">
                             Tier pricing is automatically applied when creating orders with the selected service type
                           </p>
@@ -6626,15 +6626,15 @@ export default function POSCommandCenter() {
                   <Card className="bg-card border" data-testid="card-calculator">
                     <CardHeader>
                       <CardTitle className="text-foreground flex items-center gap-2">
-                        <Scale className="w-5 h-5 text-accent" />
+                        <Scale className="w-5 h-5 text-[#17b3a6]" />
                         Calculator Integration
                       </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4">
                       <div className="flex items-center justify-between p-4 bg-background rounded-lg">
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-lg bg-accent/20 flex items-center justify-center">
-                            <Scale className="w-5 h-5 text-accent" />
+                          <div className="w-10 h-10 rounded-lg bg-[#17b3a6]/20 flex items-center justify-center">
+                            <Scale className="w-5 h-5 text-[#17b3a6]" />
                           </div>
                           <div>
                             <p className="text-white font-medium">Enable Price Calculator</p>
@@ -6685,7 +6685,7 @@ export default function POSCommandCenter() {
                   <Card className="bg-card border" data-testid="card-financial">
                     <CardHeader>
                       <CardTitle className="text-foreground flex items-center gap-2">
-                        <CreditCard className="w-5 h-5 text-accent" />
+                        <CreditCard className="w-5 h-5 text-[#17b3a6]" />
                         Financial Settings
                       </CardTitle>
                     </CardHeader>
@@ -6771,7 +6771,7 @@ export default function POSCommandCenter() {
                   <Card className="bg-card border lg:col-span-2" data-testid="card-subscription">
                     <CardHeader>
                       <CardTitle className="text-foreground flex items-center gap-2">
-                        <Crown className="w-5 h-5 text-accent" />
+                        <Crown className="w-5 h-5 text-[#17b3a6]" />
                         Subscription Plans
                       </CardTitle>
                     </CardHeader>
@@ -6781,8 +6781,8 @@ export default function POSCommandCenter() {
                         <div 
                           className={`p-5 rounded-xl border-2 transition-all cursor-pointer ${
                             settingsForm.currentPlan === "free"
-                              ? "border-accent bg-accent/10"
-                              : "border bg-background hover:border-accent/50"
+                              ? "border-[#17b3a6] bg-[#17b3a6]/10"
+                              : "border bg-background hover:border-[#17b3a6]/50"
                           }`}
                           onClick={() => setSettingsForm({ ...settingsForm, currentPlan: "free" })}
                           data-testid="plan-free"
@@ -6790,7 +6790,7 @@ export default function POSCommandCenter() {
                           <div className="flex items-center justify-between mb-3">
                             <h4 className="text-lg font-bold text-foreground">Free</h4>
                             {settingsForm.currentPlan === "free" && (
-                              <Badge className="bg-accent text-accent-foreground text-xs">Current</Badge>
+                              <Badge className="bg-[#17b3a6] text-white text-xs">Current</Badge>
                             )}
                           </div>
                           <p className="text-3xl font-black text-foreground mb-2">$0<span className="text-sm font-normal text-muted-foreground">/mo</span></p>
@@ -6806,8 +6806,8 @@ export default function POSCommandCenter() {
                         <div 
                           className={`p-5 rounded-xl border-2 transition-all cursor-pointer ${
                             settingsForm.currentPlan === "pro"
-                              ? "border-accent bg-accent/10"
-                              : "border bg-background hover:border-accent/50"
+                              ? "border-[#17b3a6] bg-[#17b3a6]/10"
+                              : "border bg-background hover:border-[#17b3a6]/50"
                           }`}
                           onClick={() => setSettingsForm({ ...settingsForm, currentPlan: "pro" })}
                           data-testid="plan-pro"
@@ -6815,10 +6815,10 @@ export default function POSCommandCenter() {
                           <div className="flex items-center justify-between mb-3">
                             <h4 className="text-lg font-bold text-foreground">Pro</h4>
                             {settingsForm.currentPlan === "pro" && (
-                              <Badge className="bg-accent text-accent-foreground text-xs">Current</Badge>
+                              <Badge className="bg-[#17b3a6] text-white text-xs">Current</Badge>
                             )}
                           </div>
-                          <p className="text-3xl font-black text-accent mb-2">$49<span className="text-sm font-normal text-muted-foreground">/mo</span></p>
+                          <p className="text-3xl font-black text-[#17b3a6] mb-2">$49<span className="text-sm font-normal text-muted-foreground">/mo</span></p>
                           <ul className="space-y-2 text-sm text-muted-foreground">
                             <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-400" /> Unlimited orders</li>
                             <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-400" /> Advanced analytics</li>
@@ -6831,22 +6831,22 @@ export default function POSCommandCenter() {
                         <div 
                           className={`p-5 rounded-xl border-2 transition-all cursor-pointer relative ${
                             settingsForm.currentPlan === "business"
-                              ? "border-accent bg-accent/10"
-                              : "border-accent/50 bg-background hover:border-accent"
+                              ? "border-[#17b3a6] bg-[#17b3a6]/10"
+                              : "border-[#17b3a6]/50 bg-background hover:border-[#17b3a6]"
                           }`}
                           onClick={() => setSettingsForm({ ...settingsForm, currentPlan: "business" })}
                           data-testid="plan-business"
                         >
-                          <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 bg-accent text-accent-foreground text-xs">
+                          <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 bg-[#17b3a6] text-white text-xs">
                             MOST POPULAR
                           </Badge>
                           <div className="flex items-center justify-between mb-3 mt-1">
                             <h4 className="text-lg font-bold text-foreground">Business</h4>
                             {settingsForm.currentPlan === "business" && (
-                              <Badge className="bg-accent text-accent-foreground text-xs">Current</Badge>
+                              <Badge className="bg-[#17b3a6] text-white text-xs">Current</Badge>
                             )}
                           </div>
-                          <p className="text-3xl font-black text-accent mb-2">$149<span className="text-sm font-normal text-muted-foreground">/mo</span></p>
+                          <p className="text-3xl font-black text-[#17b3a6] mb-2">$149<span className="text-sm font-normal text-muted-foreground">/mo</span></p>
                           <ul className="space-y-2 text-sm text-muted-foreground">
                             <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-400" /> Everything in Pro</li>
                             <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-400" /> Route optimization</li>
@@ -6859,8 +6859,8 @@ export default function POSCommandCenter() {
                         <div 
                           className={`p-5 rounded-xl border-2 transition-all cursor-pointer ${
                             settingsForm.currentPlan === "enterprise"
-                              ? "border-accent bg-accent/10"
-                              : "border bg-background hover:border-accent/50"
+                              ? "border-[#17b3a6] bg-[#17b3a6]/10"
+                              : "border bg-background hover:border-[#17b3a6]/50"
                           }`}
                           onClick={() => setSettingsForm({ ...settingsForm, currentPlan: "enterprise" })}
                           data-testid="plan-enterprise"
@@ -6868,7 +6868,7 @@ export default function POSCommandCenter() {
                           <div className="flex items-center justify-between mb-3">
                             <h4 className="text-lg font-bold text-foreground">Enterprise</h4>
                             {settingsForm.currentPlan === "enterprise" && (
-                              <Badge className="bg-accent text-accent-foreground text-xs">Current</Badge>
+                              <Badge className="bg-[#17b3a6] text-white text-xs">Current</Badge>
                             )}
                           </div>
                           <p className="text-3xl font-black text-purple-500 mb-2">$299<span className="text-sm font-normal text-muted-foreground">/mo</span></p>
@@ -6888,7 +6888,7 @@ export default function POSCommandCenter() {
                 <div className="flex justify-end">
                   <Button 
                     onClick={saveSettings} 
-                    className="bg-accent hover:bg-accent/90 text-accent-foreground px-8"
+                    className="bg-[#17b3a6] hover:bg-[#0e8f84] text-white px-8"
                     data-testid="button-save-settings"
                   >
                     <Check className="w-4 h-4 mr-2" />
@@ -6904,7 +6904,7 @@ export default function POSCommandCenter() {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
                     <h2 className="text-xl font-bold text-foreground flex items-center gap-2">
-                      <Calculator className="w-5 h-5 text-accent" />
+                      <Calculator className="w-5 h-5 text-[#17b3a6]" />
                       Business Calculators
                     </h2>
                     <p className="text-sm text-muted-foreground">Professional tools to optimize your laundromat operations</p>
@@ -6922,7 +6922,7 @@ export default function POSCommandCenter() {
                     <Button
                       key={tab.id}
                       variant={activeCalculator === tab.id ? "default" : "outline"}
-                      className={`gap-2 ${activeCalculator === tab.id ? "bg-accent hover:bg-accent/90" : ""}`}
+                      className={`gap-2 ${activeCalculator === tab.id ? "bg-[#17b3a6] hover:bg-[#0e8f84]" : ""}`}
                       onClick={() => setActiveCalculator(tab.id as typeof activeCalculator)}
                       data-testid={`tab-calculator-${tab.id}`}
                     >
@@ -6938,7 +6938,7 @@ export default function POSCommandCenter() {
                     <Card className="bg-card border" data-testid="card-pricing-calculator">
                       <CardHeader>
                         <CardTitle className="text-foreground flex items-center gap-2">
-                          <DollarSign className="w-5 h-5 text-accent" />
+                          <DollarSign className="w-5 h-5 text-[#17b3a6]" />
                           Pricing Calculator
                         </CardTitle>
                       </CardHeader>
@@ -7025,7 +7025,7 @@ export default function POSCommandCenter() {
                         </div>
 
                         <Button 
-                          className="w-full bg-accent hover:bg-accent/90 text-accent-foreground"
+                          className="w-full bg-[#17b3a6] hover:bg-[#0e8f84] text-white"
                           onClick={() => pricingCalculatorMutation.mutate(pricingForm)}
                           disabled={!pricingForm.weight || pricingCalculatorMutation.isPending}
                           data-testid="button-calculate-pricing"
@@ -7046,10 +7046,10 @@ export default function POSCommandCenter() {
                     </Card>
 
                     {/* Pricing Results */}
-                    <Card className="bg-gradient-to-br from-secondary to-secondary/80 border-accent/20" data-testid="card-pricing-results">
+                    <Card className="bg-gradient-to-br from-[#1d3f63] to-[#1d3f63]/80 border-[#17b3a6]/20" data-testid="card-pricing-results">
                       <CardHeader>
                         <CardTitle className="text-white flex items-center gap-2">
-                          <Receipt className="w-5 h-5 text-accent" />
+                          <Receipt className="w-5 h-5 text-[#17b3a6]" />
                           Price Breakdown
                         </CardTitle>
                       </CardHeader>
@@ -7080,7 +7080,7 @@ export default function POSCommandCenter() {
                             </div>
                             <div className="flex justify-between items-center py-4 bg-white/10 rounded-lg px-4">
                               <span className="text-white text-lg font-bold">Total</span>
-                              <span className="text-3xl font-black text-accent">${pricingResult.total.toFixed(2)}</span>
+                              <span className="text-3xl font-black text-[#17b3a6]">${pricingResult.total.toFixed(2)}</span>
                             </div>
                             <Button 
                               className="w-full bg-emerald-600 hover:bg-emerald-700 text-white"
@@ -7113,7 +7113,7 @@ export default function POSCommandCenter() {
                     <Card className="bg-card border" data-testid="card-profitability-calculator">
                       <CardHeader>
                         <CardTitle className="text-foreground flex items-center gap-2">
-                          <TrendingUp className="w-5 h-5 text-accent" />
+                          <TrendingUp className="w-5 h-5 text-[#17b3a6]" />
                           Monthly Inputs
                         </CardTitle>
                       </CardHeader>
@@ -7203,7 +7203,7 @@ export default function POSCommandCenter() {
                         </div>
 
                         <Button 
-                          className="w-full bg-accent hover:bg-accent/90 text-accent-foreground"
+                          className="w-full bg-[#17b3a6] hover:bg-[#0e8f84] text-white"
                           onClick={() => profitabilityCalculatorMutation.mutate(profitabilityForm)}
                           disabled={!profitabilityForm.monthlyRevenue || profitabilityCalculatorMutation.isPending}
                           data-testid="button-calculate-profitability"
@@ -7227,7 +7227,7 @@ export default function POSCommandCenter() {
                     <Card className="bg-card border lg:col-span-2" data-testid="card-profitability-results">
                       <CardHeader>
                         <CardTitle className="text-foreground flex items-center gap-2">
-                          <BarChart3 className="w-5 h-5 text-accent" />
+                          <BarChart3 className="w-5 h-5 text-[#17b3a6]" />
                           Profitability Analysis
                         </CardTitle>
                       </CardHeader>
@@ -7262,7 +7262,7 @@ export default function POSCommandCenter() {
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                               <div className="p-4 rounded-lg bg-muted/30 border">
                                 <h4 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
-                                  <Calendar className="w-4 h-4 text-accent" />
+                                  <Calendar className="w-4 h-4 text-[#17b3a6]" />
                                   Yearly Projection
                                 </h4>
                                 <div className="space-y-2">
@@ -7278,7 +7278,7 @@ export default function POSCommandCenter() {
                               </div>
                               <div className="p-4 rounded-lg bg-muted/30 border">
                                 <h4 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
-                                  <TrendingUp className="w-4 h-4 text-accent" />
+                                  <TrendingUp className="w-4 h-4 text-[#17b3a6]" />
                                   Growth Scenarios
                                 </h4>
                                 <div className="space-y-2">
@@ -7312,7 +7312,7 @@ export default function POSCommandCenter() {
                                         </div>
                                         <div className="h-2 bg-muted rounded-full overflow-hidden">
                                           <div 
-                                            className="h-full bg-accent rounded-full transition-all"
+                                            className="h-full bg-[#17b3a6] rounded-full transition-all"
                                             style={{ width: `${Math.min(value.percentage || 0, 100)}%` }}
                                           />
                                         </div>
@@ -7325,9 +7325,9 @@ export default function POSCommandCenter() {
 
                             {/* Recommendations */}
                             {profitabilityResult.recommendations && profitabilityResult.recommendations.length > 0 && (
-                              <div className="p-4 rounded-lg bg-secondary/10 border border-border/20">
+                              <div className="p-4 rounded-lg bg-[#1d3f63]/10 border border-[#1d3f63]/20">
                                 <h4 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
-                                  <Lightbulb className="w-4 h-4 text-accent" />
+                                  <Lightbulb className="w-4 h-4 text-[#17b3a6]" />
                                   Recommendations
                                 </h4>
                                 <ul className="space-y-2">
@@ -7358,7 +7358,7 @@ export default function POSCommandCenter() {
                     <Card className="bg-card border" data-testid="card-labor-calculator">
                       <CardHeader>
                         <CardTitle className="text-foreground flex items-center gap-2">
-                          <Users className="w-5 h-5 text-accent" />
+                          <Users className="w-5 h-5 text-[#17b3a6]" />
                           Labor Inputs
                         </CardTitle>
                       </CardHeader>
@@ -7435,7 +7435,7 @@ export default function POSCommandCenter() {
                         </div>
 
                         <Button 
-                          className="w-full bg-accent hover:bg-accent/90 text-accent-foreground"
+                          className="w-full bg-[#17b3a6] hover:bg-[#0e8f84] text-white"
                           onClick={() => laborCalculatorMutation.mutate(laborForm)}
                           disabled={!laborForm.numberOfEmployees || !laborForm.averageHourlyWage || laborCalculatorMutation.isPending}
                           data-testid="button-calculate-labor"
@@ -7456,10 +7456,10 @@ export default function POSCommandCenter() {
                     </Card>
 
                     {/* Labor Results */}
-                    <Card className="bg-gradient-to-br from-secondary to-secondary/80 border-accent/20" data-testid="card-labor-results">
+                    <Card className="bg-gradient-to-br from-[#1d3f63] to-[#1d3f63]/80 border-[#17b3a6]/20" data-testid="card-labor-results">
                       <CardHeader>
                         <CardTitle className="text-white flex items-center gap-2">
-                          <Coins className="w-5 h-5 text-accent" />
+                          <Coins className="w-5 h-5 text-[#17b3a6]" />
                           Labor Cost Analysis
                         </CardTitle>
                       </CardHeader>
@@ -7473,7 +7473,7 @@ export default function POSCommandCenter() {
                               </div>
                               <div className="p-4 rounded-lg bg-white/10">
                                 <p className="text-xs text-white/60 mb-1">Monthly Cost</p>
-                                <p className="text-2xl font-bold text-accent">${laborResult.monthlyLaborCost?.toLocaleString()}</p>
+                                <p className="text-2xl font-bold text-[#17b3a6]">${laborResult.monthlyLaborCost?.toLocaleString()}</p>
                               </div>
                               <div className="p-4 rounded-lg bg-white/10">
                                 <p className="text-xs text-white/60 mb-1">Annual Cost</p>
@@ -7510,7 +7510,7 @@ export default function POSCommandCenter() {
                     <Card className="bg-card border" data-testid="card-roi-calculator">
                       <CardHeader>
                         <CardTitle className="text-foreground flex items-center gap-2">
-                          <Cog className="w-5 h-5 text-accent" />
+                          <Cog className="w-5 h-5 text-[#17b3a6]" />
                           Machine Investment
                         </CardTitle>
                       </CardHeader>
@@ -7581,7 +7581,7 @@ export default function POSCommandCenter() {
                         </div>
 
                         <Button 
-                          className="w-full bg-accent hover:bg-accent/90 text-accent-foreground"
+                          className="w-full bg-[#17b3a6] hover:bg-[#0e8f84] text-white"
                           onClick={() => roiCalculatorMutation.mutate(roiForm)}
                           disabled={!roiForm.machineCost || !roiForm.cyclesPerDay || roiCalculatorMutation.isPending}
                           data-testid="button-calculate-roi"
@@ -7602,10 +7602,10 @@ export default function POSCommandCenter() {
                     </Card>
 
                     {/* ROI Results */}
-                    <Card className="bg-gradient-to-br from-secondary to-secondary/80 border-accent/20" data-testid="card-roi-results">
+                    <Card className="bg-gradient-to-br from-[#1d3f63] to-[#1d3f63]/80 border-[#17b3a6]/20" data-testid="card-roi-results">
                       <CardHeader>
                         <CardTitle className="text-white flex items-center gap-2">
-                          <TrendingUp className="w-5 h-5 text-accent" />
+                          <TrendingUp className="w-5 h-5 text-[#17b3a6]" />
                           Return on Investment
                         </CardTitle>
                       </CardHeader>
@@ -7619,7 +7619,7 @@ export default function POSCommandCenter() {
                               </div>
                               <div className="p-4 rounded-lg bg-white/10">
                                 <p className="text-xs text-white/60 mb-1">Monthly Profit</p>
-                                <p className="text-2xl font-bold text-accent">${roiResult.monthlyProfit?.toLocaleString()}</p>
+                                <p className="text-2xl font-bold text-[#17b3a6]">${roiResult.monthlyProfit?.toLocaleString()}</p>
                               </div>
                               <div className="p-4 rounded-lg bg-white/10">
                                 <p className="text-xs text-white/60 mb-1">Payback Period</p>
@@ -7659,7 +7659,7 @@ export default function POSCommandCenter() {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
                     <h2 className="text-xl font-bold text-foreground flex items-center gap-2">
-                      <FileText className="w-5 h-5 text-accent" />
+                      <FileText className="w-5 h-5 text-[#17b3a6]" />
                       Document Templates
                     </h2>
                     <p className="text-sm text-muted-foreground">Professional templates for your laundromat operations</p>
@@ -7677,7 +7677,7 @@ export default function POSCommandCenter() {
                     <Button
                       key={tab.id}
                       variant={activeTemplate === tab.id ? "default" : "outline"}
-                      className={`gap-2 ${activeTemplate === tab.id ? "bg-accent hover:bg-accent/90" : ""}`}
+                      className={`gap-2 ${activeTemplate === tab.id ? "bg-[#17b3a6] hover:bg-[#0e8f84]" : ""}`}
                       onClick={() => setActiveTemplate(tab.id as typeof activeTemplate)}
                       data-testid={`tab-template-${tab.id}`}
                     >
@@ -7690,43 +7690,43 @@ export default function POSCommandCenter() {
                 {/* Receipt Template */}
                 {activeTemplate === "receipt" && (
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <Card className="bg-card border shadow-lg receipt-print-area" data-testid="card-receipt-template">
+                    <Card className="bg-white border shadow-lg receipt-print-area" data-testid="card-receipt-template">
                       <CardContent className="p-8">
                         {/* Receipt Preview */}
                         <div className="max-w-sm mx-auto font-mono text-sm">
                           {/* Header */}
-                          <div className="text-center border-b border-dashed border-border pb-4 mb-4">
-                            <div className="w-16 h-16 bg-muted rounded-lg mx-auto mb-3 flex items-center justify-center">
+                          <div className="text-center border-b border-dashed border-gray-300 pb-4 mb-4">
+                            <div className="w-16 h-16 bg-gray-200 rounded-lg mx-auto mb-3 flex items-center justify-center">
                               <Building className="w-8 h-8 text-gray-400" />
                             </div>
-                            <h3 className="font-bold text-lg text-foreground">{settingsForm.businessName || "Your Laundromat"}</h3>
-                            <p className="text-xs text-muted-foreground">{settingsForm.address || "123 Main Street"}</p>
-                            <p className="text-xs text-muted-foreground">{settingsForm.city || "City"}, {settingsForm.state || "ST"} {settingsForm.zip || "00000"}</p>
-                            <p className="text-xs text-muted-foreground">{settingsForm.phone || "(555) 123-4567"}</p>
+                            <h3 className="font-bold text-lg text-gray-900">{settingsForm.businessName || "Your Laundromat"}</h3>
+                            <p className="text-xs text-gray-500">{settingsForm.address || "123 Main Street"}</p>
+                            <p className="text-xs text-gray-500">{settingsForm.city || "City"}, {settingsForm.state || "ST"} {settingsForm.zip || "00000"}</p>
+                            <p className="text-xs text-gray-500">{settingsForm.phone || "(555) 123-4567"}</p>
                           </div>
 
                           {/* Order Info */}
-                          <div className="border-b border-dashed border-border pb-4 mb-4">
+                          <div className="border-b border-dashed border-gray-300 pb-4 mb-4">
                             <div className="flex justify-between text-xs">
-                              <span className="text-muted-foreground">Order #:</span>
-                              <span className="font-semibold text-foreground">{templateReceiptData.orderNumber}</span>
+                              <span className="text-gray-500">Order #:</span>
+                              <span className="font-semibold text-gray-900">{templateReceiptData.orderNumber}</span>
                             </div>
                             <div className="flex justify-between text-xs">
-                              <span className="text-muted-foreground">Date:</span>
-                              <span className="text-muted-foreground">{new Date().toLocaleDateString()}</span>
+                              <span className="text-gray-500">Date:</span>
+                              <span className="text-gray-700">{new Date().toLocaleDateString()}</span>
                             </div>
                             <div className="flex justify-between text-xs">
-                              <span className="text-muted-foreground">Customer:</span>
-                              <span className="text-muted-foreground">{templateReceiptData.customerName}</span>
+                              <span className="text-gray-500">Customer:</span>
+                              <span className="text-gray-700">{templateReceiptData.customerName}</span>
                             </div>
                           </div>
 
                           {/* Items */}
-                          <div className="border-b border-dashed border-border pb-4 mb-4 space-y-2">
+                          <div className="border-b border-dashed border-gray-300 pb-4 mb-4 space-y-2">
                             {templateReceiptData.items.map((item, idx) => (
                               <div key={idx} className="flex justify-between text-xs">
-                                <span className="text-muted-foreground">{item.description}</span>
-                                <span className="text-foreground">${item.price.toFixed(2)}</span>
+                                <span className="text-gray-700">{item.description}</span>
+                                <span className="text-gray-900">${item.price.toFixed(2)}</span>
                               </div>
                             ))}
                           </div>
@@ -7734,23 +7734,23 @@ export default function POSCommandCenter() {
                           {/* Totals */}
                           <div className="space-y-1 mb-4">
                             <div className="flex justify-between text-xs">
-                              <span className="text-muted-foreground">Subtotal:</span>
-                              <span className="text-muted-foreground">${templateReceiptData.subtotal.toFixed(2)}</span>
+                              <span className="text-gray-500">Subtotal:</span>
+                              <span className="text-gray-700">${templateReceiptData.subtotal.toFixed(2)}</span>
                             </div>
                             <div className="flex justify-between text-xs">
-                              <span className="text-muted-foreground">Tax ({settingsForm.taxRate}%):</span>
-                              <span className="text-muted-foreground">${templateReceiptData.tax.toFixed(2)}</span>
+                              <span className="text-gray-500">Tax ({settingsForm.taxRate}%):</span>
+                              <span className="text-gray-700">${templateReceiptData.tax.toFixed(2)}</span>
                             </div>
-                            <div className="flex justify-between text-sm font-bold border-t border-border pt-2 mt-2">
-                              <span className="text-foreground">TOTAL:</span>
-                              <span className="text-foreground">${templateReceiptData.total.toFixed(2)}</span>
+                            <div className="flex justify-between text-sm font-bold border-t border-gray-300 pt-2 mt-2">
+                              <span className="text-gray-900">TOTAL:</span>
+                              <span className="text-gray-900">${templateReceiptData.total.toFixed(2)}</span>
                             </div>
                           </div>
 
                           {/* Payment Method */}
-                          <div className="border-t border-dashed border-border pt-4 text-center">
-                            <p className="text-xs text-muted-foreground">Payment: {templateReceiptData.paymentMethod}</p>
-                            <p className="text-xs text-muted-foreground mt-4">{settingsForm.receiptFooterMessage || "Thank you for your business!"}</p>
+                          <div className="border-t border-dashed border-gray-300 pt-4 text-center">
+                            <p className="text-xs text-gray-500">Payment: {templateReceiptData.paymentMethod}</p>
+                            <p className="text-xs text-gray-500 mt-4">{settingsForm.receiptFooterMessage || "Thank you for your business!"}</p>
                           </div>
                         </div>
                       </CardContent>
@@ -7763,7 +7763,7 @@ export default function POSCommandCenter() {
                         </CardHeader>
                         <CardContent className="space-y-3">
                           <Button
-                            className="w-full bg-accent hover:bg-accent/90 text-accent-foreground"
+                            className="w-full bg-[#17b3a6] hover:bg-[#0e8f84] text-white"
                             onClick={() => window.print()}
                             data-testid="button-receipt-pdf"
                           >
@@ -7788,72 +7788,72 @@ export default function POSCommandCenter() {
                 {/* Invoice Template */}
                 {activeTemplate === "invoice" && (
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <Card className="bg-card border shadow-lg receipt-print-area" data-testid="card-invoice-template">
+                    <Card className="bg-white border shadow-lg receipt-print-area" data-testid="card-invoice-template">
                       <CardContent className="p-8">
                         {/* Invoice Preview */}
                         <div className="max-w-md mx-auto">
                           {/* Header */}
                           <div className="flex justify-between items-start mb-8">
                             <div>
-                              <div className="w-16 h-16 bg-secondary rounded-lg flex items-center justify-center mb-3">
+                              <div className="w-16 h-16 bg-[#1d3f63] rounded-lg flex items-center justify-center mb-3">
                                 <Building className="w-8 h-8 text-white" />
                               </div>
-                              <h3 className="font-bold text-lg text-foreground">{settingsForm.businessName || "Your Laundromat"}</h3>
-                              <p className="text-xs text-muted-foreground">{settingsForm.address || "123 Main Street"}</p>
-                              <p className="text-xs text-muted-foreground">{settingsForm.phone || "(555) 123-4567"}</p>
+                              <h3 className="font-bold text-lg text-gray-900">{settingsForm.businessName || "Your Laundromat"}</h3>
+                              <p className="text-xs text-gray-500">{settingsForm.address || "123 Main Street"}</p>
+                              <p className="text-xs text-gray-500">{settingsForm.phone || "(555) 123-4567"}</p>
                             </div>
                             <div className="text-right">
-                              <h2 className="text-2xl font-bold text-accent mb-2">INVOICE</h2>
-                              <p className="text-sm text-muted-foreground">#{templateInvoiceData.invoiceNumber}</p>
-                              <p className="text-sm text-muted-foreground">Date: {new Date().toLocaleDateString()}</p>
-                              <p className="text-sm text-muted-foreground">Due: {templateInvoiceData.dueDate}</p>
+                              <h2 className="text-2xl font-bold text-[#17b3a6] mb-2">INVOICE</h2>
+                              <p className="text-sm text-gray-500">#{templateInvoiceData.invoiceNumber}</p>
+                              <p className="text-sm text-gray-500">Date: {new Date().toLocaleDateString()}</p>
+                              <p className="text-sm text-gray-500">Due: {templateInvoiceData.dueDate}</p>
                             </div>
                           </div>
 
                           {/* Bill To */}
-                          <div className="mb-8 p-4 bg-background rounded-lg">
-                            <p className="text-xs text-muted-foreground uppercase mb-1">Bill To:</p>
-                            <p className="font-semibold text-foreground">{templateInvoiceData.customerName}</p>
-                            <p className="text-sm text-muted-foreground">{templateInvoiceData.customerAddress}</p>
-                            <p className="text-sm text-muted-foreground">{templateInvoiceData.customerEmail}</p>
+                          <div className="mb-8 p-4 bg-gray-50 rounded-lg">
+                            <p className="text-xs text-gray-500 uppercase mb-1">Bill To:</p>
+                            <p className="font-semibold text-gray-900">{templateInvoiceData.customerName}</p>
+                            <p className="text-sm text-gray-500">{templateInvoiceData.customerAddress}</p>
+                            <p className="text-sm text-gray-500">{templateInvoiceData.customerEmail}</p>
                           </div>
 
                           {/* Items */}
                           <table className="w-full mb-8">
                             <thead>
-                              <tr className="border-b border-border">
-                                <th className="text-left text-xs text-muted-foreground pb-2">Description</th>
-                                <th className="text-right text-xs text-muted-foreground pb-2">Amount</th>
+                              <tr className="border-b border-gray-200">
+                                <th className="text-left text-xs text-gray-500 pb-2">Description</th>
+                                <th className="text-right text-xs text-gray-500 pb-2">Amount</th>
                               </tr>
                             </thead>
                             <tbody>
                               {templateReceiptData.items.map((item, idx) => (
-                                <tr key={idx} className="border-b border-border">
-                                  <td className="py-3 text-sm text-muted-foreground">{item.description}</td>
-                                  <td className="py-3 text-sm text-foreground text-right">${item.price.toFixed(2)}</td>
+                                <tr key={idx} className="border-b border-gray-100">
+                                  <td className="py-3 text-sm text-gray-700">{item.description}</td>
+                                  <td className="py-3 text-sm text-gray-900 text-right">${item.price.toFixed(2)}</td>
                                 </tr>
                               ))}
                             </tbody>
                           </table>
 
                           {/* Totals */}
-                          <div className="border-t border-border pt-4">
+                          <div className="border-t border-gray-200 pt-4">
                             <div className="flex justify-between mb-1">
-                              <span className="text-sm text-muted-foreground">Subtotal</span>
-                              <span className="text-sm text-muted-foreground">${templateReceiptData.subtotal.toFixed(2)}</span>
+                              <span className="text-sm text-gray-500">Subtotal</span>
+                              <span className="text-sm text-gray-700">${templateReceiptData.subtotal.toFixed(2)}</span>
                             </div>
                             <div className="flex justify-between mb-3">
-                              <span className="text-sm text-muted-foreground">Tax</span>
-                              <span className="text-sm text-muted-foreground">${templateReceiptData.tax.toFixed(2)}</span>
+                              <span className="text-sm text-gray-500">Tax</span>
+                              <span className="text-sm text-gray-700">${templateReceiptData.tax.toFixed(2)}</span>
                             </div>
-                            <div className="flex justify-between p-3 bg-secondary rounded-lg">
+                            <div className="flex justify-between p-3 bg-[#1d3f63] rounded-lg">
                               <span className="font-bold text-white">Total Due</span>
-                              <span className="text-xl font-bold text-accent">${templateReceiptData.total.toFixed(2)}</span>
+                              <span className="text-xl font-bold text-[#17b3a6]">${templateReceiptData.total.toFixed(2)}</span>
                             </div>
                           </div>
 
                           {/* Payment Terms */}
-                          <div className="mt-6 text-center text-xs text-muted-foreground">
+                          <div className="mt-6 text-center text-xs text-gray-500">
                             <p>Payment Terms: Net 30</p>
                             <p className="mt-1">{settingsForm.receiptFooterMessage || "Thank you for your business!"}</p>
                           </div>
@@ -7868,7 +7868,7 @@ export default function POSCommandCenter() {
                         </CardHeader>
                         <CardContent className="space-y-3">
                           <Button 
-                            className="w-full bg-accent hover:bg-accent/90 text-accent-foreground"
+                            className="w-full bg-[#17b3a6] hover:bg-[#0e8f84] text-white"
                             onClick={() => window.print()}
                             data-testid="button-invoice-pdf"
                           >
@@ -7896,7 +7896,7 @@ export default function POSCommandCenter() {
                     <Card className="bg-card border" data-testid="card-report-template">
                       <CardHeader>
                         <CardTitle className="text-foreground flex items-center gap-2">
-                          <CalendarDays className="w-5 h-5 text-accent" />
+                          <CalendarDays className="w-5 h-5 text-[#17b3a6]" />
                           Daily Operations Report
                         </CardTitle>
                       </CardHeader>
@@ -7918,7 +7918,7 @@ export default function POSCommandCenter() {
                           <div className="grid grid-cols-2 gap-4">
                             <div>
                               <p className="text-xs text-muted-foreground">Total Revenue</p>
-                              <p className="text-lg font-bold text-accent">${dashboardStats.today.revenue}</p>
+                              <p className="text-lg font-bold text-[#17b3a6]">${dashboardStats.today.revenue}</p>
                             </div>
                             <div>
                               <p className="text-xs text-muted-foreground">Order Count</p>
@@ -7962,7 +7962,7 @@ export default function POSCommandCenter() {
                         </CardHeader>
                         <CardContent className="space-y-3">
                           <Button 
-                            className="w-full bg-accent hover:bg-accent/90 text-accent-foreground"
+                            className="w-full bg-[#17b3a6] hover:bg-[#0e8f84] text-white"
                             onClick={() => window.print()}
                             data-testid="button-report-pdf"
                           >
@@ -7981,7 +7981,7 @@ export default function POSCommandCenter() {
                     <Card className="bg-card border" data-testid="card-statement-template">
                       <CardHeader>
                         <CardTitle className="text-foreground flex items-center gap-2">
-                          <UserSquare className="w-5 h-5 text-accent" />
+                          <UserSquare className="w-5 h-5 text-[#17b3a6]" />
                           Customer Statement
                         </CardTitle>
                       </CardHeader>
@@ -8047,7 +8047,7 @@ export default function POSCommandCenter() {
                               </div>
                               <div className="flex justify-between text-sm font-bold border-t border-border pt-2 mt-2">
                                 <span className="text-foreground">Balance Due</span>
-                                <span className="text-accent">$45.50</span>
+                                <span className="text-[#17b3a6]">$45.50</span>
                               </div>
                             </div>
                           </div>
@@ -8062,7 +8062,7 @@ export default function POSCommandCenter() {
                         </CardHeader>
                         <CardContent className="space-y-3">
                           <Button 
-                            className="w-full bg-accent hover:bg-accent/90 text-accent-foreground"
+                            className="w-full bg-[#17b3a6] hover:bg-[#0e8f84] text-white"
                             disabled={!selectedStatementCustomer}
                             onClick={() => window.print()}
                             data-testid="button-statement-pdf"
@@ -8095,7 +8095,7 @@ export default function POSCommandCenter() {
           <DialogContent className="bg-card border text-foreground max-w-lg max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
-                <Package className="w-5 h-5 text-accent" />
+                <Package className="w-5 h-5 text-[#17b3a6]" />
                 Create New Order
               </DialogTitle>
               <DialogDescription className="text-muted-foreground">
@@ -8105,7 +8105,7 @@ export default function POSCommandCenter() {
             <div className="space-y-4 py-4">
               {/* Basic Info Section */}
               <div className="space-y-3">
-                <h4 className="text-xs font-semibold text-accent uppercase tracking-wide">Customer Information</h4>
+                <h4 className="text-xs font-semibold text-[#17b3a6] uppercase tracking-wide">Customer Information</h4>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <label className="text-xs text-muted-foreground">Customer Name *</label>
@@ -8132,7 +8132,7 @@ export default function POSCommandCenter() {
 
               {/* Order Type & Service Section */}
               <div className="space-y-3 pt-2 border-t border-border/50">
-                <h4 className="text-xs font-semibold text-accent uppercase tracking-wide">Order Details</h4>
+                <h4 className="text-xs font-semibold text-[#17b3a6] uppercase tracking-wide">Order Details</h4>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <label className="text-xs text-muted-foreground">Order Type</label>
@@ -8219,7 +8219,7 @@ export default function POSCommandCenter() {
                     return (
                       <div className="mt-2 p-3 bg-background/60 rounded-lg border border-border/30">
                         <div className="flex items-center justify-between mb-2">
-                          <span className="text-xs font-medium text-accent">Price Breakdown</span>
+                          <span className="text-xs font-medium text-[#17b3a6]">Price Breakdown</span>
                           {minimumApplied && (
                             <Badge className="bg-amber-500/20 text-amber-400 text-xs">
                               Min {minWeight}lb applies
@@ -8246,7 +8246,7 @@ export default function POSCommandCenter() {
                           </div>
                           <div className="flex justify-between font-bold text-foreground pt-1 border-t border-border/30">
                             <span>Estimated Total</span>
-                            <span className="text-accent">${total.toFixed(2)}</span>
+                            <span className="text-[#17b3a6]">${total.toFixed(2)}</span>
                           </div>
                         </div>
                       </div>
@@ -8258,7 +8258,7 @@ export default function POSCommandCenter() {
               {/* WDF Options Section - Only show for wash_dry_fold */}
               {newOrderForm.orderType === "wash_dry_fold" && (
                 <div className="space-y-3 pt-2 border-t border-border/50">
-                  <h4 className="text-xs font-semibold text-accent uppercase tracking-wide">WDF Preferences</h4>
+                  <h4 className="text-xs font-semibold text-[#17b3a6] uppercase tracking-wide">WDF Preferences</h4>
                   
                   {/* Special Care Options */}
                   <div className="space-y-2">
@@ -8277,7 +8277,7 @@ export default function POSCommandCenter() {
                             type="button"
                             variant={isSelected ? "default" : "outline"}
                             size="sm"
-                            className={`h-8 ${isSelected ? 'bg-accent hover:bg-accent/90' : 'border-muted-foreground/30'}`}
+                            className={`h-8 ${isSelected ? 'bg-[#17b3a6] hover:bg-[#0e8f84]' : 'border-muted-foreground/30'}`}
                             onClick={() => {
                               setNewOrderForm({
                                 ...newOrderForm,
@@ -8377,7 +8377,7 @@ export default function POSCommandCenter() {
                 Cancel
               </Button>
               <Button 
-                className="flex-1 bg-accent hover:bg-accent/90 min-h-[44px]" 
+                className="flex-1 bg-[#17b3a6] hover:bg-[#0e8f84] min-h-[44px]" 
                 onClick={() => {
                   if (!newOrderForm.customerName || !newOrderForm.customerPhone) {
                     toast({
@@ -8403,7 +8403,7 @@ export default function POSCommandCenter() {
           <DialogContent className="bg-card border text-foreground max-w-md">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
-                <UserPlus className="w-5 h-5 text-accent" />
+                <UserPlus className="w-5 h-5 text-[#17b3a6]" />
                 Add New Customer
               </DialogTitle>
               <DialogDescription className="text-muted-foreground">
@@ -8473,7 +8473,7 @@ export default function POSCommandCenter() {
                 Cancel
               </Button>
               <Button 
-                className="flex-1 bg-accent hover:bg-accent/90 min-h-[44px]" 
+                className="flex-1 bg-[#17b3a6] hover:bg-[#0e8f84] min-h-[44px]" 
                 onClick={() => {
                   if (!newCustomerForm.accountName || !newCustomerForm.contactName || !newCustomerForm.phone) {
                     toast({
@@ -8499,7 +8499,7 @@ export default function POSCommandCenter() {
           <DialogContent className="bg-card border text-foreground max-w-md">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
-                <ClipboardList className="w-5 h-5 text-accent" />
+                <ClipboardList className="w-5 h-5 text-[#17b3a6]" />
                 Create Repair Log
               </DialogTitle>
               <DialogDescription className="text-muted-foreground">
@@ -8601,7 +8601,7 @@ export default function POSCommandCenter() {
                 Cancel
               </Button>
               <Button 
-                className="flex-1 bg-accent hover:bg-accent/90 min-h-[44px]" 
+                className="flex-1 bg-[#17b3a6] hover:bg-[#0e8f84] min-h-[44px]" 
                 onClick={() => {
                   if (!newRepairLogForm.machineId || !newRepairLogForm.title || !newRepairLogForm.description) {
                     toast({
@@ -8627,7 +8627,7 @@ export default function POSCommandCenter() {
           <DialogContent className="bg-card border text-foreground max-w-md">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
-                <Wrench className="w-5 h-5 text-accent" />
+                <Wrench className="w-5 h-5 text-[#17b3a6]" />
                 Add New Machine
               </DialogTitle>
               <DialogDescription className="text-muted-foreground">
@@ -8718,7 +8718,7 @@ export default function POSCommandCenter() {
                 Cancel
               </Button>
               <Button 
-                className="flex-1 bg-accent hover:bg-accent/90 min-h-[44px]" 
+                className="flex-1 bg-[#17b3a6] hover:bg-[#0e8f84] min-h-[44px]" 
                 onClick={() => {
                   if (!newMachineForm.machineName) {
                     toast({
@@ -8744,7 +8744,7 @@ export default function POSCommandCenter() {
           <DialogContent className="bg-card border text-foreground max-w-md">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
-                <Truck className="w-5 h-5 text-accent" />
+                <Truck className="w-5 h-5 text-[#17b3a6]" />
                 Create New Route
               </DialogTitle>
               <DialogDescription className="text-muted-foreground">
@@ -8811,7 +8811,7 @@ export default function POSCommandCenter() {
                 Cancel
               </Button>
               <Button 
-                className="flex-1 bg-accent hover:bg-accent/90 min-h-[44px]" 
+                className="flex-1 bg-[#17b3a6] hover:bg-[#0e8f84] min-h-[44px]" 
                 onClick={() => {
                   if (!newRouteForm.routeName || !newRouteForm.routeDate) {
                     toast({
@@ -8837,7 +8837,7 @@ export default function POSCommandCenter() {
           <DialogContent className="bg-card border text-foreground max-w-lg">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
-                <Package className="w-5 h-5 text-accent" />
+                <Package className="w-5 h-5 text-[#17b3a6]" />
                 Add New Part
               </DialogTitle>
               <DialogDescription className="text-muted-foreground">
@@ -8995,7 +8995,7 @@ export default function POSCommandCenter() {
                 Cancel
               </Button>
               <Button 
-                className="flex-1 bg-accent hover:bg-accent/90 min-h-[44px]" 
+                className="flex-1 bg-[#17b3a6] hover:bg-[#0e8f84] min-h-[44px]" 
                 onClick={() => {
                   if (!newPartForm.partName || !newPartForm.partNumber) {
                     toast({
@@ -9021,7 +9021,7 @@ export default function POSCommandCenter() {
           <DialogContent className="max-w-4xl bg-card border max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="text-xl font-bold text-foreground flex items-center gap-2">
-                <Crown className="w-5 h-5 text-accent" />
+                <Crown className="w-5 h-5 text-[#17b3a6]" />
                 Choose Your Plan
               </DialogTitle>
               <DialogDescription className="text-muted-foreground">
@@ -9033,7 +9033,7 @@ export default function POSCommandCenter() {
               {/* Free Plan */}
               <div className="relative rounded-xl border-2 border-border bg-card/50 p-6 flex flex-col" data-testid="plan-modal-free">
                 {settingsForm.currentPlan === "free" && (
-                  <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 bg-secondary text-white">
+                  <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 bg-[#1d3f63] text-white">
                     Current Plan
                   </Badge>
                 )}
@@ -9071,14 +9071,14 @@ export default function POSCommandCenter() {
               {/* Pro Plan */}
               <div className="relative rounded-xl border-2 border-border bg-card/50 p-6 flex flex-col" data-testid="plan-modal-pro">
                 {settingsForm.currentPlan === "pro" && (
-                  <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 bg-secondary text-white">
+                  <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 bg-[#1d3f63] text-white">
                     Current Plan
                   </Badge>
                 )}
                 <div className="text-center mb-6">
                   <h3 className="text-lg font-bold text-foreground mb-1">Pro</h3>
                   <div className="flex items-baseline justify-center gap-1">
-                    <span className="text-3xl font-black text-accent">$49</span>
+                    <span className="text-3xl font-black text-[#17b3a6]">$49</span>
                     <span className="text-muted-foreground">/month</span>
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">For serious buyers</p>
@@ -9098,7 +9098,7 @@ export default function POSCommandCenter() {
                   ))}
                 </div>
                 <Button 
-                  className="w-full bg-secondary hover:bg-secondary text-white"
+                  className="w-full bg-[#1d3f63] hover:bg-[#1d3f63] text-white"
                   disabled={settingsForm.currentPlan === "pro"}
                   data-testid="button-upgrade-pro"
                 >
@@ -9107,19 +9107,19 @@ export default function POSCommandCenter() {
               </div>
 
               {/* Business Plan - Most Popular */}
-              <div className="relative rounded-xl border-2 border-accent bg-gradient-to-b from-accent/10 to-card p-6 flex flex-col shadow-lg" data-testid="plan-modal-business">
-                <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 bg-accent text-accent-foreground animate-pulse">
+              <div className="relative rounded-xl border-2 border-[#17b3a6] bg-gradient-to-b from-[#17b3a6]/10 to-card p-6 flex flex-col shadow-lg" data-testid="plan-modal-business">
+                <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 bg-[#17b3a6] text-white animate-pulse">
                   Most Popular
                 </Badge>
                 {settingsForm.currentPlan === "business" && (
-                  <Badge className="absolute -top-8 left-1/2 -translate-x-1/2 bg-secondary text-white">
+                  <Badge className="absolute -top-8 left-1/2 -translate-x-1/2 bg-[#1d3f63] text-white">
                     Current Plan
                   </Badge>
                 )}
                 <div className="text-center mb-6">
                   <h3 className="text-lg font-bold text-foreground mb-1">Business</h3>
                   <div className="flex items-baseline justify-center gap-1">
-                    <span className="text-3xl font-black text-accent">$149</span>
+                    <span className="text-3xl font-black text-[#17b3a6]">$149</span>
                     <span className="text-muted-foreground">/month</span>
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">For operators & investors</p>
@@ -9141,7 +9141,7 @@ export default function POSCommandCenter() {
                   ))}
                 </div>
                 <Button 
-                  className="w-full bg-accent hover:bg-accent/90 text-accent-foreground font-semibold"
+                  className="w-full bg-[#17b3a6] hover:bg-[#0e8f84] text-white font-semibold"
                   disabled={settingsForm.currentPlan === "business"}
                   data-testid="button-upgrade-business"
                 >
@@ -9153,7 +9153,7 @@ export default function POSCommandCenter() {
               {/* Enterprise Plan */}
               <div className="relative rounded-xl border-2 border-purple-500/50 bg-gradient-to-b from-purple-500/10 to-card p-6 flex flex-col" data-testid="plan-modal-enterprise">
                 {settingsForm.currentPlan === "enterprise" && (
-                  <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 bg-secondary text-white">
+                  <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 bg-[#1d3f63] text-white">
                     Current Plan
                   </Badge>
                 )}
@@ -9203,7 +9203,7 @@ export default function POSCommandCenter() {
                       <th className="text-left py-2 px-3 text-muted-foreground font-medium">Feature</th>
                       <th className="text-center py-2 px-3 text-muted-foreground font-medium">Free</th>
                       <th className="text-center py-2 px-3 text-muted-foreground font-medium">Pro</th>
-                      <th className="text-center py-2 px-3 text-accent font-medium">Business</th>
+                      <th className="text-center py-2 px-3 text-[#17b3a6] font-medium">Business</th>
                       <th className="text-center py-2 px-3 text-purple-500 font-medium">Enterprise</th>
                     </tr>
                   </thead>
@@ -9236,7 +9236,7 @@ export default function POSCommandCenter() {
                             <span className="text-foreground font-medium">{row.pro}</span>
                           )}
                         </td>
-                        <td className="text-center py-2 px-3 bg-accent/5">
+                        <td className="text-center py-2 px-3 bg-[#17b3a6]/5">
                           {typeof row.business === "boolean" ? (
                             row.business ? <Check className="w-4 h-4 text-emerald-500 mx-auto" /> : <X className="w-4 h-4 text-muted-foreground mx-auto" />
                           ) : (

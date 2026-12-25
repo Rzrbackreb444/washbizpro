@@ -151,7 +151,7 @@ export function StoreValue() {
           </Card>
         ))}
       </div>
-      <p className="text-xs text-amber-300">
+      <p className="text-xs text-amber-800">
         The multiples are your assumptions, so change them to match real sales in your market. Lease length, equipment age and verified water bills move price more than any
         formula. This is not an appraisal.
       </p>

@@ -60,7 +60,7 @@ export default function ContentStudio() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-slate-50">
       <AppHeader surface="content" />
       <main className="mx-auto max-w-7xl space-y-4 p-4">
         {isLoading && <p>Loading your pages…</p>}
@@ -516,7 +516,7 @@ function Editor({ studio, draft, setDraft, save }: { studio: Studio; draft: Draf
               </Field>
               <div className="rounded-lg border p-3" data-testid="search-preview">
                 <p className="truncate text-xs text-muted-foreground">{url}</p>
-                <p className="truncate text-lg text-blue-400">{draft.metaTitle || draft.title || "Your headline"}</p>
+                <p className="truncate text-lg text-blue-700">{draft.metaTitle || draft.title || "Your headline"}</p>
                 <p className="text-sm text-muted-foreground">{draft.metaDescription || draft.excerpt || "Your description shows here."}</p>
               </div>
               <div className="overflow-hidden rounded-lg border">
@@ -543,7 +543,7 @@ function Editor({ studio, draft, setDraft, save }: { studio: Studio; draft: Draf
                     .filter((c) => c.group === group)
                     .map((c) => (
                       <p key={c.label} className="flex items-start gap-2">
-                        {c.ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" /> : <Circle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />} {c.label}
+                        {c.ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> : <Circle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />} {c.label}
                       </p>
                     ))}
                 </div>

@@ -193,7 +193,7 @@ export default function DriverDispatchPage() {
   });
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-slate-50">
       <Helmet>
         <title>CVRPTW Route Dispatch, Driver App &amp; Smart Lockers | WashBizPro</title>
       </Helmet>
@@ -202,7 +202,7 @@ export default function DriverDispatchPage() {
       <div className="max-w-[1600px] mx-auto px-4 py-6 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-foreground">
+            <h1 className="text-2xl font-bold text-[#1d3f63]">
               CVRPTW Hybrid Dispatch, Driver Curb App &amp; 24/7 Smart Lockers
             </h1>
             <p className="text-sm text-muted-foreground">
@@ -269,7 +269,7 @@ export default function DriverDispatchPage() {
                       />
                       <Button
                         onClick={() => createRouteMutation.mutate()}
-                        className="bg-secondary text-white shrink-0"
+                        className="bg-[#1d3f63] text-white shrink-0"
                       >
                         <Plus className="h-4 w-4 mr-1" /> New Route
                       </Button>
@@ -344,7 +344,7 @@ export default function DriverDispatchPage() {
                         <Button
                           onClick={() => optimizeMutation.mutate(activeRoute.id)}
                           disabled={!activeRoute.stops?.length || optimizeMutation.isPending}
-                          className="flex-1 bg-accent hover:bg-accent/90 text-accent-foreground"
+                          className="flex-1 bg-[#0e8f84] hover:bg-[#0b7a70] text-white"
                         >
                           <Zap className="h-4 w-4 mr-1.5" />
                           Optimize CVRPTW
@@ -375,7 +375,7 @@ export default function DriverDispatchPage() {
                     <Card>
                       <CardContent className="p-3.5">
                         <div className="text-[11px] text-muted-foreground">Driver Cost / lb</div>
-                        <div className="text-xl font-bold font-mono text-emerald-300">
+                        <div className="text-xl font-bold font-mono text-emerald-700">
                           ${optResult.unitEconomics.driverCostPerLb}
                         </div>
                       </CardContent>
@@ -384,12 +384,12 @@ export default function DriverDispatchPage() {
                       <CardContent className="p-3.5">
                         <div className="text-[11px] text-muted-foreground">Peak Van Load</div>
                         <div
-                          className={`text-xl font-bold font-mono ${optResult.capacityExceeded ? "text-red-400" : ""}`}
+                          className={`text-xl font-bold font-mono ${optResult.capacityExceeded ? "text-red-600" : ""}`}
                         >
                           {optResult.maxVanLoadLbs} lb
                         </div>
                         {optResult.capacityExceeded && (
-                          <div className="text-[11px] font-semibold text-red-400">
+                          <div className="text-[11px] font-semibold text-red-600">
                             Over van capacity. Split this route before dispatch.
                           </div>
                         )}
@@ -423,7 +423,7 @@ export default function DriverDispatchPage() {
                               <span className="font-mono font-bold mr-2">
                                 #{s.sequenceNumber || s.stopNumber || idx + 1}
                               </span>
-                              <span className="font-semibold text-foreground">{s.customerName}</span>
+                              <span className="font-semibold text-slate-900">{s.customerName}</span>
                               <Badge variant="outline" className="ml-2 capitalize">
                                 {s.stopType}
                               </Badge>
@@ -464,7 +464,7 @@ export default function DriverDispatchPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="flex flex-wrap items-center gap-4 text-xs border rounded-lg p-3 bg-background">
+                <div className="flex flex-wrap items-center gap-4 text-xs border rounded-lg p-3 bg-slate-50">
                   <label className="flex items-center gap-2">
                     <Checkbox
                       checked={barcodeScanned}
@@ -474,12 +474,12 @@ export default function DriverDispatchPage() {
                     <span>Bag Barcode Scanned</span>
                   </label>
                   <div className="flex-1 min-w-[200px] flex items-center gap-2">
-                    <Camera className="h-4 w-4 text-muted-foreground shrink-0" />
+                    <Camera className="h-4 w-4 text-slate-600 shrink-0" />
                     <Input
                       value={photoNote}
                       onChange={(e) => setPhotoNote(e.target.value)}
                       placeholder="Note for this stop (what you saw, gate code, time)"
-                      className="h-8 text-xs bg-card"
+                      className="h-8 text-xs bg-white"
                     />
                   </div>
                 </div>
@@ -489,7 +489,7 @@ export default function DriverDispatchPage() {
                 ) : (
                   <div className="space-y-3">
                     {activeRoute.stops.map((stop: any) => (
-                      <div key={stop.id} className="border rounded-xl p-4 bg-card space-y-2.5">
+                      <div key={stop.id} className="border rounded-xl p-4 bg-white space-y-2.5">
                         <div className="flex items-center justify-between">
                           <div className="font-semibold text-sm">
                             #{stop.stopNumber} · {stop.customerName}
@@ -500,7 +500,7 @@ export default function DriverDispatchPage() {
                         </div>
                         <div className="text-xs text-muted-foreground">{stop.address}</div>
                         {stop.specialInstructions && (
-                          <div className="text-xs bg-amber-500/10 border border-amber-500/30 text-amber-300 px-2.5 py-1.5 rounded">
+                          <div className="text-xs bg-amber-50 border border-amber-200 text-amber-900 px-2.5 py-1.5 rounded">
                             {stop.specialInstructions}
                           </div>
                         )}
@@ -591,7 +591,7 @@ export default function DriverDispatchPage() {
                   </div>
                   <Button
                     onClick={() => assignLockerMutation.mutate()}
-                    className="w-full bg-accent hover:bg-accent/90 text-accent-foreground"
+                    className="w-full bg-[#0e8f84] hover:bg-[#0b7a70] text-white"
                   >
                     Assign Door &amp; Generate PIN
                   </Button>
@@ -606,8 +606,8 @@ export default function DriverDispatchPage() {
                       key={door.doorNumber}
                       className={`border rounded-xl p-3.5 space-y-1.5 ${
                         occupied
-                          ? "bg-amber-500/10 border-amber-500/30"
-                          : "bg-card border-border"
+                          ? "bg-amber-50 border-amber-300"
+                          : "bg-white border-slate-200"
                       }`}
                     >
                       <div className="flex items-center justify-between">
@@ -624,7 +624,7 @@ export default function DriverDispatchPage() {
                       {occupied && (
                         <div className="pt-1 border-t text-xs font-mono">
                           <div>{door.transactionNumber}</div>
-                          <div className="text-emerald-300 font-bold">PIN: {door.pinCode}</div>
+                          <div className="text-emerald-800 font-bold">PIN: {door.pinCode}</div>
                         </div>
                       )}
                     </div>

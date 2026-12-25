@@ -122,7 +122,7 @@ function Walkthrough() {
               <Card key={area}>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 border-b py-3">
                   <CardTitle className="text-base">{area}</CardTitle>
-                  <span className={`text-xs font-semibold ${answered === questions.length ? "text-emerald-400" : "text-muted-foreground"}`}>
+                  <span className={`text-xs font-semibold ${answered === questions.length ? "text-emerald-600" : "text-muted-foreground"}`}>
                     {answered} of {questions.length}
                   </span>
                 </CardHeader>
@@ -145,7 +145,7 @@ function Walkthrough() {
                           ))}
                         </div>
                       </div>
-                      {answers[question.id] && <p className="mt-1 text-xs text-emerald-300">{adviceFor(question, answers[question.id], profile.buying)}</p>}
+                      {answers[question.id] && <p className="mt-1 text-xs text-emerald-800">{adviceFor(question, answers[question.id], profile.buying)}</p>}
                     </div>
                   ))}
                 </CardContent>
@@ -166,7 +166,7 @@ function Walkthrough() {
               <div key={l.id} className="flex justify-between gap-3 border-b pb-1">
                 <span>
                   {l.quantity} × {l.name}
-                  {l.confirmFirst && <span className="text-amber-300"> (confirm first)</span>}
+                  {l.confirmFirst && <span className="text-amber-700"> (confirm first)</span>}
                 </span>
                 <span className="whitespace-nowrap">
                   {money(l.low)} - {money(l.high)}
@@ -210,7 +210,7 @@ function Walkthrough() {
 
 const COLORS: Record<PlanKind, string> = {
   washer20: "#38bdf8", washer40: "#0ea5e9", washer60: "#0369a1", dryer: "#f97316", table: "#a3a3a3", kiosk: "#16a34a",
-  counter: "#7c3aed", entrance: "#facc15", heater: "#dc2626", camera: "#e5e7eb", leak: "#2563eb", humidity: "#0d9488",
+  counter: "#7c3aed", entrance: "#facc15", heater: "#dc2626", camera: "#111827", leak: "#2563eb", humidity: "#0d9488",
 };
 
 const SYMBOLS: Partial<Record<PlanKind, { type: string; capacity?: string }>> = {
@@ -281,7 +281,7 @@ function FloorPlan() {
       <svg
         ref={svg}
         viewBox={`-1 -1 ${Math.max(10, room.width) + 2} ${Math.max(10, room.depth) + 2}`}
-        className="w-full max-h-[70vh] bg-card border rounded-lg touch-none select-none"
+        className="w-full max-h-[70vh] bg-white border rounded-lg touch-none select-none"
         onPointerMove={(e) => {
           if (!drag.current) return;
           const p = point(e);
@@ -295,10 +295,10 @@ function FloorPlan() {
             <rect x={0} y={0} width={room.width} height={room.depth} />
           </clipPath>
           <pattern id="feet" width="5" height="5" patternUnits="userSpaceOnUse">
-            <path d="M5 0H0V5" fill="none" stroke="#2b313a" strokeWidth="0.08" />
+            <path d="M5 0H0V5" fill="none" stroke="#e5e7eb" strokeWidth="0.08" />
           </pattern>
         </defs>
-        <rect x={0} y={0} width={room.width} height={room.depth} fill="url(#feet)" stroke="#8B95A1" strokeWidth={0.3} />
+        <rect x={0} y={0} width={room.width} height={room.depth} fill="url(#feet)" stroke="#1d3f63" strokeWidth={0.3} />
         {items
           .filter((i) => i.kind === "camera")
           .map((c) => {
@@ -338,7 +338,7 @@ function FloorPlan() {
                 height={f.h}
                 rx={item.kind === "camera" ? 0.5 : 0.2}
                 fill={COLORS[item.kind]}
-                stroke={selected === item.id ? "#e08a3c" : "#0b0d10"}
+                stroke={selected === item.id ? "#000" : "#fff"}
                 strokeWidth={selected === item.id ? 0.25 : 0.1}
               />
               <title>{PLAN_ITEMS[item.kind].label}</title>
@@ -388,7 +388,7 @@ function FloorPlan() {
             </p>
           )}
           {report.warnings.map((w) => (
-            <p key={w} className="text-amber-300">
+            <p key={w} className="text-amber-700">
               {w}
             </p>
           ))}
@@ -522,7 +522,7 @@ function FaultCodes() {
             {voice.isListening ? <MicOff className="h-4 w-4 text-destructive" /> : <Mic className="h-4 w-4" />}
           </Button>
         )}
-        <select className="border rounded-md px-3 h-10 text-sm bg-card" value={brand} onChange={(e) => setBrand(e.target.value)} aria-label="Brand">
+        <select className="border rounded-md px-3 h-10 text-sm bg-white" value={brand} onChange={(e) => setBrand(e.target.value)} aria-label="Brand">
           <option value="">All brands</option>
           {brands.map((b) => (
             <option key={b}>{b}</option>
@@ -538,7 +538,7 @@ function FaultCodes() {
       {hits.length === 0 && <p className="text-sm text-muted-foreground">No match in the library.</p>}
       <div className="grid items-start gap-3 xl:grid-cols-2">
       {hits.map((c) => (
-        <details key={`${c.manufacturer}-${c.code}-${c.machineType}`} className="bg-card border rounded-lg p-3 text-sm">
+        <details key={`${c.manufacturer}-${c.code}-${c.machineType}`} className="bg-white border rounded-lg p-3 text-sm">
           <summary className="cursor-pointer font-medium">
             {c.manufacturer} {c.code} · {c.title} <span className="text-muted-foreground">({c.machineType})</span>
           </summary>
@@ -561,15 +561,15 @@ function FaultCodes() {
 
 export default function StorePlannerPage() {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-slate-50">
       <div className="print:hidden">
         <AppHeader surface="planner" />
       </div>
       <Tabs defaultValue={new URLSearchParams(window.location.search).has("layout") ? "floor" : "walk"}>
         <div className="border-b bg-card print:hidden">
           <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-4">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-secondary">
-              <DraftingCompass className="h-5 w-5 text-accent" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#1d3f63]">
+              <DraftingCompass className="h-5 w-5 text-[#17b3a6]" />
             </div>
             <div>
               <h1 className="text-xl font-bold text-foreground" data-testid="text-page-title">Store Planner</h1>
