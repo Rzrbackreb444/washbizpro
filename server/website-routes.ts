@@ -4,6 +4,7 @@ import { eq, desc } from "drizzle-orm";
 import { db } from "./db";
 import { laundromats, posTransactions, householdAccounts } from "@shared/schema";
 import { resolvePricingConfig } from "./pricing";
+import { resolveTrustConfig, defaultTrustConfig, type TrustConfig } from "@shared/trust";
 import { takeAttempt, clientIp } from "./rate-limit";
 import { withStoreLock } from "./store-lock";
 import { sendSms, sendEmail, smsConfigured, emailConfigured, publicBaseUrl } from "./notify";
@@ -176,6 +177,14 @@ export interface MarketingSubscriber {
   confirmTokenHash?: string;
 }
 
+/** Someone outside the service area who asked to be told when it reaches them. */
+export interface WaitlistEntry {
+  id: string;
+  email: string;
+  zip: string;
+  createdAt: string;
+}
+
 export interface StoreWebsiteConfig {
   slug: string;
   archetypeId: WebsiteTemplateArchetype["id"];
@@ -205,9 +214,19 @@ export interface StoreWebsiteConfig {
     reviews: boolean;
     faq: boolean;
     newsletter: boolean;
+    howItWorks: boolean;
+    protectionGuide: boolean;
+    notAccepted: boolean;
+    serviceAreaMap: boolean;
+    waitlist: boolean;
+    giftCards: boolean;
   };
+  /** Order protection, distance fees, tips, weight approval, custody, messaging. */
+  trust: TrustConfig;
   b2bLeads: B2bQuoteLead[];
   subscribers: MarketingSubscriber[];
+  /** Private, like leads and subscribers: never sent to the public site. */
+  waitlist: WaitlistEntry[];
   publishedAt?: string;
 }
 
@@ -242,10 +261,11 @@ export function defaultWebsiteConfig(store: any, pricing: any): StoreWebsiteConf
     lastWashCutoff: "9:15 PM",
     sameDayCutoff: "2:00 PM",
     maxWasherCapacityLbs: 80,
-    freeDeliveryThreshold: 35,
+    // 0 = no free-pickup offer. The checkout honors whatever is saved here.
+    freeDeliveryThreshold: 0,
     serviceZipCodes: store?.zipCode ? [String(store.zipCode).trim()] : ["72901", "72903"],
     routeScheduleNote: "Mon / Wed / Fri (8 AM – 12 PM & 2 PM – 6 PM)",
-    marqueeTextEn: `Open Daily · Last Load In 9:15 PM · Wash-Dry-Fold from $${rate}/lb · Free Pickup Over $35`,
+    marqueeTextEn: `Open Daily · Last Load In 9:15 PM · Wash-Dry-Fold from $${rate}/lb`,
     marqueeTextEs: `Abierto Diario · Última Lavada 9:15 PM · Lavado y Doblado desde $${rate}/lb`,
     // No rating and no testimonials until the operator enters their own.
     // A storefront must never publish review numbers or quotes that did not
@@ -264,7 +284,7 @@ export function defaultWebsiteConfig(store: any, pricing: any): StoreWebsiteConf
       },
       {
         question: "What is the largest washer available for self-serve?",
-        answer: "Our 80 lb high-extract washers fit king comforters, heavy blankets, and family multi-loads in a single 26-minute wash cycle.",
+        answer: "Call the store to ask about washer sizes for comforters, heavy blankets and family-size loads.",
       },
     ],
     modules: {
@@ -277,9 +297,18 @@ export function defaultWebsiteConfig(store: any, pricing: any): StoreWebsiteConf
       reviews: true,
       faq: true,
       newsletter: true,
+      // Off until the owner has read the wording: these describe how the store works.
+      howItWorks: false,
+      protectionGuide: true,
+      notAccepted: false,
+      serviceAreaMap: true,
+      waitlist: true,
+      giftCards: false,
     },
+    trust: defaultTrustConfig(),
     b2bLeads: [],
     subscribers: [],
+    waitlist: [],
   };
 }
 
@@ -292,8 +321,10 @@ export function resolveWebsiteConfig(store: any): StoreWebsiteConfig {
     ...defaults,
     ...saved,
     modules: { ...defaults.modules, ...(saved.modules || {}) },
+    trust: resolveTrustConfig(saved.trust),
     b2bLeads: Array.isArray(saved.b2bLeads) ? saved.b2bLeads : [],
     subscribers: Array.isArray(saved.subscribers) ? saved.subscribers : [],
+    waitlist: Array.isArray(saved.waitlist) ? saved.waitlist : [],
   };
 }
 
@@ -482,7 +513,7 @@ function buildSchemasAndLlmInfo(store: any) {
     ``,
     `## 4. Verified Live Pricing (Auto-Synced from WashBizPro POS)`,
     `- Standard Wash-Dry-Fold: $${rate}/lb (${minLb} lb minimum / $${minCharge} minimum charge)`,
-    `- Pickup & Delivery Fee: $${pudFee} (waived over $${web.freeDeliveryThreshold.toFixed(2)})`,
+    `- Pickup & Delivery Fee: $${pudFee}${web.freeDeliveryThreshold > 0 ? ` (waived over $${web.freeDeliveryThreshold.toFixed(2)})` : ""}`,
     `- Bulky Items: Comforter $25.00 · Blanket $15.00`,
     ``,
     `## 5. Store Policies & Differentiators`,
@@ -593,9 +624,12 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
           ? incoming.serviceZipCodes.map((z: unknown) => String(z).trim()).filter(Boolean)
           : currentWeb.serviceZipCodes,
         modules: { ...currentWeb.modules, ...(incoming.modules || {}) },
-        // Preserve leads & subscribers unless explicitly managed
+        // Every number in the trust settings is bounded on the way in.
+        trust: resolveTrustConfig(incoming.trust ?? currentWeb.trust),
+        // Preserve leads, subscribers & the waitlist unless explicitly managed
         b2bLeads: currentWeb.b2bLeads,
         subscribers: currentWeb.subscribers,
+        waitlist: currentWeb.waitlist,
         publishedAt: new Date().toISOString(),
       };
 
@@ -604,7 +638,12 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
       // is not overwritten by their older copy.
       const result = await changeWebsiteConfig(
         store.id,
-        (freshWeb) => ({ ...updatedWeb, b2bLeads: freshWeb.b2bLeads, subscribers: freshWeb.subscribers }),
+        (freshWeb) => ({
+          ...updatedWeb,
+          b2bLeads: freshWeb.b2bLeads,
+          subscribers: freshWeb.subscribers,
+          waitlist: freshWeb.waitlist,
+        }),
         { serviceZipCodes: updatedWeb.serviceZipCodes }
       );
       if (!result) return res.status(404).json({ error: "Store not found" });
@@ -634,7 +673,9 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
       const { pricing, web, localBusinessSchema, faqSchema, llmSummary } = buildSchemasAndLlmInfo(store);
       const template = WEBSITE_TEMPLATES.find((t) => t.id === web.archetypeId) || WEBSITE_TEMPLATES[0];
       // Strip private operator leads & subscriber lists from public response
-      const { b2bLeads: _leads, subscribers: _subs, ...publicWeb } = web;
+      const { b2bLeads: _leads, subscribers: _subs, waitlist: _waitlist, ...publicWeb } = web;
+      const lat = Number(store.latitude);
+      const lon = Number(store.longitude);
 
       return res.json({
         store: {
@@ -645,6 +686,11 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
           state: store.state,
           zipCode: store.zipCode,
           phone: store.phone,
+          // Only when the store has real saved coordinates: the map is never drawn from a guess.
+          location:
+            store.latitude != null && store.longitude != null && Number.isFinite(lat) && Number.isFinite(lon)
+              ? { lat, lon }
+              : null,
         },
         pricing: {
           standardPricePerPound: Number(pricing.standardPricePerPound),
@@ -664,6 +710,65 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
     } catch (error) {
       console.error("Public site load failed:", error);
       return res.status(500).json({ error: "Failed to load storefront" });
+    }
+  });
+
+  // 4b. Waitlist: someone outside the service area asks to be told when it
+  // reaches them. The store keeps taking real orders the whole time; this
+  // only captures demand it cannot serve yet, so the owner can see which ZIP
+  // codes to open next.
+  app.post("/api/public/site/:slugOrId/waitlist", async (req: Request, res: Response) => {
+    try {
+      const wait = takeAttempt(`waitlist:${clientIp(req)}`, 10, 60 * 60 * 1000);
+      if (wait > 0) {
+        res.setHeader("Retry-After", String(wait));
+        return res.status(429).json({ error: "Too many requests. Please try again later." });
+      }
+      const email = String(req.body?.email || "").trim().toLowerCase();
+      const zip = String(req.body?.zip || "").trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 200) {
+        return res.status(400).json({ error: "A valid email address is required" });
+      }
+      if (!/^\d{5}$/.test(zip)) return res.status(400).json({ error: "A 5-digit ZIP code is required" });
+      const store = await findStoreBySlugOrId(req.params.slugOrId, deps.loadAllStores);
+      if (!store) return res.status(404).json({ error: "Storefront not found" });
+      const web = resolveWebsiteConfig(store);
+      if (!web.modules.waitlist) return res.status(404).json({ error: "Storefront not found" });
+      if (web.serviceZipCodes.includes(zip)) {
+        return res.json({ served: true, message: "Good news: we already serve that ZIP code. You can order now." });
+      }
+      await changeWebsiteConfig(store.id, (freshWeb) => {
+        if (freshWeb.waitlist.some((w) => w.email === email && w.zip === zip)) return null;
+        const entry: WaitlistEntry = { id: crypto.randomUUID(), email, zip, createdAt: new Date().toISOString() };
+        return { ...freshWeb, waitlist: [entry, ...freshWeb.waitlist].slice(0, 2000) };
+      });
+      // Same answer whether or not the address was already on the list.
+      return res.status(201).json({ served: false, message: "You are on the list. We will email you when we reach your area." });
+    } catch (error) {
+      console.error("Waitlist signup failed:", error);
+      return res.status(500).json({ error: "Failed to join the waitlist" });
+    }
+  });
+
+  // 4c. Owner view of the waitlist, grouped by ZIP so the next area to open is obvious.
+  app.get("/api/website/waitlist", requireOperator, async (req: Request, res: Response) => {
+    try {
+      const stores = await deps.loadUserStores(getOperatorUserId(req)!);
+      const requested = String(req.query.laundromatId || "");
+      const store = requested ? stores.find((s) => s.id === requested) : stores[0];
+      if (!store) return res.status(stores.length ? 403 : 404).json({ error: "Store not found" });
+      const web = resolveWebsiteConfig(store);
+      const byZip = new Map<string, number>();
+      for (const w of web.waitlist) byZip.set(w.zip, (byZip.get(w.zip) || 0) + 1);
+      return res.json({
+        laundromatId: store.id,
+        total: web.waitlist.length,
+        demandByZip: [...byZip.entries()].map(([zip, count]) => ({ zip, count })).sort((a, b) => b.count - a.count),
+        entries: web.waitlist,
+      });
+    } catch (error) {
+      console.error("Waitlist load failed:", error);
+      return res.status(500).json({ error: "Failed to load the waitlist" });
     }
   });
 
@@ -716,7 +821,7 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
         freeDeliveryThreshold: web.freeDeliveryThreshold,
         minimumWeight: Number(pricing.minimumWeight ?? 10),
         message: inHouse
-          ? `ZIP ${zip} is inside our scheduled route (${web.routeScheduleNote}). Free pickup over $${web.freeDeliveryThreshold}!`
+          ? `ZIP ${zip} is inside our scheduled route (${web.routeScheduleNote}).${web.freeDeliveryThreshold > 0 ? ` Free pickup over $${web.freeDeliveryThreshold}!` : ""}`
           : `ZIP ${zip} is outside scheduled route zones — Same-Day Uber Direct / DoorDash Drive courier pickup available (est. from $6.99–$7.49).`,
       });
     } catch (error) {

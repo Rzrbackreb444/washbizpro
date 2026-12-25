@@ -22,6 +22,9 @@ import Equipment from "@/pages/equipment";
 import Wdf from "@/pages/wdf";
 import Customers from "@/pages/customers";
 import StoreSettings from "@/pages/settings";
+import TrackOrderPage from "@/pages/track-order";
+import BagsClaimsPage from "@/pages/bags-claims";
+import StorePlannerPage from "@/pages/store-planner";
 
 export default function App() {
   return (
@@ -36,6 +39,17 @@ export default function App() {
             <Route path="/signup" component={Signup} />
             <Route path="/site/:slugOrId" component={PublicStorefrontPage} />
             <Route path="/laundry-order" component={LaundryOrderPortal} />
+            <Route path="/track/:id" component={TrackOrderPage} />
+            <Route path="/bags">
+              <RequireAuth>
+                <BagsClaimsPage />
+              </RequireAuth>
+            </Route>
+            <Route path="/store-planner">
+              <RequireAuth>
+                <StorePlannerPage />
+              </RequireAuth>
+            </Route>
             <Route path="/onboarding">
               <RequireAuth>
                 <Onboarding />

@@ -1389,5 +1389,22 @@ export type InsertOrderNotification = z.infer<typeof insertOrderNotificationSche
 export type WeightEstimate = typeof weightEstimates.$inferSelect;
 export type InsertWeightEstimate = z.infer<typeof insertWeightEstimateSchema>;
 
+// ==================== COUNTER GIFT CARDS ====================
+// Sold and redeemed at the counter. Only a hash of the code is stored, and
+// cards do not expire.
+export const giftCards = pgTable("gift_cards", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  laundromatId: varchar("laundromat_id").notNull(),
+  codeHash: text("code_hash").notNull(),
+  last4: varchar("last4", { length: 4 }).notNull(),
+  initialAmount: decimal("initial_amount", { precision: 10, scale: 2 }).notNull(),
+  balance: decimal("balance", { precision: 10, scale: 2 }).notNull(),
+  createdBy: varchar("created_by"),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  codeIdx: uniqueIndex("gift_cards_code_idx").on(table.codeHash),
+  laundromatIdx: index("gift_cards_laundromat_idx").on(table.laundromatId),
+}));
+
 // ==================== MACHINE BOOKING/RESERVATIONS ====================
 

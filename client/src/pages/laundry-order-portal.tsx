@@ -45,6 +45,16 @@ interface StoreInfo {
   zipCode: string | null;
   phone: string | null;
   pricing: StorePricing;
+  trust?: {
+    protection: {
+      enabled: boolean;
+      claimWindowDays: number;
+      plans: Array<{ id: string; name: string; kind: string; price: number; perItemLimit: number; perOrderLimit: number; description: string }>;
+    };
+    delivery: { freeRadiusMiles: number; perMileFee: number; maxRadiusMiles: number };
+    tips: { enabled: boolean; presetPercents: number[]; note: string };
+    weightApproval: { enabled: boolean; tolerancePercent: number };
+  };
 }
 
 interface Quote {
@@ -56,6 +66,11 @@ interface Quote {
   total: number;
   effectiveWeight: number;
   pricePerPound: number;
+  distanceFee?: number;
+  protectionFee?: number;
+  tip?: number;
+  distance?: { miles: number; billableMiles: number; fee: number } | null;
+  distanceUnverified?: boolean;
 }
 
 // Portal tier key -> pricing-engine tier key
@@ -97,6 +112,10 @@ export default function LaundryOrderPortal() {
   const [includeDelivery, setIncludeDelivery] = useState(false);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [planId, setPlanId] = useState("");
+  const [declaredValue, setDeclaredValue] = useState("");
+  const [tipPercent, setTipPercent] = useState(0);
+  const [tipAmount, setTipAmount] = useState(0);
 
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -135,16 +154,31 @@ export default function LaundryOrderPortal() {
           serviceTier: engineTier,
           addOns: selectedAddons,
           includeDelivery,
+          pickupAddress: includeDelivery ? pickupAddress : undefined,
+          protectionPlanId: planId || undefined,
+          declaredValue: declaredValue ? Number(declaredValue) : undefined,
+          tipAmount,
         }),
       })
         .then((q) => {
           setQuote(q);
           setQuoteError(null);
         })
-        .catch((e) => setQuoteError(e.message));
-    }, 250);
+        .catch((e) => {
+          setQuote(null);
+          setQuoteError(e.message);
+        });
+      // Typing an address waits longer, so it is not looked up on every letter.
+    }, includeDelivery ? 700 : 250);
     return () => clearTimeout(t);
-  }, [store, weight, engineTier, selectedAddons, includeDelivery]);
+  }, [store, weight, engineTier, selectedAddons, includeDelivery, pickupAddress, planId, declaredValue, tipAmount]);
+
+  // A percentage tip is taken on the laundry itself, so it cannot feed back into itself.
+  useEffect(() => {
+    if (!quote || tipPercent === 0) return;
+    const next = Math.round((quote.basePrice + quote.addOnsTotal) * tipPercent) / 100;
+    setTipAmount((current) => (current === next ? current : next));
+  }, [quote, tipPercent]);
 
   const toggleAddon = (id: string) =>
     setSelectedAddons((prev) => (prev.includes(id) ? prev.filter((a) => a !== id) : [...prev, id]));
@@ -167,9 +201,18 @@ export default function LaundryOrderPortal() {
           includeDelivery,
           pickupAddress: includeDelivery ? pickupAddress : undefined,
           specialInstructions: instructions || undefined,
+          protectionPlanId: planId || undefined,
+          declaredValue: declaredValue ? Number(declaredValue) : undefined,
+          tipAmount,
         }),
       });
       setPlaced(data.order);
+      try {
+        // So the order page can open without putting the phone number in a link.
+        sessionStorage.setItem(`wbp-phone-${data.order.id}`, customerPhone);
+      } catch {
+        /* private browsing: the order page will ask for the number */
+      }
       setLookupId(data.order.id);
       setLookupPhone(customerPhone);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -293,6 +336,9 @@ export default function LaundryOrderPortal() {
                   Keep your order ID to check status: <span className="font-mono text-xs">{placed.id}</span>
                 </p>
               </div>
+              <Button asChild className="w-full min-h-[48px] bg-[#0e8f84] hover:bg-[#0b7a70] text-white">
+                <a href={`/track/${placed.id}`}>Follow my order</a>
+              </Button>
             </CardContent>
           </Card>
         ) : (
@@ -457,6 +503,83 @@ export default function LaundryOrderPortal() {
               </CardContent>
             </Card>
 
+            {store.trust?.protection.enabled && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-[#1d3f63]">Protect your order</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  {store.trust.protection.plans.map((plan) => {
+                    const selected = planId ? planId === plan.id : plan.kind === "included";
+                    return (
+                      <button
+                        key={plan.id}
+                        type="button"
+                        onClick={() => setPlanId(plan.id)}
+                        aria-pressed={selected}
+                        className={`w-full text-left border rounded-lg p-3 min-h-[48px] ${
+                          selected ? "border-[#17b3a6] bg-[#17b3a6]/10" : "border-border"
+                        }`}
+                      >
+                        <span className="flex justify-between gap-2 text-sm font-semibold">
+                          <span>{plan.name}</span>
+                          <span>
+                            {plan.kind === "included" ? "Included" : plan.kind === "flat" ? `${formatCurrency(plan.price)} per order` : "Priced by value"}
+                          </span>
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          {plan.description} Up to {formatCurrency(plan.perItemLimit)} per item and {formatCurrency(plan.perOrderLimit)} per
+                          order.
+                        </span>
+                      </button>
+                    );
+                  })}
+                  {store.trust.protection.plans.find((p) => p.id === planId)?.kind === "declared" && (
+                    <div>
+                      <Label htmlFor="portal-declared">What is this load worth? ($)</Label>
+                      <Input
+                        id="portal-declared"
+                        inputMode="decimal"
+                        value={declaredValue}
+                        onChange={(e) => setDeclaredValue(e.target.value.replace(/[^0-9.]/g, ""))}
+                        className="mt-1 min-h-[48px]"
+                      />
+                    </div>
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    Claims can be filed from your order page for {store.trust.protection.claimWindowDays} days after delivery or pickup.
+                  </p>
+                </CardContent>
+              </Card>
+            )}
+
+            {store.trust?.tips.enabled && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-[#1d3f63]">Add a tip</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  <div className="flex flex-wrap gap-2">
+                    {[0, ...store.trust.tips.presetPercents].map((p) => (
+                      <Button
+                        key={p}
+                        type="button"
+                        variant={tipPercent === p ? "default" : "outline"}
+                        className="min-h-[48px]"
+                        onClick={() => {
+                          setTipPercent(p);
+                          if (p === 0) setTipAmount(0);
+                        }}
+                      >
+                        {p === 0 ? "No tip" : `${p}%`}
+                      </Button>
+                    ))}
+                  </div>
+                  {store.trust.tips.note && <p className="text-xs text-muted-foreground">{store.trust.tips.note}</p>}
+                </CardContent>
+              </Card>
+            )}
+
             <Card>
               <CardHeader>
                 <CardTitle className="text-[#1d3f63]">3. Review &amp; order</CardTitle>
@@ -484,21 +607,38 @@ export default function LaundryOrderPortal() {
                     )}
                     {quote.deliveryFee > 0 && (
                       <div className="flex justify-between">
-                        <span>Pickup &amp; delivery</span>
+                        <span>
+                          Pickup &amp; delivery
+                          {quote.distance && quote.distance.fee > 0 ? ` (${quote.distance.miles} mi)` : ""}
+                        </span>
                         <span>{formatCurrency(quote.deliveryFee)}</span>
+                      </div>
+                    )}
+                    {!!quote.protectionFee && (
+                      <div className="flex justify-between">
+                        <span>Order protection</span>
+                        <span>{formatCurrency(quote.protectionFee)}</span>
                       </div>
                     )}
                     <div className="flex justify-between">
                       <span>Tax</span>
                       <span>{formatCurrency(quote.taxAmount)}</span>
                     </div>
+                    {!!quote.tip && (
+                      <div className="flex justify-between">
+                        <span>Tip</span>
+                        <span>{formatCurrency(quote.tip)}</span>
+                      </div>
+                    )}
                     <div className="flex justify-between font-bold text-base border-t pt-2">
                       <span>Estimated total</span>
                       <span>{formatCurrency(quote.total)}</span>
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      Estimate from your {weight} lb guess — the final price uses the real weight at
-                      the store. You pay at the store; nothing is charged now.
+                      Estimate from your {weight} lb guess. The final price uses the real weight at the
+                      store. You pay at the store; nothing is charged now.
+                      {store.trust?.weightApproval.enabled &&
+                        ` If it weighs more than ${store.trust.weightApproval.tolerancePercent}% over your estimate, you approve the new total first.`}
                     </p>
                   </div>
                 )}
@@ -561,7 +701,20 @@ export default function LaundryOrderPortal() {
                 Order <span className="font-semibold">{lookupResult.transactionNumber}</span>: status{" "}
                 <span className="font-semibold capitalize">{lookupResult.status}</span>, total{" "}
                 {formatCurrency(lookupResult.total)}, payment{" "}
-                <span className="font-semibold">{lookupResult.paymentStatus}</span>.
+                <span className="font-semibold">{lookupResult.paymentStatus}</span>.{" "}
+                <a
+                  className="underline text-[#0e8f84]"
+                  href={`/track/${lookupResult.id}`}
+                  onClick={() => {
+                    try {
+                      sessionStorage.setItem(`wbp-phone-${lookupResult.id}`, lookupPhone);
+                    } catch {
+                      /* the order page will ask */
+                    }
+                  }}
+                >
+                  See the full timeline
+                </a>
               </p>
             )}
           </CardContent>

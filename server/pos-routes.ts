@@ -36,6 +36,7 @@ import {
   loyaltyBalances,
   loyaltyLedger,
 } from "@shared/schema";
+import { readTrustDetails, writeTrustDetails } from "@shared/trust";
 import { z } from "zod";
 
 // ============================================================================
@@ -524,9 +525,23 @@ export function registerPosRoutes(app: Express) {
       
       // Update order totals
       const items = await db.select().from(posItems).where(eq(posItems.transactionId, id));
-      const newSubtotal = items.reduce((sum, item) => sum + parseFloat(item.subtotal || "0"), 0);
-      const tax = newSubtotal * 0.0825; // 8.25% tax
-      const total = newSubtotal + tax;
+      let newSubtotal = items.reduce((sum, item) => sum + parseFloat(item.subtotal || "0"), 0);
+      let tax = newSubtotal * 0.0825; // 8.25% tax
+      let total = newSubtotal + tax;
+      let trustPatch: { wdfDetails?: unknown } = {};
+
+      // An online order also carries delivery, protection and tip that are not
+      // line items, so add the new item on top instead of rebuilding from lines.
+      const online = readTrustDetails((order as any).wdfDetails);
+      if (online.pricedWith) {
+        const [shop] = await db.select().from(laundromats).where(eq(laundromats.id, order.laundromatId));
+        const rate = Number(resolvePricingConfig(shop).taxRate) || 0;
+        const added = parseFloat(subtotal);
+        newSubtotal = Number(order.subtotal || 0) + added;
+        tax = Number(order.tax || 0) + added * (rate / 100);
+        total = Number(order.total || 0) + added * (1 + rate / 100);
+        trustPatch = { wdfDetails: writeTrustDetails((order as any).wdfDetails, { extraItems: (online.extraItems || 0) + added }) };
+      }
       
       await db
         .update(posTransactions)
@@ -534,6 +549,7 @@ export function registerPosRoutes(app: Express) {
           subtotal: newSubtotal.toFixed(2),
           tax: tax.toFixed(2),
           total: total.toFixed(2),
+          ...(trustPatch as any),
           updatedAt: new Date(),
         })
         .where(eq(posTransactions.id, id));

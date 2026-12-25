@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useRoute } from "wouter";
 import { SeoHead } from "@/components/SeoHead";
+import StorefrontTrustBlocks from "@/components/StorefrontTrustBlocks";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -108,13 +109,21 @@ export default function PublicStorefrontPage() {
           serviceTier: tier,
           includeDelivery,
           addOns: selectedAddons,
+          // The address decides the distance fee, so the price shown includes it.
+          pickupAddress: includeDelivery ? custAddr : undefined,
         }),
       })
-        .then(setQuote)
-        .catch(() => null);
-    }, 200);
+        .then((q) => {
+          setQuote(q);
+          setOrderErr(null);
+        })
+        .catch((e) => {
+          setQuote(null);
+          setOrderErr(e.message);
+        });
+    }, includeDelivery ? 700 : 200);
     return () => clearTimeout(timer);
-  }, [site, weight, tier, includeDelivery, selectedAddons]);
+  }, [site, weight, tier, includeDelivery, selectedAddons, custAddr]);
 
   if (status === "loading") {
     return (
@@ -177,6 +186,11 @@ export default function PublicStorefrontPage() {
         }),
       });
       setPlacedOrder(res.order);
+      try {
+        sessionStorage.setItem(`wbp-phone-${res.order.id}`, custPhone);
+      } catch {
+        /* the order page will ask for the number */
+      }
       setOtpPhone(custPhone);
     } catch (e: any) {
       setOrderErr(e.message);
@@ -373,6 +387,13 @@ export default function PublicStorefrontPage() {
         {/* INTERACTIVE LOAD ESTIMATOR & LIVE CHECKOUT */}
         {website.modules?.loadEstimator && (
           <section id="order" className="grid lg:grid-cols-12 gap-6">
+            {(website.trust?.protection.enabled || website.trust?.tips.enabled) && (
+              <p className="lg:col-span-12 text-sm">
+                <a className="underline" href={`/laundry-order?store=${encodeURIComponent(store.id)}`}>
+                  {es ? "Elegir protección o propina en la página de pedido" : "Choose a protection plan or add a tip on the full order page"}
+                </a>
+              </p>
+            )}
             <Card className="lg:col-span-7">
               <CardHeader>
                 <CardTitle>
@@ -394,6 +415,9 @@ export default function PublicStorefrontPage() {
                     <p className="text-xs text-emerald-800">
                       Estimated Total: <strong>{fmt(placedOrder.total)}</strong> ({placedOrder.estimatedWeight} lb). Track live anytime below using your phone number and a 6-digit SMS code.
                     </p>
+                    <Button size="sm" asChild className="mr-2">
+                      <a href={`/track/${placedOrder.id}`}>Follow my order</a>
+                    </Button>
                     <Button size="sm" variant="outline" onClick={() => setPlacedOrder(null)}>
                       Place Another Order
                     </Button>
@@ -738,6 +762,8 @@ export default function PublicStorefrontPage() {
             </div>
           </section>
         )}
+
+        <StorefrontTrustBlocks site={site} lang={lang} accent={accent} />
 
         {/* FAQ + DOUBLE-OPT-IN NEWSLETTER */}
         <section className="grid md:grid-cols-12 gap-6">

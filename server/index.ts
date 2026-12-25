@@ -16,6 +16,8 @@ import { registerEquipmentRoutes } from "./equipment-routes";
 import { registerCrmRoutes } from "./crm-routes";
 import { registerWdfOrderRoutes } from "./wdf-orders-routes";
 import { registerSettingsRoutes } from "./settings-routes";
+import { registerTrustRoutes } from "./trust-routes";
+import { registerGiftCardRoutes } from "./giftcard-routes";
 
 const app = express();
 
@@ -31,6 +33,8 @@ registerPosRoutes(app);
 registerPaymentRoutes(app);
 registerWdfRoutes(app);
 registerPortalRoutes(app);
+registerTrustRoutes(app);
+registerGiftCardRoutes(app);
 registerBillingRoutes(app);
 registerWebsiteRoutes(app);
 registerFloorOpsRoutes(app);
