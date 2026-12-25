@@ -45,7 +45,7 @@ export default function StoreAssistant({ storeId, canSeeMoney }: { storeId: stri
   if (!open) {
     // The wrapper does the positioning: the button's own hover styles force position: relative.
     return (
-      <div className="industrial fixed bottom-5 right-5 z-40">
+      <div className="fixed bottom-5 right-5 z-40">
         <Button onClick={() => setOpen(true)} className="h-12 gap-2 rounded-full px-5 shadow-2xl" data-testid="button-open-store-assistant">
           <MessageSquareText className="h-5 w-5" /> Ask my store
         </Button>
@@ -55,7 +55,7 @@ export default function StoreAssistant({ storeId, canSeeMoney }: { storeId: stri
 
   return (
     <div
-      className="industrial fixed inset-x-2 bottom-2 z-50 flex h-[min(34rem,85vh)] flex-col overflow-hidden rounded-lg border border-border bg-card shadow-2xl sm:inset-x-auto sm:right-5 sm:bottom-5 sm:w-[24rem]"
+      className="fixed inset-x-2 bottom-2 z-50 flex h-[min(34rem,85vh)] flex-col overflow-hidden rounded-lg border border-border bg-card shadow-2xl sm:inset-x-auto sm:right-5 sm:bottom-5 sm:w-[24rem]"
       data-testid="panel-store-assistant"
     >
       <div className="flex items-center justify-between border-b border-border px-4 py-3">

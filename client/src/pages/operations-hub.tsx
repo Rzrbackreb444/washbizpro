@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import AppHeader from "@/components/AppHeader";
-import { IndustrialHeader } from "@/components/industrial/IndustrialHeader";
+import { PageHeader } from "@/components/shell/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -429,7 +429,7 @@ export default function OperationsHubPage() {
     <div className="min-h-screen bg-slate-50">
       <AppHeader surface="ops" />
       <main className="max-w-[1200px] mx-auto px-4 py-5 space-y-4">
-        <IndustrialHeader eyebrow="Floor and staff" title="Operations" />
+        <PageHeader eyebrow="Floor and staff" title="Operations" />
         <div className="flex flex-wrap items-center gap-3">
                     {list.length > 1 && (
             <select className="border rounded-md px-3 h-10 text-sm bg-white" value={store} onChange={(e) => setPicked(e.target.value)} aria-label="Store">

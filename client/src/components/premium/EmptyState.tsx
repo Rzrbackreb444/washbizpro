@@ -64,13 +64,13 @@ const variantDefaults: Record<EmptyStateVariant, {
   },
   "coming-soon": {
     icon: Clock,
-    iconColor: "text-[#C8A661]",
-    iconBg: "bg-[#C8A661]/10",
+    iconColor: "text-[#D97706]",
+    iconBg: "bg-[#D97706]/10",
   },
   success: {
     icon: CheckCircle,
-    iconColor: "text-[#C8A661]",
-    iconBg: "bg-[#C8A661]/10",
+    iconColor: "text-[#D97706]",
+    iconBg: "bg-[#D97706]/10",
   },
 };
 

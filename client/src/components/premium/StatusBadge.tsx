@@ -27,13 +27,13 @@ const variantStyles: Record<
     bg: "bg-[#0A1628]/5 dark:bg-[#0A1628]/30",
     text: "text-[#0A1628] dark:text-slate-200",
     border: "border-[#0A1628]/20 dark:border-slate-600",
-    dot: "bg-[#C8A661]",
+    dot: "bg-[#D97706]",
   },
   warning: {
-    bg: "bg-[#C8A661]/10 dark:bg-[#C8A661]/20",
-    text: "text-[#0A1628] dark:text-[#C8A661]",
-    border: "border-[#C8A661]/30 dark:border-[#C8A661]/50",
-    dot: "bg-[#C8A661]",
+    bg: "bg-[#D97706]/10 dark:bg-[#D97706]/20",
+    text: "text-[#0A1628] dark:text-[#D97706]",
+    border: "border-[#D97706]/30 dark:border-[#D97706]/50",
+    dot: "bg-[#D97706]",
   },
   error: {
     bg: "bg-red-50 dark:bg-red-950/50",
@@ -54,10 +54,10 @@ const variantStyles: Record<
     dot: "bg-slate-400",
   },
   premium: {
-    bg: "bg-[#C8A661]/15 dark:bg-[#C8A661]/20",
-    text: "text-[#0A1628] dark:text-[#C8A661]",
-    border: "border-[#C8A661]/40 dark:border-[#C8A661]/60",
-    dot: "bg-[#C8A661]",
+    bg: "bg-[#D97706]/15 dark:bg-[#D97706]/20",
+    text: "text-[#0A1628] dark:text-[#D97706]",
+    border: "border-[#D97706]/40 dark:border-[#D97706]/60",
+    dot: "bg-[#D97706]",
   },
 };
 

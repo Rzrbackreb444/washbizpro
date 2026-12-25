@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import AppHeader from "@/components/AppHeader";
-import { IndustrialHeader } from "@/components/industrial/IndustrialHeader";
-import { HazardBorder } from "@/components/industrial/HazardBorder";
+import { PageHeader } from "@/components/shell/PageHeader";
+import { AccentBorder } from "@/components/shell/AccentBorder";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -479,12 +479,12 @@ function FaultCodes() {
           ))}
         </select>
       </div>
-      <HazardBorder label="Before you open a machine">
+      <AccentBorder label="Before you open a machine">
         <p className="p-3 text-sm text-white/80">
           Reference only. Codes change by model and control. Check your service manual, shut off power, gas and water first, and
           never defeat a door lock or safety switch.
         </p>
-      </HazardBorder>
+      </AccentBorder>
       {hits.length === 0 && <p className="text-sm text-muted-foreground">No match in the library.</p>}
       {hits.map((c) => (
         <details key={`${c.manufacturer}-${c.code}-${c.machineType}`} className="bg-white border rounded-lg p-3 text-sm">
@@ -515,7 +515,7 @@ export default function StorePlannerPage() {
       </div>
       <main className="max-w-[1100px] mx-auto px-4 py-5">
         <div className="mb-4 print:hidden">
-          <IndustrialHeader eyebrow="Plan, fix and buy" title="Store Planner" />
+          <PageHeader eyebrow="Plan, fix and buy" title="Store Planner" />
         </div>
         <Tabs defaultValue={new URLSearchParams(window.location.search).has("layout") ? "floor" : "walk"} className="space-y-4">
           <TabsList className="flex-wrap h-auto print:hidden">

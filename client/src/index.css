@@ -1342,29 +1342,3 @@ html.ready .defer-until-ready {
   .skeleton-shimmer, .skeleton-shimmer-subtle { animation: none; }
 }
 
-/* Copper-and-steel surface for the dashboard and planning tools. */
-.industrial {
-  --background: 210 11% 4%;
-  --foreground: 0 0% 96%;
-  --card: 213 13% 9%;
-  --card-foreground: 0 0% 96%;
-  --card-border: 213 11% 18%;
-  --popover: 213 13% 9%;
-  --popover-foreground: 0 0% 96%;
-  --popover-border: 213 11% 18%;
-  --border: 213 11% 18%;
-  --input: 213 11% 24%;
-  --muted: 213 11% 14%;
-  --muted-foreground: 215 10% 64%;
-  --secondary: 213 11% 16%;
-  --secondary-foreground: 0 0% 92%;
-  --primary: 29 57% 46%;
-  --primary-foreground: 210 11% 4%;
-  --accent: 29 57% 46%;
-  --accent-foreground: 210 11% 4%;
-  --ring: 29 57% 46%;
-  --chart-1: 29 57% 52%;
-  --chart-2: 43 50% 58%;
-  --chart-3: 14 45% 52%;
-  color: hsl(var(--foreground));
-}

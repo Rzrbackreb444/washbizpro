@@ -2,8 +2,8 @@ import { useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, Download, HelpCircle, RotateCcw, Save, Trash2, XCircle } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from "recharts";
 import AppHeader from "@/components/AppHeader";
-import { IndustrialHeader } from "@/components/industrial/IndustrialHeader";
-import { HazardBorder } from "@/components/industrial/HazardBorder";
+import { PageHeader } from "@/components/shell/PageHeader";
+import { AccentBorder } from "@/components/shell/AccentBorder";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -83,7 +83,7 @@ const usd = (v: number) => `${v < 0 ? "-" : ""}$${Math.abs(Math.round(v)).toLoca
 const shortUsd = (v: number) => (Math.abs(v) >= 1000 ? `${v < 0 ? "-" : ""}$${Math.round(Math.abs(v) / 1000)}k` : `$${v}`);
 const toneText: Record<Tone, string> = { good: "text-emerald-400", warn: "text-amber-400", bad: "text-red-400" };
 const toneIcon = { good: CheckCircle2, warn: AlertTriangle, bad: XCircle };
-const chartTip = { background: "#111418", border: "1px solid #2A2F35" };
+const chartTip = { background: "#12293f", border: "1px solid rgba(23,179,166,0.45)" };
 const axis = { fontSize: 11, fill: "hsl(215 10% 64%)" };
 
 interface SavedDeal {
@@ -110,7 +110,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: Ton
             {label} <HelpCircle className="h-3 w-3" />
           </button>
         </TooltipTrigger>
-        <TooltipContent className="industrial max-w-xs bg-popover text-xs">{EXPLAIN[label]}</TooltipContent>
+        <TooltipContent className="max-w-xs bg-popover text-xs">{EXPLAIN[label]}</TooltipContent>
       </Tooltip>
       <p className={`mt-1 text-2xl font-black tabular-nums ${tone ? toneText[tone] : ""}`} data-testid={`stat-${label}`}>
         {value}
@@ -178,9 +178,9 @@ export default function DealSimulatorPage() {
   return (
     <div className="min-h-screen">
       <AppHeader surface="simulator" />
-      <div className="industrial min-h-screen bg-background">
+      <div className="min-h-screen bg-background">
         <main className="mx-auto max-w-7xl space-y-5 p-4 pb-24 sm:p-6">
-          <IndustrialHeader
+          <PageHeader
             eyebrow="Acquisition underwriting"
             title="Deal Simulator"
             subtitle="Capital stack, water bill check, vend and turns lever, and three ways to buy."
@@ -273,7 +273,7 @@ export default function DealSimulatorPage() {
             </div>
 
             <div className="space-y-5">
-              <HazardBorder label="The call">
+              <AccentBorder label="The call">
                 <div className="space-y-4 p-4">
                   <div className="flex items-start gap-3">
                     <VerdictIcon className={`h-8 w-8 shrink-0 ${toneText[verdict.tone]}`} />
@@ -293,7 +293,7 @@ export default function DealSimulatorPage() {
                     <Stat label="Loan payments" value={usd(out.capitalStack.totalYear1AnnualDebtService)} />
                   </div>
                 </div>
-              </HazardBorder>
+              </AccentBorder>
 
               <Card>
                 <CardHeader className="pb-2">
@@ -389,8 +389,8 @@ export default function DealSimulatorPage() {
                       <ChartTooltip contentStyle={chartTip} formatter={(v: number) => usd(v)} />
                       <Legend />
                       <Line dataKey="asIsTotalEquity" name="As is" stroke="#8B95A1" strokeWidth={2} dot={false} />
-                      <Line dataKey="valueAddTotalEquity" name="Retool" stroke="#B87333" strokeWidth={2} dot={false} />
-                      <Line dataKey="sellerFinancedTotalEquity" name="Seller financed" stroke="#C8A661" strokeWidth={2} dot={false} />
+                      <Line dataKey="valueAddTotalEquity" name="Retool" stroke="#17b3a6" strokeWidth={2} dot={false} />
+                      <Line dataKey="sellerFinancedTotalEquity" name="Seller financed" stroke="#1d3f63" strokeWidth={2} dot={false} />
                     </LineChart>
                   </ResponsiveContainer>
                 </CardContent>
@@ -406,7 +406,7 @@ export default function DealSimulatorPage() {
                       <XAxis type="number" tick={axis} tickFormatter={shortUsd} />
                       <YAxis type="category" dataKey="label" tick={axis} width={120} />
                       <ChartTooltip contentStyle={chartTip} formatter={(v: number) => usd(v)} cursor={{ fill: "#ffffff10" }} />
-                      <Bar dataKey="monthlyAmount" name="Per month" fill="#B87333" radius={[0, 3, 3, 0]} />
+                      <Bar dataKey="monthlyAmount" name="Per month" fill="#17b3a6" radius={[0, 3, 3, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </CardContent>
