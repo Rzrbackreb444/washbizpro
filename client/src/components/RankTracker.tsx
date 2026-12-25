@@ -26,7 +26,7 @@ function Position({ item, at }: { item: RankKeyword; at: "maps" | "web" }) {
       <p className="text-xs text-muted-foreground">{at === "maps" ? "Maps" : "Web page 1"}</p>
       <p className="text-2xl font-bold">{!last ? "?" : last[at] ? `#${last[at]}` : "Not in"}</p>
       {!!moved && (
-        <p className={`flex items-center justify-center text-xs ${moved > 0 ? "text-emerald-400" : "text-red-400"}`}>
+        <p className={`flex items-center justify-center text-xs ${moved > 0 ? "text-emerald-600" : "text-red-600"}`}>
           {moved > 0 ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />} {Math.abs(moved)}
         </p>
       )}
