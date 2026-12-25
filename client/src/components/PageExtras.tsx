@@ -43,7 +43,7 @@ function BlockEditor({ block, onChange, onRemove, upload }: { block: PageBlock; 
   const quotes = block.type === "testimonials";
   const item = (at: number, key: "title" | "body", value: string) => onChange({ ...block, items: block.items.map((x, i) => (i === at ? { ...x, [key]: value } : x)) });
   return (
-    <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className="space-y-2 rounded-lg border bg-white p-3">
+    <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className="space-y-2 rounded-lg border bg-card p-3">
       <div className="flex items-center gap-2">
         <button type="button" className="cursor-grab touch-none p-1" aria-label={`Move ${label} block`} {...attributes} {...listeners}>
           <GripVertical className="h-4 w-4" />
@@ -57,7 +57,7 @@ function BlockEditor({ block, onChange, onRemove, upload }: { block: PageBlock; 
       <Textarea value={block.body} maxLength={1500} rows={3} placeholder="Text" onChange={(e) => onChange({ ...block, body: e.target.value })} />
       {(block.type === "features" || quotes) && (
         <div className="space-y-2">
-          {quotes && <p className="text-xs text-amber-800">Use only words real customers gave you, with their permission. Made-up reviews break FTC rules.</p>}
+          {quotes && <p className="text-xs text-amber-300">Use only words real customers gave you, with their permission. Made-up reviews break FTC rules.</p>}
           {block.items.map((x, at) => (
             <div key={at} className="grid gap-2 sm:grid-cols-[1fr_2fr_auto]">
               <Input value={x.title} maxLength={80} placeholder={quotes ? "Customer name" : "Card title"} onChange={(e) => item(at, "title", e.target.value)} />
@@ -79,7 +79,7 @@ function BlockEditor({ block, onChange, onRemove, upload }: { block: PageBlock; 
           {block.images.map((src) => (
             <button key={src} type="button" className="relative" aria-label="Remove picture" onClick={() => onChange({ ...block, images: block.images.filter((s) => s !== src) })}>
               <img src={src} alt="" className="h-20 w-20 rounded object-cover" />
-              <Trash2 className="absolute right-1 top-1 h-4 w-4 rounded bg-white" />
+              <Trash2 className="absolute right-1 top-1 h-4 w-4 rounded bg-card" />
             </button>
           ))}
           {block.images.length < 8 && (
@@ -231,13 +231,13 @@ export default function PageExtras({ config, laundromatId, onChange, onPublish, 
             Write them from my store facts
           </Button>
           <div className="rounded-lg border p-3">
-            <p className="truncate text-lg text-blue-700">{seo.title || facts.name}</p>
+            <p className="truncate text-lg text-blue-300">{seo.title || facts.name}</p>
             <p className="text-muted-foreground">{seo.description || "Add a description to control what people read."}</p>
           </div>
           <div className="grid gap-1 sm:grid-cols-2">
             {checks.map((c) => (
               <p key={c.label} className="flex items-center gap-2">
-                {c.ok ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <Circle className="h-4 w-4 text-muted-foreground" />} {c.label}
+                {c.ok ? <CheckCircle2 className="h-4 w-4 text-emerald-400" /> : <Circle className="h-4 w-4 text-muted-foreground" />} {c.label}
               </p>
             ))}
           </div>

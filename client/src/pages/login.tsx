@@ -112,14 +112,14 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#1d3f63] px-4">
+    <div className="min-h-screen flex items-center justify-center bg-secondary px-4">
       <Card className="w-full max-w-md">
         <CardHeader>
           <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
             <Link href="/" className="hover:underline">
               ← Back to WashBizPro
             </Link>
-            <Link href="/demo" className="text-[#0e8f84] font-semibold hover:underline">
+            <Link href="/demo" className="text-accent font-semibold hover:underline">
               Try Live Demo
             </Link>
           </div>
@@ -170,7 +170,7 @@ export default function Login() {
                     setResetMsg(null);
                     setShowReset(true);
                   }}
-                  className="text-xs text-[#0e8f84] hover:underline"
+                  className="text-xs text-accent hover:underline"
                 >
                   Forgot password?
                 </button>
@@ -184,17 +184,17 @@ export default function Login() {
                 className="h-12"
               />
             </div>
-            {error && <p className="text-sm text-red-600">{error}</p>}
+            {error && <p className="text-sm text-red-400">{error}</p>}
             <Button
               type="submit"
               disabled={busy || googleBusy}
-              className="w-full h-12 bg-[#17b3a6] hover:bg-[#0e8f84] text-white"
+              className="w-full h-12 bg-accent hover:bg-accent/90 text-accent-foreground"
             >
               {busy ? "Signing in…" : "Sign in"}
             </Button>
             <p className="text-sm text-center text-muted-foreground">
               New to WashBizPro?{" "}
-              <Link href="/signup" className="text-[#17b3a6] underline">
+              <Link href="/signup" className="text-accent underline">
                 Create an account
               </Link>
             </p>
@@ -221,7 +221,7 @@ export default function Login() {
                   onChange={(e) => setResetEmail(e.target.value)}
                 />
               </div>
-              <Button type="submit" className="w-full bg-[#0e8f84] text-white">
+              <Button type="submit" className="w-full bg-accent text-accent-foreground">
                 Email Me a Reset Code
               </Button>
             </form>
@@ -248,14 +248,14 @@ export default function Login() {
                   onChange={(e) => setNewPassword(e.target.value)}
                 />
               </div>
-              <Button type="submit" className="w-full bg-[#0e8f84] text-white">
+              <Button type="submit" className="w-full bg-accent text-accent-foreground">
                 Update Password
               </Button>
             </form>
           )}
           {resetStep === "done" && (
             <div className="space-y-3">
-              <p className="text-sm text-emerald-700 font-medium">{resetMsg}</p>
+              <p className="text-sm text-emerald-300 font-medium">{resetMsg}</p>
               <Button onClick={() => setShowReset(false)} className="w-full">
                 Return to Sign In
               </Button>

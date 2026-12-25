@@ -29,17 +29,17 @@ export default function PricingCharts({ storeId, unit, currentRate, band }: Prop
   ];
   const rates = [
     { name: "Your cost", value: unit.totalCostPerLb, color: "#94a3b8" },
-    { name: "Your price", value: currentRate, color: "#17b3a6" },
+    { name: "Your price", value: currentRate, color: "#B87333" },
     { name: "Benchmark low", value: band.low, color: "#cbd5e1" },
     { name: "Median", value: band.median, color: "#64748b" },
-    { name: "High", value: band.high, color: "#1d3f63" },
+    { name: "High", value: band.high, color: "#C8A661" },
   ];
   const grid = demand.data;
 
   const chart = (data: Array<{ name: string; value: number; color?: string }>) => (
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={data}>
-        <CartesianGrid vertical={false} stroke="#e2e8f0" />
+        <CartesianGrid vertical={false} stroke="#2A2F35" />
         <XAxis dataKey="name" tick={{ fontSize: 11 }} interval={0} />
         <YAxis tick={{ fontSize: 11 }} tickFormatter={money} width={48} />
         <Tooltip formatter={(v: number) => [money(v), "Per lb"]} />
@@ -96,7 +96,7 @@ export default function PricingCharts({ storeId, unit, currentRate, band }: Prop
                           key={s}
                           title={`${cell.orders} orders, ${cell.pounds} lb`}
                           className="rounded py-2 tabular-nums"
-                          style={{ backgroundColor: `rgba(184,115,51,${0.08 + heat * 0.85})`, color: heat > 0.55 ? "#fff" : "#0f172a" }}
+                          style={{ backgroundColor: `rgba(184,115,51,${0.08 + heat * 0.85})`, color: heat > 0.55 ? "#0b0c0e" : "#f5f5f5" }}
                         >
                           {cell.orders}
                         </td>

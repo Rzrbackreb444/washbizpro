@@ -82,7 +82,7 @@ function InnerForm({
       <div className="flex gap-2">
         <Button
           type="button"
-          className="flex-1 min-h-[48px] bg-[#0e8f84] hover:bg-[#0b7a70] text-white"
+          className="flex-1 min-h-[48px] bg-accent hover:bg-accent/90 text-accent-foreground"
           disabled={!stripe || !elements || submitting}
           onClick={handlePay}
         >

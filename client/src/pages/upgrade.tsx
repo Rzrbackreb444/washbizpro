@@ -123,8 +123,8 @@ export default function Upgrade() {
         </div>
 
         {checkoutState === "success" && (
-          <div className="rounded-xl border border-[#17b3a6]/40 bg-[#17b3a6]/10 p-4 flex items-start gap-3">
-            <CheckCircle2 className="h-5 w-5 text-[#17b3a6] shrink-0 mt-0.5" />
+          <div className="rounded-xl border border-accent/40 bg-accent/10 p-4 flex items-start gap-3">
+            <CheckCircle2 className="h-5 w-5 text-accent shrink-0 mt-0.5" />
             <div>
               <p className="font-medium">Payment received</p>
               <p className="text-sm text-muted-foreground">
@@ -133,7 +133,7 @@ export default function Upgrade() {
                 "Already paid?" form below.
               </p>
               {!hasStore && (
-                <Button className="mt-3 bg-[#17b3a6] hover:bg-[#0e8f84] text-white" asChild>
+                <Button className="mt-3 bg-accent hover:bg-accent/90 text-accent-foreground" asChild>
                   <Link href="/onboarding">Next: set up your store <ArrowRight className="h-4 w-4 ml-2" /></Link>
                 </Button>
               )}
@@ -152,11 +152,11 @@ export default function Upgrade() {
             const isCurrent = currentTier === plan.id;
             const isPaid = plan.id !== "free";
             return (
-              <Card key={plan.id} className={isCurrent ? "border-[#17b3a6]" : ""}>
+              <Card key={plan.id} className={isCurrent ? "border-accent" : ""}>
                 <CardHeader>
                   <CardTitle className="flex items-center justify-between">
                     {plan.name}
-                    {isCurrent && <Badge className="bg-[#17b3a6] text-white">Current plan</Badge>}
+                    {isCurrent && <Badge className="bg-accent text-accent-foreground">Current plan</Badge>}
                   </CardTitle>
                   <CardDescription>{plan.blurb}</CardDescription>
                 </CardHeader>
@@ -169,7 +169,7 @@ export default function Upgrade() {
                   </ul>
                   {isPaid && !isCurrent && (
                     <Button
-                      className="w-full h-11 bg-[#17b3a6] hover:bg-[#0e8f84] text-white"
+                      className="w-full h-11 bg-accent hover:bg-accent/90 text-accent-foreground"
                       disabled={busyPlan === plan.id}
                       onClick={() => startCheckout(plan.id)}
                     >
@@ -206,7 +206,7 @@ export default function Upgrade() {
                   className="h-11"
                 />
               </div>
-              {claimError && <p className="text-sm text-red-600">{claimError}</p>}
+              {claimError && <p className="text-sm text-red-400">{claimError}</p>}
               <Button type="submit" disabled={claimBusy} variant="outline" className="h-11">
                 {claimBusy ? "Checking with Stripe…" : "Find my purchase"}
               </Button>

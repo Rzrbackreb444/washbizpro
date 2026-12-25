@@ -75,14 +75,14 @@ export default function AppHeader({ surface }: { surface: OperatorSurface }) {
 
   const navLink = (active: boolean) =>
     `flex items-center gap-1.5 px-2.5 h-9 rounded-md text-xs sm:text-sm font-medium whitespace-nowrap transition-colors ${
-      active ? "bg-[#17b3a6] text-white" : "text-white/75 hover:bg-white/10 hover:text-white"
+      active ? "bg-accent text-accent-foreground" : "text-white/75 hover:bg-white/10 hover:text-white"
     }`;
 
   return (
-    <div className="bg-[#1d3f63] text-white">
-      <div className="max-w-[1600px] mx-auto px-4 h-12 flex items-center gap-2 overflow-x-auto">
+    <div className="hazard-edge bg-secondary text-white">
+      <div className="max-w-[1600px] mx-auto px-4 min-h-12 py-1 flex flex-wrap items-center gap-2">
         <Link href="/pos-suite" className="flex items-center gap-2 shrink-0">
-          <span className="h-7 w-7 rounded-md bg-[#17b3a6] flex items-center justify-center font-bold text-sm">
+          <span className="h-7 w-7 rounded-md bg-accent flex items-center justify-center font-bold text-sm">
             W
           </span>
           <span className="font-semibold hidden sm:inline">WashBizPro</span>
@@ -93,7 +93,7 @@ export default function AppHeader({ surface }: { surface: OperatorSurface }) {
           </span>
         )}
 
-        <nav className="flex items-center gap-1 ml-1">
+        <nav className="flex flex-wrap items-center gap-1 ml-1">
           <Link title="Register" aria-label="Register" href="/pos-suite" className={navLink(surface === "register")}>
             <ShoppingCart className="h-4 w-4 shrink-0" />
             <span className="hidden 2xl:inline">Register</span>
@@ -170,7 +170,7 @@ export default function AppHeader({ surface }: { surface: OperatorSurface }) {
             {tier === "free" && (
               <Link
                 href="/upgrade"
-                className="hidden lg:flex items-center gap-1 text-sm text-[#17b3a6] hover:text-white font-medium"
+                className="hidden lg:flex items-center gap-1 text-sm text-accent hover:text-white font-medium"
               >
                 <ArrowUpCircle className="h-4 w-4" />
                 Upgrade

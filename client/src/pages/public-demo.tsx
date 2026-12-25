@@ -39,23 +39,23 @@ export default function PublicDemoPage() {
   const annualCardSavings = cardVol * (0.04 - 0.0265) * 12;
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-background">
       <SeoHead
         title="Interactive Laundromat POS & Website Builder Demo | WashBizPro"
         description="Test WashBizPro's certified scale tare pricing, 7-archetype website builder, CVRPTW route density math, and SBA exit-equity lift instantly - no signup required."
       />
 
-      <header className="bg-[#1d3f63] text-white">
+      <header className="bg-secondary text-white">
         <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
           <Link href="/" className="font-bold text-lg">
-            WashBiz<span className="text-[#17b3a6]">Pro</span>{" "}
-            <Badge className="ml-2 bg-[#17b3a6] text-white">Interactive Demo</Badge>
+            WashBiz<span className="text-accent">Pro</span>{" "}
+            <Badge className="ml-2 bg-accent text-accent-foreground">Interactive Demo</Badge>
           </Link>
           <div className="flex items-center gap-2">
             <Button variant="ghost" className="text-white hover:bg-white/10" asChild>
               <Link href="/login">Sign in</Link>
             </Button>
-            <Button className="bg-[#17b3a6] hover:bg-[#0e8f84] text-white" asChild>
+            <Button className="bg-accent hover:bg-accent/90 text-accent-foreground" asChild>
               <Link href="/signup">
                 Launch Your Store <ArrowRight className="h-4 w-4 ml-1.5" />
               </Link>
@@ -66,7 +66,7 @@ export default function PublicDemoPage() {
 
       <main className="max-w-6xl mx-auto px-4 py-8 space-y-6">
         <div>
-          <h1 className="text-3xl font-extrabold text-[#1d3f63]">
+          <h1 className="text-3xl font-extrabold text-foreground">
             Test-Drive WashBizPro Instantly - No Account Required
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
@@ -166,13 +166,13 @@ export default function PublicDemoPage() {
                       <span>Bulky Comforters ({comforters})</span>
                       <span className="font-mono font-semibold">{fmt(comforterSub)}</span>
                     </div>
-                    <div className="flex justify-between text-lg font-extrabold pt-2 border-t text-[#1d3f63]">
+                    <div className="flex justify-between text-lg font-extrabold pt-2 border-t text-foreground">
                       <span>Ticket Total</span>
                       <span className="font-mono">{fmt(ticketTotal)}</span>
                     </div>
                   </div>
 
-                  <div className="border-2 border-dashed border-slate-400 rounded-lg p-3 text-center bg-white">
+                  <div className="border-2 border-dashed border-border rounded-lg p-3 text-center bg-card">
                     <div className="text-[10px] uppercase text-muted-foreground flex items-center justify-center gap-1">
                       <Printer className="h-3 w-3" /> Privacy-Safe Thermal Tag (Zero PII / $)
                     </div>
@@ -217,9 +217,9 @@ export default function PublicDemoPage() {
                     </Button>
                   ))}
                 </div>
-                <div className="border rounded-xl p-5 bg-white space-y-2">
-                  <Badge className="bg-[#0e8f84] text-white">{archetype}</Badge>
-                  <div className="text-lg font-bold text-slate-900">
+                <div className="border rounded-xl p-5 bg-card space-y-2">
+                  <Badge className="bg-accent text-accent-foreground">{archetype}</Badge>
+                  <div className="text-lg font-bold text-foreground">
                     Auto-Synced Storefront + EN/ES Toggle + 6-Digit SMS-OTP Tracking
                   </div>
                   <p className="text-xs text-muted-foreground">
@@ -250,9 +250,9 @@ export default function PublicDemoPage() {
                     max={280}
                     value={routeLbs}
                     onChange={(e) => setRouteLbs(Number(e.target.value))}
-                    className="w-full accent-[#0e8f84]"
+                    className="w-full accent-accent"
                   />
-                  <div className="text-2xl font-mono font-extrabold text-emerald-700">
+                  <div className="text-2xl font-mono font-extrabold text-emerald-300">
                     {fmt(driverCostPerLb)} / lb driver cost
                   </div>
                 </CardContent>
@@ -261,7 +261,7 @@ export default function PublicDemoPage() {
               <Card>
                 <CardHeader>
                   <CardTitle className="text-base flex items-center gap-2">
-                    <TrendingUp className="h-4 w-4 text-[#0e8f84]" />
+                    <TrendingUp className="h-4 w-4 text-accent" />
                     Card Fee Savings vs. 4.0% All-In-One Platforms
                   </CardTitle>
                 </CardHeader>
@@ -277,9 +277,9 @@ export default function PublicDemoPage() {
                     step={1000}
                     value={cardVol}
                     onChange={(e) => setCardVol(Number(e.target.value))}
-                    className="w-full accent-[#1d3f63]"
+                    className="w-full accent-secondary"
                   />
-                  <div className="text-2xl font-mono font-extrabold text-[#1d3f63]">
+                  <div className="text-2xl font-mono font-extrabold text-foreground">
                     Save {fmt(annualCardSavings)} / year at 2.65%
                   </div>
                   <p className="text-xs text-muted-foreground">

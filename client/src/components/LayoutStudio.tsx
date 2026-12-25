@@ -112,7 +112,7 @@ export default function LayoutStudio({
             key={previewKey}
             title="Storefront preview"
             src={publicPath}
-            className="border rounded-xl mx-auto block bg-white"
+            className="border rounded-xl mx-auto block bg-card"
             style={{ width: WIDTHS[device], maxWidth: device === "desktop" ? "100%" : undefined, height: 720 }}
           />
         </CardContent>

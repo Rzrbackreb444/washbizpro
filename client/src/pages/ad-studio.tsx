@@ -8,7 +8,7 @@ import { getQueryFn } from "@/lib/queryClient";
 export default function AdStudioPage() {
   const { data } = useQuery<any>({ queryKey: ["/api/website/config"], queryFn: getQueryFn({ on401: "returnNull" }), retry: false });
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-background">
       <AppHeader surface="website-builder" />
       <main className="max-w-[1400px] mx-auto px-4 py-5">
         <div className="mb-4">

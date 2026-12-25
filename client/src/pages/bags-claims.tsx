@@ -206,7 +206,7 @@ export default function BagsClaimsPage() {
   const hasCamera = typeof window !== "undefined" && "BarcodeDetector" in window;
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-background">
       <AppHeader surface="bags" />
       <main className="max-w-[1100px] mx-auto px-4 py-5 grid gap-4 lg:grid-cols-[320px_1fr]">
         <div className="space-y-4">
@@ -307,7 +307,7 @@ export default function BagsClaimsPage() {
                 </form>
                 {camera && <CameraScanner onCode={scanTag} onClose={() => setCamera(false)} />}
                 {order.custody.bagsBehind?.length > 0 && (
-                  <p className="text-sm text-amber-700">Not yet scanned at the latest step: {order.custody.bagsBehind.join(", ")}</p>
+                  <p className="text-sm text-amber-300">Not yet scanned at the latest step: {order.custody.bagsBehind.join(", ")}</p>
                 )}
                 <ul className="text-sm space-y-1">
                   {order.custody.stages.map((s: any) => (
@@ -348,7 +348,7 @@ export default function BagsClaimsPage() {
                   </Button>
                 </div>
                 {order.weightApproval && (
-                  <p className={order.weightApproval.status === "approved" ? "text-emerald-700" : "text-amber-700"}>
+                  <p className={order.weightApproval.status === "approved" ? "text-emerald-300" : "text-amber-300"}>
                     Weight change {order.weightApproval.status}: {order.weightApproval.actualWeight} lb, new total{" "}
                     {money(order.weightApproval.newTotal)}
                   </p>

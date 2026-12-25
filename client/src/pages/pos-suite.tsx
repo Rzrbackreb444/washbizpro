@@ -424,7 +424,7 @@ export default function PosSuite() {
     return [
       { name: "Cash", value: pct(s.totalCashSales), color: "#10B981" },
       { name: "Card", value: pct(s.totalCardSales), color: "#3B82F6" },
-      { name: "Account", value: pct(s.totalAccountSales), color: "#17b3a6" },
+      { name: "Account", value: pct(s.totalAccountSales), color: "#B87333" },
     ];
   }, [dailySummary]);
 
@@ -463,8 +463,8 @@ export default function PosSuite() {
           <div className="max-w-7xl mx-auto px-4 py-4">
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-lg bg-[#1d3f63] flex items-center justify-center">
-                  <ShoppingCart className="h-5 w-5 text-[#17b3a6]" />
+                <div className="h-10 w-10 rounded-lg bg-secondary flex items-center justify-center">
+                  <ShoppingCart className="h-5 w-5 text-accent" />
                 </div>
                 <div>
                   <h1 className="text-xl font-bold text-foreground" data-testid="text-page-title">POS Suite</h1>
@@ -484,7 +484,7 @@ export default function PosSuite() {
                 {!shiftOpen ? (
                   <Button 
                     onClick={() => setShowStartShiftDialog(true)}
-                    className="bg-[#1d3f63] hover:bg-[#1d3f63]"
+                    className="bg-secondary hover:bg-secondary"
                     data-testid="button-start-shift"
                   >
                     <Clock className="h-4 w-4 mr-2" />
@@ -558,7 +558,7 @@ export default function PosSuite() {
                             The register sells from a store's pricing, and this account doesn't
                             have a store yet. Set one up and this screen fills in.
                           </p>
-                          <Button className="bg-[#17b3a6] hover:bg-[#0e8f84] text-white" asChild>
+                          <Button className="bg-accent hover:bg-accent/90 text-accent-foreground" asChild>
                             <Link href="/onboarding">Set up your store</Link>
                           </Button>
                         </div>
@@ -644,7 +644,7 @@ export default function PosSuite() {
                               )}
                               <Button
                                 size="sm"
-                                className="min-h-[48px] px-4 bg-[#17b3a6] hover:bg-[#0e8f84] text-white"
+                                className="min-h-[48px] px-4 bg-accent hover:bg-accent/90 text-accent-foreground"
                                 onClick={() => addToCart(service)}
                                 data-testid={`button-add-${service.id}`}
                               >
@@ -727,8 +727,8 @@ export default function PosSuite() {
                       {selectedCustomer ? (
                         <div className="space-y-3">
                           <div className="flex items-center gap-3">
-                            <div className="h-12 w-12 rounded-full bg-[#1d3f63] flex items-center justify-center">
-                              <UserCheck className="h-6 w-6 text-[#17b3a6]" />
+                            <div className="h-12 w-12 rounded-full bg-secondary flex items-center justify-center">
+                              <UserCheck className="h-6 w-6 text-accent" />
                             </div>
                             <div>
                               <p className="font-semibold">{selectedCustomer.contactName}</p>
@@ -737,11 +737,11 @@ export default function PosSuite() {
                           </div>
                           <div className="grid grid-cols-2 gap-2">
                             <div className="bg-muted/50 rounded-lg p-3 text-center">
-                              <p className="text-lg font-bold text-[#17b3a6]">{formatCurrency(selectedCustomer.currentBalance)}</p>
+                              <p className="text-lg font-bold text-accent">{formatCurrency(selectedCustomer.currentBalance)}</p>
                               <p className="text-xs text-muted-foreground">Balance</p>
                             </div>
                             <div className="bg-muted/50 rounded-lg p-3 text-center">
-                              <p className="text-lg font-bold text-[#17b3a6]">{selectedCustomer.loyaltyPoints || 0}</p>
+                              <p className="text-lg font-bold text-accent">{selectedCustomer.loyaltyPoints || 0}</p>
                               <p className="text-xs text-muted-foreground">Points</p>
                             </div>
                           </div>
@@ -854,7 +854,7 @@ export default function PosSuite() {
                             </div>
                             <div className="flex justify-between font-bold text-lg">
                               <span>Total</span>
-                              <span className="text-[#17b3a6]" data-testid="text-cart-total">
+                              <span className="text-accent" data-testid="text-cart-total">
                                 {formatCurrency(cartTotals.total)}
                               </span>
                             </div>
@@ -877,7 +877,7 @@ export default function PosSuite() {
                           <Button
                             key={method.id}
                             variant={selectedPayment === method.id ? "default" : "outline"}
-                            className={`min-h-[48px] flex-1 ${selectedPayment === method.id ? "bg-[#1d3f63]" : ""}`}
+                            className={`min-h-[48px] flex-1 ${selectedPayment === method.id ? "bg-secondary" : ""}`}
                             onClick={() => setSelectedPayment(method.id)}
                             data-testid={`payment-${method.id}`}
                           >
@@ -888,7 +888,7 @@ export default function PosSuite() {
                       </div>
 
                       <Button
-                        className="w-full bg-[#17b3a6] hover:bg-[#0e8f84] text-white h-12 text-lg"
+                        className="w-full bg-accent hover:bg-accent/90 text-accent-foreground h-12 text-lg"
                         disabled={cart.length === 0 || createTransactionMutation.isPending}
                         onClick={handleCheckout}
                         data-testid="button-checkout"
@@ -920,7 +920,7 @@ export default function PosSuite() {
                   <CardContent className="space-y-4">
                     <div className="grid grid-cols-2 gap-4">
                       <div className="bg-muted/50 rounded-lg p-4 text-center">
-                        <p className="text-2xl font-bold text-[#17b3a6]" data-testid="text-opening-cash">
+                        <p className="text-2xl font-bold text-accent" data-testid="text-opening-cash">
                           {formatCurrency(parseFloat(openingCash) || 0)}
                         </p>
                         <p className="text-sm text-muted-foreground">Opening Cash</p>
@@ -950,7 +950,7 @@ export default function PosSuite() {
                         </div>
                         <div className="flex justify-between font-bold border-t pt-2">
                           <span>Total Sales</span>
-                          <span className="text-[#17b3a6]">{formatCurrency((dailySummary as any)?.totalSales || 0)}</span>
+                          <span className="text-accent">{formatCurrency((dailySummary as any)?.totalSales || 0)}</span>
                         </div>
                       </div>
                     </div>
@@ -997,7 +997,7 @@ export default function PosSuite() {
                     <div className="border-t pt-4">
                       <div className="flex justify-between items-center">
                         <span className="font-semibold">Counted Total</span>
-                        <span className="text-2xl font-bold text-[#17b3a6]" data-testid="text-counted-total">
+                        <span className="text-2xl font-bold text-accent" data-testid="text-counted-total">
                           {formatCurrency(calculateCashTotal())}
                         </span>
                       </div>
@@ -1053,7 +1053,7 @@ export default function PosSuite() {
                     <div className="flex items-center justify-between">
                       <div>
                         <p className="text-sm text-muted-foreground">Total Sales</p>
-                        <p className="text-2xl font-bold text-[#17b3a6]" data-testid="text-total-sales">
+                        <p className="text-2xl font-bold text-accent" data-testid="text-total-sales">
                           {formatCurrency((dailySummary as any)?.totalSales || 2847.50)}
                         </p>
                       </div>
@@ -1105,8 +1105,8 @@ export default function PosSuite() {
                           {(dailySummary as any)?.totalWeight || 856} lbs
                         </p>
                       </div>
-                      <div className="h-12 w-12 rounded-lg bg-[#17b3a6]/10 flex items-center justify-center">
-                        <Scale className="h-6 w-6 text-[#17b3a6]" />
+                      <div className="h-12 w-12 rounded-lg bg-accent/10 flex items-center justify-center">
+                        <Scale className="h-6 w-6 text-accent" />
                       </div>
                     </div>
                   </CardContent>
@@ -1132,7 +1132,7 @@ export default function PosSuite() {
                               borderRadius: '8px' 
                             }}
                           />
-                          <Bar dataKey="revenue" fill="#17b3a6" radius={[4, 4, 0, 0]} />
+                          <Bar dataKey="revenue" fill="#B87333" radius={[4, 4, 0, 0]} />
                         </BarChart>
                       </ResponsiveContainer>
                     </div>
@@ -1178,7 +1178,7 @@ export default function PosSuite() {
                       <div key={service.name} className="flex items-center justify-between p-3 border rounded-lg" data-testid={`service-row-${index}`}>
                         <div className="flex items-center gap-3">
                           <div className="h-10 w-10 rounded-lg bg-muted flex items-center justify-center">
-                            <span className="font-bold text-[#17b3a6]">#{index + 1}</span>
+                            <span className="font-bold text-accent">#{index + 1}</span>
                           </div>
                           <div>
                             <p className="font-semibold">{service.name}</p>
@@ -1186,7 +1186,7 @@ export default function PosSuite() {
                           </div>
                         </div>
                         <div className="text-right">
-                          <p className="font-bold text-[#17b3a6]">{formatCurrency(service.revenue)}</p>
+                          <p className="font-bold text-accent">{formatCurrency(service.revenue)}</p>
                         </div>
                       </div>
                     ))}
@@ -1203,7 +1203,7 @@ export default function PosSuite() {
                       <Users className="h-5 w-5" />
                       Customer Lookup
                     </CardTitle>
-                    <Button className="bg-[#1d3f63] hover:bg-[#1d3f63]" data-testid="button-add-customer">
+                    <Button className="bg-secondary hover:bg-secondary" data-testid="button-add-customer">
                       <Plus className="h-4 w-4 mr-2" />
                       Add Customer
                     </Button>
@@ -1227,8 +1227,8 @@ export default function PosSuite() {
                         data-testid={`customer-row-${customer.id}`}
                       >
                         <div className="flex items-center gap-4">
-                          <div className="h-12 w-12 rounded-full bg-[#1d3f63] flex items-center justify-center">
-                            <span className="text-lg font-bold text-[#17b3a6]">
+                          <div className="h-12 w-12 rounded-full bg-secondary flex items-center justify-center">
+                            <span className="text-lg font-bold text-accent">
                               {customer.contactName?.charAt(0) || "?"}
                             </span>
                           </div>
@@ -1244,7 +1244,7 @@ export default function PosSuite() {
                           </div>
                           <div className="text-center">
                             <p className="font-bold flex items-center gap-1">
-                              <Star className="h-4 w-4 text-[#17b3a6]" />
+                              <Star className="h-4 w-4 text-accent" />
                               {customer.loyaltyPoints || 0}
                             </p>
                             <p className="text-xs text-muted-foreground">Points</p>
@@ -1293,11 +1293,11 @@ export default function PosSuite() {
                 />
                 
                 <Card className="bg-card border shadow-sm overflow-hidden">
-                  <div className="h-1 bg-[#17b3a6]" />
+                  <div className="h-1 bg-accent" />
                   <CardHeader>
                     <CardTitle className="flex items-center gap-3">
-                      <div className="h-10 w-10 rounded-lg bg-[#1d3f63] flex items-center justify-center">
-                        <TrendingUp className="h-5 w-5 text-[#17b3a6]" />
+                      <div className="h-10 w-10 rounded-lg bg-secondary flex items-center justify-center">
+                        <TrendingUp className="h-5 w-5 text-accent" />
                       </div>
                       <div>
                         <span className="text-lg font-bold">Pricing Insights</span>
@@ -1308,19 +1308,19 @@ export default function PosSuite() {
                   <CardContent className="space-y-6">
                     <div className="grid grid-cols-2 gap-4">
                       <div className="bg-muted/50 rounded-lg p-4 text-center">
-                        <p className="text-2xl font-bold text-[#17b3a6]" data-testid="text-avg-order-weight">18.5</p>
+                        <p className="text-2xl font-bold text-accent" data-testid="text-avg-order-weight">18.5</p>
                         <p className="text-xs text-muted-foreground">Avg Order Weight (lbs)</p>
                       </div>
                       <div className="bg-muted/50 rounded-lg p-4 text-center">
-                        <p className="text-2xl font-bold text-green-600" data-testid="text-discount-orders">42%</p>
+                        <p className="text-2xl font-bold text-green-400" data-testid="text-discount-orders">42%</p>
                         <p className="text-xs text-muted-foreground">Orders with Discounts</p>
                       </div>
                       <div className="bg-muted/50 rounded-lg p-4 text-center">
-                        <p className="text-2xl font-bold text-[#17b3a6]" data-testid="text-effective-rate">$1.72</p>
+                        <p className="text-2xl font-bold text-accent" data-testid="text-effective-rate">$1.72</p>
                         <p className="text-xs text-muted-foreground">Effective Rate/lb</p>
                       </div>
                       <div className="bg-muted/50 rounded-lg p-4 text-center">
-                        <p className="text-2xl font-bold text-blue-600" data-testid="text-express-orders">15%</p>
+                        <p className="text-2xl font-bold text-blue-400" data-testid="text-express-orders">15%</p>
                         <p className="text-xs text-muted-foreground">Express Service</p>
                       </div>
                     </div>
@@ -1334,7 +1334,7 @@ export default function PosSuite() {
                             <span className="font-medium">35%</span>
                           </div>
                           <div className="h-2 bg-muted rounded-full overflow-hidden">
-                            <div className="h-full bg-[#17b3a6] rounded-full" style={{ width: '35%' }} />
+                            <div className="h-full bg-accent rounded-full" style={{ width: '35%' }} />
                           </div>
                         </div>
                         <div>
@@ -1343,7 +1343,7 @@ export default function PosSuite() {
                             <span className="font-medium">45%</span>
                           </div>
                           <div className="h-2 bg-muted rounded-full overflow-hidden">
-                            <div className="h-full bg-[#17b3a6] rounded-full" style={{ width: '45%' }} />
+                            <div className="h-full bg-accent rounded-full" style={{ width: '45%' }} />
                           </div>
                         </div>
                         <div>
@@ -1352,7 +1352,7 @@ export default function PosSuite() {
                             <span className="font-medium">20%</span>
                           </div>
                           <div className="h-2 bg-muted rounded-full overflow-hidden">
-                            <div className="h-full bg-[#17b3a6] rounded-full" style={{ width: '20%' }} />
+                            <div className="h-full bg-accent rounded-full" style={{ width: '20%' }} />
                           </div>
                         </div>
                       </div>
@@ -1363,15 +1363,15 @@ export default function PosSuite() {
                       <div className="space-y-2">
                         <div className="flex justify-between text-sm">
                           <span>Stain Treatment</span>
-                          <span className="font-medium text-green-600">+28%</span>
+                          <span className="font-medium text-green-400">+28%</span>
                         </div>
                         <div className="flex justify-between text-sm">
                           <span>Fabric Softener</span>
-                          <span className="font-medium text-green-600">+62%</span>
+                          <span className="font-medium text-green-400">+62%</span>
                         </div>
                         <div className="flex justify-between text-sm">
                           <span>Premium Folding</span>
-                          <span className="font-medium text-green-600">+18%</span>
+                          <span className="font-medium text-green-400">+18%</span>
                         </div>
                       </div>
                     </div>
@@ -1422,7 +1422,7 @@ export default function PosSuite() {
               Cancel
             </Button>
             <Button 
-              className="bg-[#1d3f63] hover:bg-[#1d3f63]"
+              className="bg-secondary hover:bg-secondary"
               onClick={() => startShiftMutation.mutate({ openingCash: parseFloat(openingCash) })}
               disabled={!openingCash || startShiftMutation.isPending}
               data-testid="button-confirm-start-shift"
@@ -1465,7 +1465,7 @@ export default function PosSuite() {
               Cancel
             </Button>
             <Button 
-              className="bg-[#1d3f63] hover:bg-[#1d3f63]"
+              className="bg-secondary hover:bg-secondary"
               onClick={() => endShiftMutation.mutate({ 
                 closingCash: parseFloat(closingCash), 
                 cashBreakdown 
@@ -1496,7 +1496,7 @@ export default function PosSuite() {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <CreditCard className="h-5 w-5 text-[#17b3a6]" />
+              <CreditCard className="h-5 w-5 text-accent" />
               Card Payment
             </DialogTitle>
           </DialogHeader>
@@ -1558,7 +1558,7 @@ export default function PosSuite() {
               Print Receipt
             </Button>
             <Button 
-              className="w-full bg-[#1d3f63] hover:bg-[#1d3f63]"
+              className="w-full bg-secondary hover:bg-secondary"
               onClick={() => setShowReceiptDialog(false)}
               data-testid="button-new-transaction"
             >

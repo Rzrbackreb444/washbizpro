@@ -203,12 +203,12 @@ export function CanvasBannerEditor({
       <Card className="w-full lg:w-80 shrink-0 border-t-4 border-t-blue-600">
         <CardHeader>
           <CardTitle className="text-lg flex items-center gap-2">
-            <Settings className="w-5 h-5 text-blue-600" />
+            <Settings className="w-5 h-5 text-blue-400" />
             Ad Studio
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <select className="w-full border rounded-md px-3 h-10 text-sm bg-white" value={size} onChange={(e) => switchSize(e.target.value as BannerSize)} aria-label="Size">
+          <select className="w-full border rounded-md px-3 h-10 text-sm bg-card" value={size} onChange={(e) => switchSize(e.target.value as BannerSize)} aria-label="Size">
             {Object.entries(BANNER_SIZES).map(([key, s]) => (
               <option key={key} value={key}>
                 {s.name}
@@ -278,7 +278,7 @@ export function CanvasBannerEditor({
                         <input type="range" className="w-full" min={12} max={240} value={selected.fontSize || 32} onChange={(e) => update(selected.id, { fontSize: Number(e.target.value) })} />
                       </label>
                       <div className="flex gap-2">
-                        <select className="flex-1 border rounded-md px-2 h-9 text-sm bg-white" value={selected.fontFamily} onChange={(e) => update(selected.id, { fontFamily: e.target.value })} aria-label="Font">
+                        <select className="flex-1 border rounded-md px-2 h-9 text-sm bg-card" value={selected.fontFamily} onChange={(e) => update(selected.id, { fontFamily: e.target.value })} aria-label="Font">
                           {FONTS.map((f) => (
                             <option key={f}>{f}</option>
                           ))}
@@ -286,7 +286,7 @@ export function CanvasBannerEditor({
                         <Button size="sm" variant={selected.bold ? "default" : "outline"} onClick={() => update(selected.id, { bold: !selected.bold })}>
                           B
                         </Button>
-                        <select className="border rounded-md px-2 h-9 text-sm bg-white" value={selected.align} onChange={(e) => update(selected.id, { align: e.target.value as BannerElement["align"] })} aria-label="Alignment">
+                        <select className="border rounded-md px-2 h-9 text-sm bg-card" value={selected.align} onChange={(e) => update(selected.id, { align: e.target.value as BannerElement["align"] })} aria-label="Alignment">
                           <option value="left">Left</option>
                           <option value="center">Center</option>
                           <option value="right">Right</option>
@@ -317,7 +317,7 @@ export function CanvasBannerEditor({
               {[...design.elements]
                 .sort((a, b) => b.zIndex - a.zIndex)
                 .map((el) => (
-                  <div key={el.id} className={`flex items-center gap-1 p-2 rounded border ${selectedId === el.id ? "bg-blue-50 border-blue-200" : "bg-white"}`}>
+                  <div key={el.id} className={`flex items-center gap-1 p-2 rounded border ${selectedId === el.id ? "bg-blue-500/10 border-blue-500/30" : "bg-card"}`}>
                     <button className="flex-1 text-left text-xs truncate font-medium" onClick={() => setSelectedId(el.id)}>
                       {el.type === "text" ? el.content : el.type === "qr" ? "QR code" : el.type === "logo" ? "Image" : "Band"}
                     </button>
@@ -349,8 +349,8 @@ export function CanvasBannerEditor({
         </CardContent>
       </Card>
 
-      <div ref={holder} className="flex-1 min-w-0 flex flex-col items-center gap-3 p-3 bg-slate-200 rounded-xl">
-        <Badge variant="secondary" className="self-start bg-white/80">
+      <div ref={holder} className="flex-1 min-w-0 flex flex-col items-center gap-3 p-3 bg-muted rounded-xl">
+        <Badge variant="secondary" className="self-start bg-card/80">
           <Maximize className="w-3 h-3 mr-1" /> {design.width}x{design.height}
         </Badge>
         <div
@@ -380,7 +380,7 @@ export function CanvasBannerEditor({
                   update(el.id, { x: Math.round(p.x - drag.current.dx), y: Math.round(p.y - drag.current.dy) });
                 }}
                 onPointerUp={() => (drag.current = null)}
-                className={`absolute border-2 ${el.isLocked ? "cursor-default" : "cursor-move"} ${selectedId === el.id ? "border-blue-400" : "border-transparent hover:border-blue-200"}`}
+                className={`absolute border-2 ${el.isLocked ? "cursor-default" : "cursor-move"} ${selectedId === el.id ? "border-blue-400" : "border-transparent hover:border-blue-500/30"}`}
                 style={{ left: el.x * scale, top: el.y * scale, width: el.width * scale, height: boxHeight(el) * scale, zIndex: el.zIndex + 1 }}
               />
             ))}

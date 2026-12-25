@@ -35,12 +35,14 @@ import DashboardPage from "@/pages/dashboard";
 import DealSimulatorPage from "@/pages/deal-simulator";
 import { ErrorBoundary } from "@/components/premium/ErrorBoundary";
 import { OfflineIndicator } from "@/components/premium/OfflineIndicator";
+import IndustrialTheme from "@/components/industrial/IndustrialTheme";
 
 export default function App() {
   return (
     <HelmetProvider>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
+          <IndustrialTheme />
           <OfflineIndicator />
           <ErrorBoundary variant="page">
           <Switch>

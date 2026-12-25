@@ -132,7 +132,7 @@ export default function Equipment() {
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
             <h1 className="text-2xl font-bold flex items-center gap-2">
-              <Wrench className="h-6 w-6 text-[#17b3a6]" /> Equipment
+              <Wrench className="h-6 w-6 text-accent" /> Equipment
             </h1>
             <p className="text-sm text-muted-foreground mt-1">
               Your machines, their service history, AI diagnosis and photo appraisals — plus Square revenue sync.
@@ -166,7 +166,7 @@ export default function Equipment() {
               <h2 className="text-lg font-semibold">Machines</h2>
               <Button
                 onClick={() => setShowAdd((v) => !v)}
-                className="bg-[#17b3a6] hover:bg-[#0e8f84] text-white"
+                className="bg-accent hover:bg-accent/90 text-accent-foreground"
                 data-testid="button-add-equipment"
               >
                 <Plus className="h-4 w-4 mr-1.5" /> Add machine
@@ -233,7 +233,7 @@ export default function Equipment() {
                   <Textarea value={form.notes} onChange={set("notes")} rows={2} data-testid="input-equipment-notes" />
                 </div>
                 <div className="col-span-2 md:col-span-3 flex justify-end">
-                  <Button type="submit" disabled={addMutation.isPending} className="bg-[#1d3f63] hover:bg-[#1d3f63] text-white" data-testid="button-save-equipment">
+                  <Button type="submit" disabled={addMutation.isPending} className="bg-secondary hover:bg-secondary text-white" data-testid="button-save-equipment">
                     Save machine
                   </Button>
                 </div>
@@ -309,7 +309,7 @@ export default function Equipment() {
 
         <section className="space-y-3">
           <h2 className="text-lg font-semibold">Integrations</h2>
-          <div className="rounded-xl bg-[#1d3f63] p-3 sm:p-4">
+          <div className="rounded-xl bg-secondary p-3 sm:p-4">
             <SquareConnectionPanel laundromatId={storeId || undefined} />
           </div>
         </section>
