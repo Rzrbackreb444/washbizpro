@@ -5,6 +5,23 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: washbizpro_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      SQL_HOST: localhost
+      SQL_USER: postgres
+      SQL_PASSWORD: postgres
+      SQL_DB_NAME: washbizpro_test
+      SQL_ADMIN_USER: postgres
+      SQL_ADMIN_PASSWORD: postgres
+      TEST_DATABASE: washbizpro_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -13,6 +30,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - run: npx drizzle-kit push --force
       - run: npm test
       - run: npm run build
 # NOTE (Dec 24, 2026): This workflow is ready to activate. It currently lives

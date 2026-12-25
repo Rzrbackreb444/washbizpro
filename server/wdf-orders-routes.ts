@@ -71,6 +71,7 @@ import {
 } from "./pricing";
 import { createDefaultMembershipDeps, createWdfMembershipHook } from "./membership";
 import { cancelPaymentIntentQuietly } from "./payments";
+import { isSettled } from "./payment-ledger";
 import { planOnlineWeight, planForMember, textTrackingLink, weightApprovalText } from "./trust-routes";
 import { EVENT_PREFIX, writeTrustDetails } from "@shared/trust";
 import {
@@ -854,7 +855,7 @@ export function registerWdfOrderRoutes(app: Express, deps: WdfDeps = defaultDeps
           await deps.memberships.reverse(order.id).catch(() => undefined);
         }
         if (order.stripePaymentIntentId) {
-          await cancelPaymentIntentQuietly(order.stripePaymentIntentId);
+          await cancelPaymentIntentQuietly(order.stripePaymentIntentId, order.stripeAccountId);
         }
       }
 
@@ -1064,7 +1065,7 @@ export function registerWdfOrderRoutes(app: Express, deps: WdfDeps = defaultDeps
       const pricingConfig = resolvePricingConfig(laundromat);
       // Online orders keep their protection fee, tip and distance fee, and a
       // big increase waits for the customer's approval.
-      const online = order.paymentStatus === "paid" ? null : planOnlineWeight(order, laundromat, actualWeight);
+      const online = isSettled(order.paymentStatus) ? null : planOnlineWeight(order, laundromat, actualWeight);
       if (online?.needsApproval) {
         const shown = await planForMember(online, order, deps.memberships);
         const updated = await store.updateTransaction(order.id, {
@@ -1092,7 +1093,7 @@ export function registerWdfOrderRoutes(app: Express, deps: WdfDeps = defaultDeps
       }
 
       // Reprice ONLY while unpaid — a paid order's totals are history.
-      if (order.paymentStatus === "paid") {
+      if (isSettled(order.paymentStatus)) {
         const updated = await store.updateTransaction(order.id, {
           totalWeight: actualWeight.toFixed(2),
         } as any);

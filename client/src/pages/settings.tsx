@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/dialog";
 import { Settings as SettingsIcon, Plus, Trash2, Save, Users, History, ShieldCheck } from "lucide-react";
 import PriceControl from "@/components/price-control";
+import CardPaymentsPanel from "@/components/settings/CardPaymentsPanel";
 import PricingPrecisionControl from "@/components/PricingPrecisionControl";
 import {
   PERCENT_SPEC,
@@ -407,10 +408,16 @@ function TeamSection({ storeId, access }: { storeId: string; access: any }) {
 
 export default function SettingsPage() {
   const { toast } = useToast();
-  const [storeId, setStoreId] = useState("");
+  // Stripe sends the owner back to /settings?store=ID&stripe=return
+  const [fromStripe] = useState(() => {
+    const q = new URLSearchParams(window.location.search);
+    return { store: q.get("store") ?? "", stripe: q.get("stripe") };
+  });
+  const [storeId, setStoreId] = useState(fromStripe.store);
 
   const storesQuery = useQuery<any[]>({ queryKey: ["/api/stores"] });
-  const effectiveStoreId = storeId || storesQuery.data?.[0]?.id || "";
+  const stores = Array.isArray(storesQuery.data) ? storesQuery.data : [];
+  const effectiveStoreId = (stores.some((s) => s.id === storeId) ? storeId : stores[0]?.id) || "";
 
   const settingsQuery = useQuery<any>({
     queryKey: ["/api/stores", effectiveStoreId, "settings"],
@@ -621,6 +628,10 @@ export default function SettingsPage() {
                   <span className="text-slate-600">Pricing is locked for your role — profile, hours and templates still save.</span>
                 )}
               </div>
+            )}
+
+            {stores.find((s) => s.id === effectiveStoreId)?.accessRole === "owner" && (
+              <CardPaymentsPanel storeId={effectiveStoreId} returned={fromStripe.stripe} />
             )}
 
             <Card>

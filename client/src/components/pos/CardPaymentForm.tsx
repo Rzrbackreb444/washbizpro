@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-stripe-js";
-import { loadStripe } from "@stripe/stripe-js";
 import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/queryClient";
+import { errorText } from "@/lib/api-error";
+import { cardFormAvailable, stripeForStore } from "@/lib/store-stripe";
 
 /**
  * Real card payment for a register transaction.
@@ -13,9 +14,6 @@ import { apiRequest } from "@/lib/queryClient";
  * transaction is only "paid" once the server has verified the succeeded
  * intent (or the Stripe webhook lands). Nothing here can name a price.
  */
-
-const publishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string | undefined;
-const stripePromise = publishableKey ? loadStripe(publishableKey) : null;
 
 function formatCurrency(amount: number): string {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(amount);
@@ -108,6 +106,7 @@ export default function CardPaymentForm({
   onCancel: () => void;
 }) {
   const [clientSecret, setClientSecret] = useState<string | null>(null);
+  const [accountId, setAccountId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -118,9 +117,11 @@ export default function CardPaymentForm({
           method: "POST",
           body: JSON.stringify({ paymentMethod: "card" }),
         });
-        if (!cancelled) setClientSecret(res.clientSecret);
+        if (cancelled) return;
+        setAccountId(res.stripeAccountId);
+        setClientSecret(res.clientSecret);
       } catch (e: any) {
-        if (!cancelled) setLoadError(e?.message || "Card payments could not be started.");
+        if (!cancelled) setLoadError(errorText(e, "Card payments could not be started."));
       }
     })();
     return () => {
@@ -128,7 +129,7 @@ export default function CardPaymentForm({
     };
   }, [transactionId]);
 
-  if (!stripePromise) {
+  if (!cardFormAvailable) {
     return (
       <div className="space-y-3">
         <p className="text-sm text-muted-foreground">
@@ -155,7 +156,7 @@ export default function CardPaymentForm({
     );
   }
 
-  if (!clientSecret) {
+  if (!clientSecret || !accountId) {
     return <p className="text-sm text-muted-foreground py-6 text-center">Preparing secure card payment…</p>;
   }
 
@@ -164,7 +165,7 @@ export default function CardPaymentForm({
       <p className="text-sm">
         Total due: <span className="font-semibold">{formatCurrency(total)}</span>
       </p>
-      <Elements stripe={stripePromise} options={{ clientSecret, appearance: { theme: "stripe" } }}>
+      <Elements stripe={stripeForStore(accountId)} options={{ clientSecret, appearance: { theme: "stripe" } }}>
         <InnerForm transactionId={transactionId} onPaid={onPaid} onCancel={onCancel} />
       </Elements>
     </div>

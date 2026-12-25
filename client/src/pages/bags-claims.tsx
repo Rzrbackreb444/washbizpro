@@ -104,6 +104,7 @@ function CameraScanner({ onCode, onClose }: { onCode: (code: string) => void; on
 function GiftCardPanel() {
   const { toast } = useToast();
   const [amount, setAmount] = useState("25");
+  const [paidBy, setPaidBy] = useState<"cash" | "card">("cash");
   const [code, setCode] = useState("");
   const [redeem, setRedeem] = useState("");
   const [sold, setSold] = useState<string | null>(null);
@@ -111,7 +112,7 @@ function GiftCardPanel() {
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["/api/pos/gift-cards"] });
   const onError = (e: any) => toast({ title: "Gift card", description: reason(e), variant: "destructive" });
   const sell = useMutation({
-    mutationFn: () => call("/api/pos/gift-cards", { amount: Number(amount) }),
+    mutationFn: () => call("/api/pos/gift-cards", { amount: Number(amount), paymentMethod: paidBy }),
     onSuccess: (d) => {
       setSold(d.code);
       refresh();
@@ -137,13 +138,23 @@ function GiftCardPanel() {
       <CardContent className="space-y-3">
         <div className="flex gap-2">
           <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Card amount" />
+          <select
+            className="h-10 rounded-md border border-input bg-background px-2 text-sm"
+            value={paidBy}
+            onChange={(e) => setPaidBy(e.target.value as "cash" | "card")}
+            aria-label="Paid by"
+            data-testid="select-gift-paid-by"
+          >
+            <option value="cash">Cash</option>
+            <option value="card">Card terminal</option>
+          </select>
           <Button disabled={sell.isPending} onClick={() => sell.mutate()}>
             Sell card
           </Button>
         </div>
         {sold && (
           <p className="text-sm">
-            Write this on the card now, it is not shown again: <strong className="font-mono">{sold}</strong>. Take payment at the register.
+            Write this on the card now, it is not shown again: <strong className="font-mono">{sold}</strong>. Cash sales are counted in the drawer for you, so do not ring this up again.
           </p>
         )}
         <div className="flex flex-wrap gap-2">

@@ -84,3 +84,42 @@ automated store chat (off until the owner turns it on).
 After updating, run `npm run db:push`. It creates `time_entries`, `plant_transfers`, `site_images` and any
 tables still missing from earlier releases. Set `PUBLIC_BASE_URL` so link previews use your real address.
 Keep the database time zone on UTC (the Cloud SQL default) so orders land on the right day.
+
+## Store money: cards, refunds and the drawer
+
+**Update steps, in order**
+
+1. End every open shift, so no drawer count spans the update.
+2. Run `npm run db:push`. It adds the `pos_payments` table and a few columns, and changes no existing data.
+3. Deploy.
+
+**Card payments.** Customers pay on the store's own Stripe account, never on the WashBizPro one. Until an owner
+connects theirs, card sales are refused with a plain message and cash works as usual. One-time setup:
+
+1. In the WashBizPro Stripe dashboard, turn on Connect and finish the platform profile.
+2. Add a second webhook endpoint to `https://<your domain>/api/stripe/webhook` that listens to **Connected accounts**,
+   with these events: `payment_intent.succeeded`, `refund.failed`, `account.updated`, `setup_intent.succeeded`,
+   `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, `customer.subscription.deleted`.
+3. Put its signing secret in `STRIPE_CONNECT_WEBHOOK_SECRET` and set `PUBLIC_BASE_URL`.
+4. Each owner opens Settings, Card payments, Connect Stripe.
+
+Cards and memberships saved before this change live on the WashBizPro account and have to be saved again.
+
+**Refunds and voids.** Register, Orders tab. Any staff member can take payment; refunds and voids need the owner, an
+admin or a manager, plus a reason. A refund goes back the way the order was paid.
+
+**Drawer.** Expected cash is the opening cash plus cash taken, minus cash refunded, since the shift began. It is
+counted from `pos_payments`, so the stage the laundry is at does not matter.
+
+**Who can do what.** Counter work (register, orders, customers, machines, shifts) is open to every active team member.
+Money reports, pricing, inventory and setup need the owner, an admin or a manager.
+
+## Database tests
+
+`npm test` skips `tests/register-db.test.ts` unless a database is named. To run it, use an EMPTY throwaway database:
+
+```bash
+export SQL_HOST=localhost SQL_USER=postgres SQL_PASSWORD=postgres SQL_ADMIN_USER=postgres SQL_ADMIN_PASSWORD=postgres
+SQL_DB_NAME=washbizpro_test npm run db:push
+TEST_DATABASE=washbizpro_test npm test
+```

@@ -105,6 +105,8 @@ beforeAll(async () => {
       } as any),
     loadTransaction: async (id) => (id === preauthTx.id ? preauthTx : null),
     userOwnsTransaction: async () => true,
+    userMayRefund: async () => true,
+    chargeAccount: async () => ({ ok: true, accountId: "acct_store_1" }),
     savePaymentIntentId: async (_txId, intentId) => {
       preauthTx.stripePaymentIntentId = intentId;
     },

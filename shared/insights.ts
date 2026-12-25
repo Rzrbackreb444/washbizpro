@@ -13,6 +13,7 @@ export interface OrderRow {
   totalWeight?: string | number | null;
   total?: string | number | null;
   paidAmount?: string | number | null;
+  refundedAmount?: string | number | null;
   paymentStatus?: string | null;
   createdAt?: Date | string | null;
   promisedTime?: Date | string | null;
@@ -24,6 +25,9 @@ export const n = (v: unknown) => {
 };
 export const money = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
 export const usd = (v: number) => v.toLocaleString("en-US", { style: "currency", currency: "USD" });
+
+/** What a sale is worth after refunds. */
+export const netOf = (o: OrderRow) => n(o.total) - n(o.refundedAmount);
 
 const CLOSED = ["completed", "cancelled", "picked_up", "delivered", "refunded"];
 const VOID = ["cancelled", "refunded", "voided"];
@@ -56,7 +60,7 @@ export interface PeriodTotals {
 
 export function totals(rows: OrderRow[]): PeriodTotals {
   const live = rows.filter(isLive);
-  const revenue = money(live.reduce((t, o) => t + n(o.total), 0));
+  const revenue = money(live.reduce((t, o) => t + netOf(o), 0));
   const collected = money(
     live.reduce((t, o) => t + (o.paidAmount != null ? n(o.paidAmount) : o.paymentStatus === "paid" ? n(o.total) : 0), 0)
   );
@@ -87,7 +91,7 @@ export function dailySeries(rows: OrderRow[], from: string, to: string, tzOffset
     if (!o.createdAt) continue;
     const at = index.get(localDay(o.createdAt, tzOffset));
     if (at === undefined) continue;
-    days[at].revenue = money(days[at].revenue + n(o.total));
+    days[at].revenue = money(days[at].revenue + netOf(o));
     days[at].orders += 1;
     days[at].pounds = money(days[at].pounds + n(o.totalWeight));
   }
@@ -209,7 +213,7 @@ export function answer(message: string, data: AssistantData): AssistantAnswer {
         if (!o.customerPhone) continue;
         const c = byPhone.get(o.customerPhone) || { name: "", phone: o.customerPhone, spend: 0, orders: 0, last: "" };
         c.name = c.name || o.customerName || "";
-        c.spend = money(c.spend + n(o.total));
+        c.spend = money(c.spend + netOf(o));
         c.orders += 1;
         if (createdOn(o) > c.last) c.last = createdOn(o);
         byPhone.set(o.customerPhone, c);

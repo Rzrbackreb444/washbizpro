@@ -3,7 +3,10 @@
  * Full-featured Point of Sale system for WashBizHub
  * Feature parity with Curbside/Cents + UNIQUE advantages
  * 
- * TENANT ISOLATION: All operations are scoped to laundromats owned by the authenticated user
+ * TENANT ISOLATION: All operations are scoped to laundromats the signed-in user owns or
+ * holds an active staff seat at. Counter work (register, orders, customers, machines) is
+ * open to every seat; money reports, buying and setup need the owner, an admin or a manager.
+ * An account with no store sees nothing: an empty store list must never mean "no filter".
  * SECURITY: All endpoints validate tenant access before performing any operations
  */
 
@@ -11,11 +14,14 @@ import type { Express, Request, Response, NextFunction } from "express";
 import { db } from "./db";
 import { calculateWdfPrice, resolvePricingConfig, splitStoredPricingJson, computeCartTotals, getRegisterServices, computeOrderItemPrice, computeOrderTotals } from "./pricing";
 import { awardLoyaltyForTransaction } from "./loyalty";
+import { isSettled, moneySince, recordPayment } from "./payment-ledger";
+import { storeIdsFor, MANAGER_ROLES } from "./store-staff-access";
+import { STAFF_ROLES, type StaffRole } from "./permissions";
 import { geocodeUsAddress } from "./geocode";
 import { withStoreLock } from "./store-lock";
 import { getOpenAI, AI_MODEL, AI_NOT_CONFIGURED_ERROR } from "./ai";
 import { tierLevel, canonicalTier, TIER_PRICES, type TierName } from "./tiers";
-import { eq, and, desc, asc, sql, gte, lt, lte, like, or, count, inArray } from "drizzle-orm";
+import { eq, and, desc, asc, sql, gte, lt, lte, like, ilike, ne, or, count, inArray } from "drizzle-orm";
 import {
   posTransactions,
   posItems,
@@ -38,6 +44,7 @@ import {
 } from "@shared/schema";
 import { readTrustDetails, writeTrustDetails } from "@shared/trust";
 import { z } from "zod";
+import { createInsertSchema } from "drizzle-zod";
 import { pricingConfigSchema } from "./settings-routes";
 import { diffPricingConfigs } from "./permissions";
 import { enforceDbPricingChange } from "./rbac-pricing";
@@ -108,35 +115,68 @@ async function getUserId(req: AuthenticatedRequest): Promise<string | null> {
   return user?.id || null;
 }
 
-async function getUserLaundromats(userId: string): Promise<string[]> {
-  const userLaundromats = await db
-    .select({ id: laundromats.id })
-    .from(laundromats)
-    .where(eq(laundromats.userId, userId));
-  return userLaundromats.map(l => l.id);
+/** Counter work: any active seat at the store. */
+const COUNTER: readonly StaffRole[] = STAFF_ROLES;
+
+/** Stores this user may act at: owned first, then seats with one of `roles`. */
+async function getUserLaundromats(userId: string, roles: readonly StaffRole[] = MANAGER_ROLES): Promise<string[]> {
+  return storeIdsFor(userId, roles);
 }
 
-async function verifyLaundromatAccess(req: AuthenticatedRequest, laundromatId: string): Promise<boolean> {
+async function verifyLaundromatAccess(
+  req: AuthenticatedRequest,
+  laundromatId: string,
+  roles: readonly StaffRole[] = MANAGER_ROLES
+): Promise<boolean> {
   const userId = await getUserId(req);
   if (!userId) return false;
-  
-  const [userLaundromat] = await db
-    .select()
-    .from(laundromats)
-    .where(and(
-      eq(laundromats.id, laundromatId),
-      eq(laundromats.userId, userId)
-    ));
-  
-  return !!userLaundromat;
+  return (await getUserLaundromats(userId, roles)).includes(laundromatId);
 }
 
+/**
+ * The one store a register request is about: the store it names, or the first
+ * store when it names none. storeId is null when the caller may not use it.
+ */
+async function registerStore(req: AuthenticatedRequest, userId: string): Promise<{ storeId: string | null; none: boolean }> {
+  const ids = await getUserLaundromats(userId, COUNTER);
+  if (ids.length === 0) return { storeId: null, none: true };
+  const wanted: unknown = req.query?.laundromatId ?? req.body?.laundromatId;
+  if (typeof wanted === "string" && wanted) return { storeId: ids.includes(wanted) ? wanted : null, none: false };
+  return { storeId: ids[0], none: false };
+}
+
+/** The caller's stores, narrowed to one they name. Null when they name a store that is not theirs. */
+async function visibleStores(
+  req: Request,
+  wanted: unknown,
+  roles: readonly StaffRole[] = COUNTER
+): Promise<string[] | null> {
+  const userId = await getUserId(req as AuthenticatedRequest);
+  const ids = userId ? await getUserLaundromats(userId, roles) : [];
+  if (typeof wanted === "string" && wanted) return ids.includes(wanted) ? [wanted] : null;
+  return ids;
+}
+
+async function customerIsAt(customerId: string, laundromatId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: householdAccounts.id })
+    .from(householdAccounts)
+    .where(and(eq(householdAccounts.id, customerId), eq(householdAccounts.laundromatId, laundromatId)));
+  return !!row;
+}
+
+/** Sales are counted after refunds, and a cancelled order is not a sale. */
+const netSales = sql`(${posTransactions.total} - ${posTransactions.refundedAmount})`;
+const netTotal = (o: { total?: string | null; refundedAmount?: string | null }): number =>
+  parseFloat(o.total || "0") - parseFloat(o.refundedAmount || "0");
+const notCancelled = ne(posTransactions.status, "cancelled");
+
 // Verify user has access to a specific order (via laundromat ownership)
-async function verifyOrderAccess(req: AuthenticatedRequest, orderId: string): Promise<{ hasAccess: boolean; order: any | null }> {
+async function verifyOrderAccess(req: AuthenticatedRequest, orderId: string, roles: readonly StaffRole[] = COUNTER): Promise<{ hasAccess: boolean; order: any | null }> {
   const userId = await getUserId(req);
   if (!userId) return { hasAccess: false, order: null };
   
-  const userLaundromatIds = await getUserLaundromats(userId);
+  const userLaundromatIds = await getUserLaundromats(userId, roles);
   if (userLaundromatIds.length === 0) return { hasAccess: false, order: null };
   
   const [order] = await db
@@ -151,11 +191,11 @@ async function verifyOrderAccess(req: AuthenticatedRequest, orderId: string): Pr
 }
 
 // Verify user has access to a specific customer (via laundromat ownership)
-async function verifyCustomerAccess(req: AuthenticatedRequest, customerId: string): Promise<{ hasAccess: boolean; customer: any | null }> {
+async function verifyCustomerAccess(req: AuthenticatedRequest, customerId: string, roles: readonly StaffRole[] = COUNTER): Promise<{ hasAccess: boolean; customer: any | null }> {
   const userId = await getUserId(req);
   if (!userId) return { hasAccess: false, customer: null };
   
-  const userLaundromatIds = await getUserLaundromats(userId);
+  const userLaundromatIds = await getUserLaundromats(userId, roles);
   if (userLaundromatIds.length === 0) return { hasAccess: false, customer: null };
   
   const [customer] = await db
@@ -170,11 +210,11 @@ async function verifyCustomerAccess(req: AuthenticatedRequest, customerId: strin
 }
 
 // Verify user has access to a specific machine (via laundromat ownership)
-async function verifyMachineAccess(req: AuthenticatedRequest, machineId: string): Promise<{ hasAccess: boolean; machine: any | null }> {
+async function verifyMachineAccess(req: AuthenticatedRequest, machineId: string, roles: readonly StaffRole[] = COUNTER): Promise<{ hasAccess: boolean; machine: any | null }> {
   const userId = await getUserId(req);
   if (!userId) return { hasAccess: false, machine: null };
   
-  const userLaundromatIds = await getUserLaundromats(userId);
+  const userLaundromatIds = await getUserLaundromats(userId, roles);
   if (userLaundromatIds.length === 0) return { hasAccess: false, machine: null };
   
   const [machine] = await db
@@ -189,11 +229,11 @@ async function verifyMachineAccess(req: AuthenticatedRequest, machineId: string)
 }
 
 // Verify user has access to a specific route (via laundromat ownership)
-async function verifyRouteAccess(req: AuthenticatedRequest, routeId: string): Promise<{ hasAccess: boolean; route: any | null }> {
+async function verifyRouteAccess(req: AuthenticatedRequest, routeId: string, roles: readonly StaffRole[] = COUNTER): Promise<{ hasAccess: boolean; route: any | null }> {
   const userId = await getUserId(req);
   if (!userId) return { hasAccess: false, route: null };
   
-  const userLaundromatIds = await getUserLaundromats(userId);
+  const userLaundromatIds = await getUserLaundromats(userId, roles);
   if (userLaundromatIds.length === 0) return { hasAccess: false, route: null };
   
   const [route] = await db
@@ -208,11 +248,11 @@ async function verifyRouteAccess(req: AuthenticatedRequest, routeId: string): Pr
 }
 
 // Verify user has access to a specific inventory item (via laundromat ownership)
-async function verifyInventoryAccess(req: AuthenticatedRequest, inventoryId: string): Promise<{ hasAccess: boolean; item: any | null }> {
+async function verifyInventoryAccess(req: AuthenticatedRequest, inventoryId: string, roles: readonly StaffRole[] = COUNTER): Promise<{ hasAccess: boolean; item: any | null }> {
   const userId = await getUserId(req);
   if (!userId) return { hasAccess: false, item: null };
   
-  const userLaundromatIds = await getUserLaundromats(userId);
+  const userLaundromatIds = await getUserLaundromats(userId, roles);
   if (userLaundromatIds.length === 0) return { hasAccess: false, item: null };
   
   const [item] = await db
@@ -227,11 +267,11 @@ async function verifyInventoryAccess(req: AuthenticatedRequest, inventoryId: str
 }
 
 // Verify user has access to a specific repair ticket (via laundromat ownership)
-async function verifyRepairTicketAccess(req: AuthenticatedRequest, ticketId: string): Promise<{ hasAccess: boolean; ticket: any | null }> {
+async function verifyRepairTicketAccess(req: AuthenticatedRequest, ticketId: string, roles: readonly StaffRole[] = COUNTER): Promise<{ hasAccess: boolean; ticket: any | null }> {
   const userId = await getUserId(req);
   if (!userId) return { hasAccess: false, ticket: null };
   
-  const userLaundromatIds = await getUserLaundromats(userId);
+  const userLaundromatIds = await getUserLaundromats(userId, roles);
   if (userLaundromatIds.length === 0) return { hasAccess: false, ticket: null };
   
   const [ticket] = await db
@@ -284,12 +324,66 @@ const createCustomerSchema = z.object({
 const createMachineSchema = z.object({
   laundromatId: z.string(),
   machineName: z.string(),
+  machineNumber: z.string().max(40).optional(), // the label on the machine; the name is used when absent
   machineType: z.enum(["washer", "dryer", "combo", "ironer", "folder"]),
   manufacturer: z.string().optional(),
   model: z.string().optional(),
   serialNumber: z.string().optional(),
   installDate: z.string().optional(),
 });
+
+// What a request may change on each record. Money, payment status and which
+// store a record belongs to are never on these lists: they change only through
+// the pricing engine and the payment, refund and void routes.
+const updateOrderSchema = z
+  .object({
+    status: z
+      .enum([
+        "pending", "weighing", "processing", "ready", "completed", "cancelled",
+        "received", "washing", "drying", "folding", "picked_up", "out_for_delivery", "delivered",
+      ])
+      .optional(),
+    customerName: z.string().max(200).optional(),
+    customerPhone: z.string().max(50).optional(),
+    customerEmail: z.string().email().nullable().optional(),
+    specialInstructions: z.string().max(2000).nullable().optional(),
+    internalNotes: z.string().max(2000).nullable().optional(),
+    promisedTime: z.coerce.date().nullable().optional(),
+  })
+  .strict();
+
+const updateCustomerSchema = z
+  .object({
+    accountName: z.string().min(1).max(200).optional(),
+    contactName: z.string().min(1).max(200).optional(),
+    phone: z.string().min(3).max(50).optional(),
+    email: z.string().email().nullable().optional(),
+    address: z.string().max(300).nullable().optional(),
+    city: z.string().max(100).nullable().optional(),
+    state: z.string().max(100).nullable().optional(),
+    zip: z.string().max(20).nullable().optional(),
+    notes: z.string().max(2000).nullable().optional(),
+    tags: z.array(z.string().max(40)).max(20).optional(),
+  })
+  .strict();
+
+const NOT_EDITABLE = { id: true, laundromatId: true, createdAt: true, updatedAt: true } as const;
+
+const updateInventorySchema = createInsertSchema(partsInventory).omit(NOT_EDITABLE).partial().strict();
+
+const updateRepairTicketSchema = createInsertSchema(repairTickets)
+  .omit({ ...NOT_EDITABLE, machineId: true, ticketNumber: true, reportedAt: true, startedAt: true, completedAt: true })
+  .partial()
+  .extend({ startedAt: z.coerce.date().optional(), completedAt: z.coerce.date().optional() })
+  .strict();
+
+function badFields(res: Response, error: z.ZodError) {
+  const unknown = error.errors.flatMap((e: any) => (e.code === "unrecognized_keys" ? e.keys : []));
+  return res.status(400).json({
+    error: unknown.length ? `These cannot be changed here: ${unknown.join(", ")}` : "Validation failed",
+    details: error.errors,
+  });
+}
 
 const createRouteSchema = z.object({
   laundromatId: z.string(),
@@ -350,10 +444,10 @@ export function registerPosRoutes(app: Express) {
   // List orders with filters (tenant-isolated)
   app.get("/api/pos/orders", async (req: AuthenticatedRequest, res: Response) => {
     try {
-      const { status, laundromatId, customerId, startDate, endDate, limit = "50", offset = "0" } = req.query;
+      const { status, laundromatId, customerId, startDate, endDate, paymentStatus, search, limit = "50", offset = "0" } = req.query;
       
       const userId = await getUserId(req);
-      const userLaundromatIds = userId ? await getUserLaundromats(userId) : [];
+      const userLaundromatIds = userId ? await getUserLaundromats(userId, COUNTER) : [];
       
       const conditions: any[] = [];
       
@@ -364,7 +458,7 @@ export function registerPosRoutes(app: Express) {
           return res.status(403).json({ error: "Access denied to this laundromat" });
         }
         conditions.push(eq(posTransactions.laundromatId, laundromatId as string));
-      } else if (userLaundromatIds.length > 0) {
+      } else {
         // Default to user's laundromats
         conditions.push(inArray(posTransactions.laundromatId, userLaundromatIds));
       }
@@ -382,13 +476,28 @@ export function registerPosRoutes(app: Express) {
         conditions.push(lte(posTransactions.createdAt, new Date(endDate as string)));
       }
       
+      if (paymentStatus) {
+        conditions.push(eq(posTransactions.paymentStatus, paymentStatus as string));
+      }
+      const term = typeof search === "string" ? search.trim().slice(0, 80) : "";
+      if (term) {
+        const pattern = `%${term.replace(/[\\%_]/g, "\\$&")}%`;
+        conditions.push(
+          or(
+            ilike(posTransactions.transactionNumber, pattern),
+            ilike(posTransactions.customerName, pattern),
+            ilike(posTransactions.customerPhone, pattern)
+          )
+        );
+      }
+
       const orders = await db
         .select()
         .from(posTransactions)
         .where(conditions.length > 0 ? and(...conditions) : undefined)
         .orderBy(desc(posTransactions.createdAt))
-        .limit(parseInt(limit as string))
-        .offset(parseInt(offset as string));
+        .limit(Math.min(200, Math.max(1, parseInt(limit as string) || 50)))
+        .offset(Math.max(0, parseInt(offset as string) || 0));
       
       res.json({ orders, count: orders.length });
     } catch (error) {
@@ -435,11 +544,15 @@ export function registerPosRoutes(app: Express) {
       const data = createOrderSchema.parse(req.body);
       
       // TENANT ISOLATION: Verify user has access to the laundromat
-      const hasAccess = await verifyLaundromatAccess(req, data.laundromatId);
+      const hasAccess = await verifyLaundromatAccess(req, data.laundromatId, COUNTER);
       if (!hasAccess) {
         return res.status(403).json({ error: "Access denied to this laundromat" });
       }
       
+      if (data.customerId && !(await customerIsAt(data.customerId, data.laundromatId))) {
+        return res.status(400).json({ error: "That customer is not on file at this store" });
+      }
+
       const [order] = await db
         .insert(posTransactions)
         .values({
@@ -466,7 +579,9 @@ export function registerPosRoutes(app: Express) {
   app.patch("/api/pos/orders/:id", async (req: AuthenticatedRequest, res: Response) => {
     try {
       const { id } = req.params;
-      const updates = req.body;
+      const parsed = updateOrderSchema.safeParse(req.body ?? {});
+      if (!parsed.success) return badFields(res, parsed.error);
+      const updates: Record<string, any> = parsed.data;
       
       // TENANT ISOLATION: Verify user has access to this order before updating
       const { hasAccess, order: existingOrder } = await verifyOrderAccess(req, id);
@@ -477,6 +592,10 @@ export function registerPosRoutes(app: Express) {
         return res.status(403).json({ error: "Access denied to this order" });
       }
       
+      if (updates.status === "cancelled" && (isSettled(existingOrder.paymentStatus) || Number(existingOrder.paidAmount) > 0)) {
+        return res.status(409).json({ error: "Money has been taken on this order. Refund it before cancelling." });
+      }
+
       const [order] = await db
         .update(posTransactions)
         .set({ ...updates, updatedAt: new Date() })
@@ -509,6 +628,9 @@ export function registerPosRoutes(app: Express) {
       }
       if (!hasAccess) {
         return res.status(403).json({ error: "Access denied to this order" });
+      }
+      if (isSettled(order.paymentStatus)) {
+        return res.status(409).json({ error: "This order is already paid. Ring up the extra item as a new sale." });
       }
       if (!itemType || typeof itemType !== "string") {
         return res.status(400).json({ error: "itemType is required" });
@@ -645,7 +767,7 @@ export function registerPosRoutes(app: Express) {
       }
       
       // TENANT ISOLATION: Verify user has access to the laundromat
-      const hasAccess = await verifyLaundromatAccess(req, laundromatId as string);
+      const hasAccess = await verifyLaundromatAccess(req, laundromatId as string, COUNTER);
       if (!hasAccess) {
         return res.status(403).json({ error: "Access denied to this laundromat" });
       }
@@ -781,7 +903,7 @@ export function registerPosRoutes(app: Express) {
       }
       
       // TENANT ISOLATION: Verify user has access to the laundromat
-      const hasAccess = await verifyLaundromatAccess(req, laundromatId);
+      const hasAccess = await verifyLaundromatAccess(req, laundromatId, COUNTER);
       if (!hasAccess) {
         return res.status(403).json({ error: "Access denied to this laundromat" });
       }
@@ -873,7 +995,7 @@ export function registerPosRoutes(app: Express) {
       const { laundromatId, search, limit = "50", offset = "0" } = req.query;
       
       const userId = await getUserId(req);
-      const userLaundromatIds = userId ? await getUserLaundromats(userId) : [];
+      const userLaundromatIds = userId ? await getUserLaundromats(userId, COUNTER) : [];
       
       const conditions: any[] = [];
       
@@ -883,7 +1005,7 @@ export function registerPosRoutes(app: Express) {
           return res.status(403).json({ error: "Access denied to this laundromat" });
         }
         conditions.push(eq(householdAccounts.laundromatId, laundromatId as string));
-      } else if (userLaundromatIds.length > 0) {
+      } else {
         conditions.push(inArray(householdAccounts.laundromatId, userLaundromatIds));
       }
       
@@ -936,7 +1058,7 @@ export function registerPosRoutes(app: Express) {
       
       // Calculate stats
       const totalOrders = orders.length;
-      const totalSpent = orders.reduce((sum, o) => sum + parseFloat(o.total || "0"), 0);
+      const totalSpent = orders.reduce((sum, o) => sum + netTotal(o), 0);
       const avgOrderValue = totalOrders > 0 ? totalSpent / totalOrders : 0;
       
       res.json({
@@ -961,7 +1083,7 @@ export function registerPosRoutes(app: Express) {
       const data = createCustomerSchema.parse(req.body);
       
       // TENANT ISOLATION: Verify user has access to the laundromat
-      const hasAccess = await verifyLaundromatAccess(req, data.laundromatId);
+      const hasAccess = await verifyLaundromatAccess(req, data.laundromatId, COUNTER);
       if (!hasAccess) {
         return res.status(403).json({ error: "Access denied to this laundromat" });
       }
@@ -990,7 +1112,9 @@ export function registerPosRoutes(app: Express) {
   app.patch("/api/pos/customers/:id", async (req: AuthenticatedRequest, res: Response) => {
     try {
       const { id } = req.params;
-      const updates = req.body;
+      const parsed = updateCustomerSchema.safeParse(req.body ?? {});
+      if (!parsed.success) return badFields(res, parsed.error);
+      const updates: Record<string, any> = parsed.data;
       
       // TENANT ISOLATION: Verify user has access to this customer
       const { hasAccess, customer: existingCustomer } = await verifyCustomerAccess(req, id);
@@ -1024,7 +1148,7 @@ export function registerPosRoutes(app: Express) {
       const { laundromatId, status, type } = req.query;
       
       const userId = await getUserId(req);
-      const userLaundromatIds = userId ? await getUserLaundromats(userId) : [];
+      const userLaundromatIds = userId ? await getUserLaundromats(userId, COUNTER) : [];
       
       const conditions: any[] = [];
       
@@ -1034,7 +1158,7 @@ export function registerPosRoutes(app: Express) {
           return res.status(403).json({ error: "Access denied to this laundromat" });
         }
         conditions.push(eq(machineAssets.laundromatId, laundromatId as string));
-      } else if (userLaundromatIds.length > 0) {
+      } else {
         conditions.push(inArray(machineAssets.laundromatId, userLaundromatIds));
       }
       
@@ -1058,73 +1182,7 @@ export function registerPosRoutes(app: Express) {
     }
   });
   
-  // Get machine with telemetry (tenant-isolated)
-  app.get("/api/pos/machines/:id", async (req: AuthenticatedRequest, res: Response) => {
-    try {
-      const { id } = req.params;
-      
-      // TENANT ISOLATION: Verify user has access to this machine
-      const { hasAccess, machine } = await verifyMachineAccess(req, id);
-      if (!machine) {
-        return res.status(404).json({ error: "Machine not found" });
-      }
-      if (!hasAccess) {
-        return res.status(403).json({ error: "Access denied to this machine" });
-      }
-      
-      // Get recent sensor data
-      const telemetry = await db
-        .select()
-        .from(machineSensorData)
-        .where(eq(machineSensorData.machineId, id))
-        .orderBy(desc(machineSensorData.timestamp))
-        .limit(50);
-      
-      // Get repair tickets
-      const tickets = await db
-        .select()
-        .from(repairTickets)
-        .where(eq(repairTickets.machineId, id))
-        .orderBy(desc(repairTickets.createdAt))
-        .limit(10);
-      
-      res.json({ machine, telemetry, tickets });
-    } catch (error) {
-      console.error("Error fetching machine:", error);
-      res.status(500).json({ error: "Failed to fetch machine" });
-    }
-  });
-  
-  // Create machine (tenant-isolated)
-  app.post("/api/pos/machines", async (req: AuthenticatedRequest, res: Response) => {
-    try {
-      const data = createMachineSchema.parse(req.body);
-      
-      // TENANT ISOLATION: Verify user has access to the laundromat
-      const hasAccess = await verifyLaundromatAccess(req, data.laundromatId);
-      if (!hasAccess) {
-        return res.status(403).json({ error: "Access denied to this laundromat" });
-      }
-      
-      const [machine] = await db
-        .insert(machineAssets)
-        .values({
-          ...data,
-          status: "operational",
-          installDate: data.installDate ? new Date(data.installDate) : new Date(),
-        } as any)
-        .returning();
-      
-      res.status(201).json({ machine });
-    } catch (error) {
-      console.error("Error creating machine:", error);
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: "Validation failed", details: error.errors });
-      }
-      res.status(500).json({ error: "Failed to create machine" });
-    }
-  });
-  
+  // Registered before /machines/:id, which would otherwise answer for it.
   // Get maintenance alerts (tenant-isolated)
   app.get("/api/pos/machines/alerts", async (req: AuthenticatedRequest, res: Response) => {
     try {
@@ -1132,7 +1190,7 @@ export function registerPosRoutes(app: Express) {
       
       // TENANT ISOLATION: Get user's laundromats
       const userId = await getUserId(req);
-      const userLaundromatIds = userId ? await getUserLaundromats(userId) : [];
+      const userLaundromatIds = userId ? await getUserLaundromats(userId, COUNTER) : [];
       
       // If specific laundromat requested, verify access
       if (laundromatId) {
@@ -1197,6 +1255,74 @@ export function registerPosRoutes(app: Express) {
     }
   });
   
+  // Get machine with telemetry (tenant-isolated)
+  app.get("/api/pos/machines/:id", async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const { id } = req.params;
+      
+      // TENANT ISOLATION: Verify user has access to this machine
+      const { hasAccess, machine } = await verifyMachineAccess(req, id);
+      if (!machine) {
+        return res.status(404).json({ error: "Machine not found" });
+      }
+      if (!hasAccess) {
+        return res.status(403).json({ error: "Access denied to this machine" });
+      }
+      
+      // Get recent sensor data
+      const telemetry = await db
+        .select()
+        .from(machineSensorData)
+        .where(eq(machineSensorData.machineId, id))
+        .orderBy(desc(machineSensorData.timestamp))
+        .limit(50);
+      
+      // Get repair tickets
+      const tickets = await db
+        .select()
+        .from(repairTickets)
+        .where(eq(repairTickets.machineId, id))
+        .orderBy(desc(repairTickets.createdAt))
+        .limit(10);
+      
+      res.json({ machine, telemetry, tickets });
+    } catch (error) {
+      console.error("Error fetching machine:", error);
+      res.status(500).json({ error: "Failed to fetch machine" });
+    }
+  });
+  
+  // Create machine (tenant-isolated)
+  app.post("/api/pos/machines", async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const data = createMachineSchema.parse(req.body);
+      
+      // TENANT ISOLATION: Verify user has access to the laundromat
+      const hasAccess = await verifyLaundromatAccess(req, data.laundromatId);
+      if (!hasAccess) {
+        return res.status(403).json({ error: "Access denied to this laundromat" });
+      }
+      
+      const [machine] = await db
+        .insert(machineAssets)
+        .values({
+          ...data,
+          machineNumber: data.machineNumber || data.machineName,
+          status: "operational",
+          installDate: data.installDate ? new Date(data.installDate) : new Date(),
+        } as any)
+        .returning();
+      
+      res.status(201).json({ machine });
+    } catch (error) {
+      console.error("Error creating machine:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create machine" });
+    }
+  });
+  
   // Log maintenance (tenant-isolated)
   app.post("/api/pos/machines/:id/maintenance", async (req: AuthenticatedRequest, res: Response) => {
     try {
@@ -1252,7 +1378,7 @@ export function registerPosRoutes(app: Express) {
       
       // TENANT ISOLATION: Get user's laundromats
       const userId = await getUserId(req);
-      const userLaundromatIds = userId ? await getUserLaundromats(userId) : [];
+      const userLaundromatIds = userId ? await getUserLaundromats(userId, COUNTER) : [];
       
       const conditions: any[] = [];
       
@@ -1262,7 +1388,7 @@ export function registerPosRoutes(app: Express) {
           return res.status(403).json({ error: "Access denied to this laundromat" });
         }
         conditions.push(eq(routes.laundromatId, laundromatId as string));
-      } else if (userLaundromatIds.length > 0) {
+      } else {
         conditions.push(inArray(routes.laundromatId, userLaundromatIds));
       }
       
@@ -1406,7 +1532,7 @@ export function registerPosRoutes(app: Express) {
       }
       
       // TENANT ISOLATION: Verify user has access to this route
-      const { hasAccess, route } = await verifyRouteAccess(req, id);
+      const { hasAccess, route } = await verifyRouteAccess(req, id, MANAGER_ROLES);
       if (!route) {
         return res.status(404).json({ error: "Route not found" });
       }
@@ -1470,7 +1596,7 @@ export function registerPosRoutes(app: Express) {
       
       // TENANT ISOLATION: Get user's laundromats
       const userId = await getUserId(req);
-      const userLaundromatIds = userId ? await getUserLaundromats(userId) : [];
+      const userLaundromatIds = userId ? await getUserLaundromats(userId, COUNTER) : [];
       
       const conditions: any[] = [];
       
@@ -1480,7 +1606,7 @@ export function registerPosRoutes(app: Express) {
           return res.status(403).json({ error: "Access denied to this laundromat" });
         }
         conditions.push(eq(partsInventory.laundromatId, laundromatId as string));
-      } else if (userLaundromatIds.length > 0) {
+      } else {
         conditions.push(inArray(partsInventory.laundromatId, userLaundromatIds));
       }
       
@@ -1539,10 +1665,12 @@ export function registerPosRoutes(app: Express) {
   app.patch("/api/pos/inventory/:id", async (req: AuthenticatedRequest, res: Response) => {
     try {
       const { id } = req.params;
-      const updates = req.body;
+      const parsed = updateInventorySchema.safeParse(req.body ?? {});
+      if (!parsed.success) return badFields(res, parsed.error);
+      const updates: Record<string, any> = parsed.data;
       
       // TENANT ISOLATION: Verify user has access to this inventory item
-      const { hasAccess, item: existingItem } = await verifyInventoryAccess(req, id);
+      const { hasAccess, item: existingItem } = await verifyInventoryAccess(req, id, MANAGER_ROLES);
       if (!existingItem) {
         return res.status(404).json({ error: "Part not found" });
       }
@@ -1602,6 +1730,7 @@ export function registerPosRoutes(app: Express) {
       today.setHours(0, 0, 0, 0);
       
       const conditions: any[] = [
+        notCancelled,
         gte(posTransactions.createdAt, today),
         inArray(posTransactions.laundromatId, targetLaundromats)
       ];
@@ -1612,7 +1741,7 @@ export function registerPosRoutes(app: Express) {
         .from(posTransactions)
         .where(and(...conditions));
       
-      const todayRevenue = todayOrders.reduce((sum, o) => sum + parseFloat(o.total || "0"), 0);
+      const todayRevenue = todayOrders.reduce((sum, o) => sum + netTotal(o), 0);
       const pendingOrders = todayOrders.filter((o) => o.status === "pending" || o.status === "processing").length;
       const completedOrders = todayOrders.filter((o) => o.status === "completed").length;
       
@@ -1621,6 +1750,7 @@ export function registerPosRoutes(app: Express) {
       weekAgo.setDate(weekAgo.getDate() - 7);
       
       const weekConditions: any[] = [
+        notCancelled,
         gte(posTransactions.createdAt, weekAgo),
         inArray(posTransactions.laundromatId, targetLaundromats)
       ];
@@ -1630,7 +1760,7 @@ export function registerPosRoutes(app: Express) {
         .from(posTransactions)
         .where(and(...weekConditions));
       
-      const weekRevenue = weekOrders.reduce((sum, o) => sum + parseFloat(o.total || "0"), 0);
+      const weekRevenue = weekOrders.reduce((sum, o) => sum + netTotal(o), 0);
 
       // Month (last 30 days) + prior 30 days, for an HONEST growth figure.
       // The client used to derive month = week x 4.3 with a hardcoded
@@ -1645,6 +1775,7 @@ export function registerPosRoutes(app: Express) {
         .select()
         .from(posTransactions)
         .where(and(
+          notCancelled,
           gte(posTransactions.createdAt, monthAgo),
           inArray(posTransactions.laundromatId, targetLaundromats)
         ));
@@ -1652,12 +1783,13 @@ export function registerPosRoutes(app: Express) {
         .select()
         .from(posTransactions)
         .where(and(
+          notCancelled,
           gte(posTransactions.createdAt, twoMonthsAgo),
           lt(posTransactions.createdAt, monthAgo),
           inArray(posTransactions.laundromatId, targetLaundromats)
         ));
-      const monthRevenue = monthOrders.reduce((sum, o) => sum + parseFloat(o.total || "0"), 0);
-      const priorMonthRevenue = priorMonthOrders.reduce((sum, o) => sum + parseFloat(o.total || "0"), 0);
+      const monthRevenue = monthOrders.reduce((sum, o) => sum + netTotal(o), 0);
+      const priorMonthRevenue = priorMonthOrders.reduce((sum, o) => sum + netTotal(o), 0);
       const growthPct = priorMonthRevenue > 0
         ? Math.round(((monthRevenue - priorMonthRevenue) / priorMonthRevenue) * 1000) / 10
         : null;
@@ -1761,6 +1893,7 @@ export function registerPosRoutes(app: Express) {
       startDate.setHours(0, 0, 0, 0);
       
       const conditions: any[] = [
+        notCancelled,
         gte(posTransactions.createdAt, startDate),
         inArray(posTransactions.laundromatId, targetLaundromats)
       ];
@@ -1784,7 +1917,7 @@ export function registerPosRoutes(app: Express) {
       orders.forEach((order) => {
         const key = order.createdAt?.toISOString().split("T")[0];
         if (key && dailyData[key]) {
-          dailyData[key].revenue += parseFloat(order.total || "0");
+          dailyData[key].revenue += netTotal(order);
           dailyData[key].orders += 1;
         }
       });
@@ -1889,19 +2022,19 @@ export function registerPosRoutes(app: Express) {
         const { start, end, previousStart, previousEnd } = getDateRange(period);
 
         const baseConditions: any[] = [
+          notCancelled,
           gte(posTransactions.createdAt, start),
           lte(posTransactions.createdAt, end),
         ];
         const prevConditions: any[] = [
+          notCancelled,
           gte(posTransactions.createdAt, previousStart),
           lte(posTransactions.createdAt, previousEnd),
         ];
 
         // TENANT ISOLATION: Filter to user's laundromats
-        if (targetLaundromats.length > 0) {
-          baseConditions.push(inArray(posTransactions.laundromatId, targetLaundromats));
-          prevConditions.push(inArray(posTransactions.laundromatId, targetLaundromats));
-        }
+        baseConditions.push(inArray(posTransactions.laundromatId, targetLaundromats));
+        prevConditions.push(inArray(posTransactions.laundromatId, targetLaundromats));
 
         const currentOrders = await db
           .select()
@@ -1913,8 +2046,8 @@ export function registerPosRoutes(app: Express) {
           .from(posTransactions)
           .where(and(...prevConditions));
 
-        const currentRevenue = currentOrders.reduce((sum, o) => sum + parseFloat(o.total || "0"), 0);
-        const previousRevenue = previousOrders.reduce((sum, o) => sum + parseFloat(o.total || "0"), 0);
+        const currentRevenue = currentOrders.reduce((sum, o) => sum + netTotal(o), 0);
+        const previousRevenue = previousOrders.reduce((sum, o) => sum + netTotal(o), 0);
 
         const currentOrderCount = currentOrders.length;
         const previousOrderCount = previousOrders.length;
@@ -1929,9 +2062,7 @@ export function registerPosRoutes(app: Express) {
           lte(householdAccounts.createdAt, end),
         ];
         // TENANT ISOLATION: Filter to user's laundromats
-        if (targetLaundromats.length > 0) {
-          customerConditions.push(inArray(householdAccounts.laundromatId, targetLaundromats));
-        }
+        customerConditions.push(inArray(householdAccounts.laundromatId, targetLaundromats));
         const newCustomers = await db
           .select()
           .from(householdAccounts)
@@ -1939,9 +2070,7 @@ export function registerPosRoutes(app: Express) {
 
         const machineConditions: any[] = [];
         // TENANT ISOLATION: Filter to user's laundromats
-        if (targetLaundromats.length > 0) {
-          machineConditions.push(inArray(machineAssets.laundromatId, targetLaundromats));
-        }
+        machineConditions.push(inArray(machineAssets.laundromatId, targetLaundromats));
         const machines = await db
           .select()
           .from(machineAssets)
@@ -2001,13 +2130,12 @@ export function registerPosRoutes(app: Express) {
       const { start, end } = getDateRange(period as string);
 
       const conditions: any[] = [
+        notCancelled,
         gte(posTransactions.createdAt, start),
         lte(posTransactions.createdAt, end),
       ];
       // TENANT ISOLATION: Filter to user's laundromats
-      if (targetLaundromats.length > 0) {
-        conditions.push(inArray(posTransactions.laundromatId, targetLaundromats));
-      }
+      conditions.push(inArray(posTransactions.laundromatId, targetLaundromats));
 
       const orders = await db
         .select()
@@ -2029,7 +2157,7 @@ export function registerPosRoutes(app: Express) {
       orders.forEach((order) => {
         const key = order.createdAt?.toISOString().split("T")[0];
         if (key && dailyData[key]) {
-          const amount = parseFloat(order.total || "0");
+          const amount = netTotal(order);
           dailyData[key].revenue += amount;
           dailyData[key].orders += 1;
         }
@@ -2038,7 +2166,7 @@ export function registerPosRoutes(app: Express) {
         if (!serviceTypeData[serviceType]) {
           serviceTypeData[serviceType] = { revenue: 0, count: 0 };
         }
-        serviceTypeData[serviceType].revenue += parseFloat(order.total || "0");
+        serviceTypeData[serviceType].revenue += netTotal(order);
         serviceTypeData[serviceType].count += 1;
       });
 
@@ -2084,13 +2212,12 @@ export function registerPosRoutes(app: Express) {
       const { start, end } = getDateRange(period as string);
 
       const conditions: any[] = [
+        notCancelled,
         gte(posTransactions.createdAt, start),
         lte(posTransactions.createdAt, end),
       ];
       // TENANT ISOLATION: Filter to user's laundromats
-      if (targetLaundromats.length > 0) {
-        conditions.push(inArray(posTransactions.laundromatId, targetLaundromats));
-      }
+      conditions.push(inArray(posTransactions.laundromatId, targetLaundromats));
 
       const orders = await db
         .select()
@@ -2107,7 +2234,7 @@ export function registerPosRoutes(app: Express) {
           customerStats[customerId] = { name: customerName, orders: 0, revenue: 0 };
         }
         customerStats[customerId].orders += 1;
-        customerStats[customerId].revenue += parseFloat(order.total || "0");
+        customerStats[customerId].revenue += netTotal(order);
       });
 
       const topCustomers = Object.entries(customerStats)
@@ -2123,9 +2250,7 @@ export function registerPosRoutes(app: Express) {
 
       const customerConditions: any[] = [];
       // TENANT ISOLATION: Filter to user's laundromats
-      if (targetLaundromats.length > 0) {
-        customerConditions.push(inArray(householdAccounts.laundromatId, targetLaundromats));
-      }
+      customerConditions.push(inArray(householdAccounts.laundromatId, targetLaundromats));
       const allCustomers = await db
         .select()
         .from(householdAccounts)
@@ -2191,9 +2316,7 @@ export function registerPosRoutes(app: Express) {
 
       const machineConditions: any[] = [];
       // TENANT ISOLATION: Filter to user's laundromats
-      if (targetLaundromats.length > 0) {
-        machineConditions.push(inArray(machineAssets.laundromatId, targetLaundromats));
-      }
+      machineConditions.push(inArray(machineAssets.laundromatId, targetLaundromats));
 
       const machines = await db
         .select()
@@ -2201,13 +2324,12 @@ export function registerPosRoutes(app: Express) {
         .where(machineConditions.length > 0 ? and(...machineConditions) : undefined);
 
       const orderConditions: any[] = [
+        notCancelled,
         gte(posTransactions.createdAt, start),
         lte(posTransactions.createdAt, end),
       ];
       // TENANT ISOLATION: Filter to user's laundromats
-      if (targetLaundromats.length > 0) {
-        orderConditions.push(inArray(posTransactions.laundromatId, targetLaundromats));
-      }
+      orderConditions.push(inArray(posTransactions.laundromatId, targetLaundromats));
       const orders = await db
         .select()
         .from(posTransactions)
@@ -2226,7 +2348,7 @@ export function registerPosRoutes(app: Express) {
         }
       });
 
-      const totalRevenue = orders.reduce((sum, o) => sum + parseFloat(o.total || "0"), 0);
+      const totalRevenue = orders.reduce((sum, o) => sum + netTotal(o), 0);
       const revenuePerMachine = machines.length > 0 ? totalRevenue / machines.length : 0;
 
       Object.keys(typeStats).forEach((type) => {
@@ -2293,9 +2415,7 @@ export function registerPosRoutes(app: Express) {
         lte(routes.routeDate, end),
       ];
       // TENANT ISOLATION: Filter to user's laundromats
-      if (targetLaundromats.length > 0) {
-        routeConditions.push(inArray(routes.laundromatId, targetLaundromats));
-      }
+      routeConditions.push(inArray(routes.laundromatId, targetLaundromats));
 
       const todayRoutes = await db
         .select()
@@ -2309,9 +2429,7 @@ export function registerPosRoutes(app: Express) {
 
       const recentConditions: any[] = [];
       // TENANT ISOLATION: Filter to user's laundromats
-      if (targetLaundromats.length > 0) {
-        recentConditions.push(inArray(routes.laundromatId, targetLaundromats));
-      }
+      recentConditions.push(inArray(routes.laundromatId, targetLaundromats));
 
       const recentRoutesData = await db
         .select({
@@ -2392,7 +2510,7 @@ export function registerPosRoutes(app: Express) {
       let laundromat: any = null;
       const userId = await getUserId(req as AuthenticatedRequest);
       if (userId) {
-        const ids = await getUserLaundromats(userId);
+        const ids = await getUserLaundromats(userId, COUNTER);
         if (ids.length > 0) {
           const [row] = await db.select().from(laundromats).where(eq(laundromats.id, ids[0]));
           laundromat = row ?? null;
@@ -2756,11 +2874,10 @@ export function registerPosRoutes(app: Express) {
     try {
       const { status, priority, machineId, laundromatId, limit = "50", offset = "0" } = req.query;
       
-      const conditions: any[] = [];
-      
-      if (laundromatId) {
-        conditions.push(eq(repairTickets.laundromatId, laundromatId as string));
-      }
+      const storeIds = await visibleStores(req, laundromatId);
+      if (!storeIds) return res.status(403).json({ error: "Access denied to this laundromat" });
+      const conditions: any[] = [inArray(repairTickets.laundromatId, storeIds)];
+
       if (status) {
         conditions.push(eq(repairTickets.status, status as string));
       }
@@ -2778,10 +2895,10 @@ export function registerPosRoutes(app: Express) {
         })
         .from(repairTickets)
         .leftJoin(machineAssets, eq(repairTickets.machineId, machineAssets.id))
-        .where(conditions.length > 0 ? and(...conditions) : undefined)
+        .where(and(...conditions))
         .orderBy(desc(repairTickets.createdAt))
-        .limit(parseInt(limit as string))
-        .offset(parseInt(offset as string));
+        .limit(Math.min(200, Math.max(1, parseInt(limit as string) || 50)))
+        .offset(Math.max(0, parseInt(offset as string) || 0));
       
       const formattedTickets = tickets.map(t => ({
         ...t.ticket,
@@ -2801,7 +2918,6 @@ export function registerPosRoutes(app: Express) {
     try {
       const { 
         machineId, 
-        laundromatId,
         title, 
         description, 
         problemType, 
@@ -2814,22 +2930,11 @@ export function registerPosRoutes(app: Express) {
         return res.status(400).json({ error: "Machine ID, title, and description are required" });
       }
 
-      // The ticket belongs to the machine's real store. This handler used
-      // to fall back to the literal string "default-laundromat", writing
-      // tickets against a store that doesn't exist; resolve the store
-      // from the machine instead, and fail honestly if either is missing.
-      let resolvedLaundromatId = laundromatId as string | undefined;
-      if (!resolvedLaundromatId) {
-        const [machine] = await db
-          .select({ laundromatId: machineAssets.laundromatId })
-          .from(machineAssets)
-          .where(eq(machineAssets.id, machineId))
-          .limit(1);
-        if (!machine) {
-          return res.status(404).json({ error: "Machine not found" });
-        }
-        resolvedLaundromatId = machine.laundromatId;
-      }
+      // The ticket belongs to the machine's real store, and the caller must
+      // work there. A store named in the request is never trusted.
+      const { hasAccess, machine } = await verifyMachineAccess(req as AuthenticatedRequest, machineId);
+      if (!machine || !hasAccess) return res.status(404).json({ error: "Machine not found" });
+      const resolvedLaundromatId = machine.laundromatId;
 
       const ticketNumber = `TKT-${Date.now()}`;
 
@@ -2868,6 +2973,9 @@ export function registerPosRoutes(app: Express) {
     try {
       const { id } = req.params;
       
+      const access = await verifyRepairTicketAccess(req as AuthenticatedRequest, id);
+      if (!access.hasAccess) return res.status(404).json({ error: "Ticket not found" });
+
       const [result] = await db
         .select({
           ticket: repairTickets,
@@ -2898,7 +3006,11 @@ export function registerPosRoutes(app: Express) {
   app.patch("/api/pos/repair-tickets/:id", async (req: Request, res: Response) => {
     try {
       const { id } = req.params;
-      const updates = req.body;
+      const access = await verifyRepairTicketAccess(req as AuthenticatedRequest, id);
+      if (!access.hasAccess) return res.status(404).json({ error: "Ticket not found" });
+      const parsed = updateRepairTicketSchema.safeParse(req.body ?? {});
+      if (!parsed.success) return badFields(res, parsed.error);
+      const updates: Record<string, any> = parsed.data;
       
       // Handle status changes
       if (updates.status === "in_progress" && !updates.startedAt) {
@@ -3015,12 +3127,8 @@ export function registerPosRoutes(app: Express) {
     try {
       const { id } = req.params;
       
-      const [machine] = await db
-        .select()
-        .from(machineAssets)
-        .where(eq(machineAssets.id, id));
-      
-      if (!machine) {
+      const { hasAccess, machine } = await verifyMachineAccess(req as AuthenticatedRequest, id);
+      if (!machine || !hasAccess) {
         return res.status(404).json({ error: "Machine not found" });
       }
       
@@ -3054,6 +3162,9 @@ export function registerPosRoutes(app: Express) {
     try {
       const { id } = req.params;
       
+      const { hasAccess } = await verifyMachineAccess(req as AuthenticatedRequest, id);
+      if (!hasAccess) return res.status(404).json({ error: "Machine not found" });
+
       const tickets = await db
         .select()
         .from(repairTickets)
@@ -3106,7 +3217,9 @@ export function registerPosRoutes(app: Express) {
     try {
       const { laundromatId, machineId } = req.query;
       
-      const conditions: any[] = [];
+      const storeIds = await visibleStores(req, laundromatId);
+      if (!storeIds) return res.status(403).json({ error: "Access denied to this laundromat" });
+      const conditions: any[] = [inArray(machineAssets.laundromatId, storeIds)];
       
       if (machineId) {
         conditions.push(eq(maintenancePlans.machineId, machineId as string));
@@ -3120,7 +3233,7 @@ export function registerPosRoutes(app: Express) {
         })
         .from(maintenancePlans)
         .leftJoin(machineAssets, eq(maintenancePlans.machineId, machineAssets.id))
-        .where(conditions.length > 0 ? and(...conditions) : undefined)
+        .where(and(...conditions))
         .orderBy(asc(maintenancePlans.nextDueDate));
       
       const now = new Date();
@@ -3179,15 +3292,13 @@ export function registerPosRoutes(app: Express) {
     try {
       const { laundromatId } = req.query;
       
-      const conditions: any[] = [];
-      if (laundromatId) {
-        conditions.push(eq(machineAssets.laundromatId, laundromatId as string));
-      }
+      const storeIds = await visibleStores(req, laundromatId);
+      if (!storeIds) return res.status(403).json({ error: "Access denied to this laundromat" });
       
       const machines = await db
         .select()
         .from(machineAssets)
-        .where(conditions.length > 0 ? and(...conditions) : undefined);
+        .where(inArray(machineAssets.laundromatId, storeIds));
       
       const predictions = machines.map(machine => {
         const health = calculateMachineHealthScore(machine);
@@ -3338,11 +3449,14 @@ ${symptomsContext ? `\n${symptomsContext}` : ""}`;
 
   // GET /api/pos/live-updates - SSE endpoint for real-time dashboard updates
   app.get("/api/pos/live-updates", async (req: Request, res: Response) => {
+    // Only the caller's own stores, ever: resolved before anything is sent.
+    const userId = await getUserId(req);
+    const storeIds = userId ? await getUserLaundromats(userId, COUNTER) : [];
+
     // Set headers for SSE
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('Connection', 'keep-alive');
-    res.setHeader('Access-Control-Allow-Origin', '*');
     res.flushHeaders();
 
     // Add client to set
@@ -3361,17 +3475,18 @@ ${symptomsContext ? `\n${symptomsContext}` : ""}`;
         const ordersToday = await db
           .select({ count: count() })
           .from(posTransactions)
-          .where(gte(posTransactions.createdAt, today));
+          .where(and(inArray(posTransactions.laundromatId, storeIds), notCancelled, gte(posTransactions.createdAt, today)));
 
         const revenueResult = await db
-          .select({ total: sql<string>`COALESCE(SUM(CAST(${posTransactions.total} AS DECIMAL)), 0)` })
+          .select({ total: sql<string>`COALESCE(SUM(${netSales}), 0)` })
           .from(posTransactions)
-          .where(gte(posTransactions.createdAt, today));
+          .where(and(inArray(posTransactions.laundromatId, storeIds), notCancelled, gte(posTransactions.createdAt, today)));
 
         const pendingOrders = await db
           .select({ count: count() })
           .from(posTransactions)
           .where(and(
+            inArray(posTransactions.laundromatId, storeIds),
             gte(posTransactions.createdAt, today),
             or(
               eq(posTransactions.status, "pending"),
@@ -3383,14 +3498,17 @@ ${symptomsContext ? `\n${symptomsContext}` : ""}`;
         const machinesOnline = await db
           .select({ count: count() })
           .from(machineAssets)
-          .where(eq(machineAssets.status, "operational"));
+          .where(and(inArray(machineAssets.laundromatId, storeIds), eq(machineAssets.status, "operational")));
 
         const machinesNeedingAttention = await db
           .select({ count: count() })
           .from(machineAssets)
-          .where(or(
-            eq(machineAssets.status, "needs_maintenance"),
-            eq(machineAssets.status, "out_of_order")
+          .where(and(
+            inArray(machineAssets.laundromatId, storeIds),
+            or(
+              eq(machineAssets.status, "needs_maintenance"),
+              eq(machineAssets.status, "out_of_order")
+            )
           ));
 
         const kpiData = {
@@ -3422,8 +3540,6 @@ ${symptomsContext ? `\n${symptomsContext}` : ""}`;
     // stream only events that actually happened — new orders, order status
     // changes, machines newly needing attention. (This replaces a simulated
     // demo feed that fabricated orders and machine alerts.)
-    const userId = await getUserId(req);
-    const storeIds = userId ? await getUserLaundromats(userId) : [];
     const seenOrderIds = new Set<string>();
     const orderStatusById = new Map<string, string>();
     const alertedMachineIds = new Set<string>();
@@ -3535,6 +3651,7 @@ ${symptomsContext ? `\n${symptomsContext}` : ""}`;
   // GET /api/pos/upgrade-prompts - Get contextual upgrade suggestions
   app.get("/api/pos/upgrade-prompts", async (req: Request, res: Response) => {
     try {
+      const storeIds = (await visibleStores(req, undefined, MANAGER_ROLES)) ?? [];
       // Get current usage stats
       const thirtyDaysAgo = new Date();
       thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
@@ -3542,29 +3659,33 @@ ${symptomsContext ? `\n${symptomsContext}` : ""}`;
       const monthlyOrders = await db
         .select({ count: count() })
         .from(posTransactions)
-        .where(gte(posTransactions.createdAt, thirtyDaysAgo));
+        .where(and(inArray(posTransactions.laundromatId, storeIds), notCancelled, gte(posTransactions.createdAt, thirtyDaysAgo)));
 
       const monthlyRevenue = await db
-        .select({ total: sql<string>`COALESCE(SUM(CAST(${posTransactions.total} AS DECIMAL)), 0)` })
+        .select({ total: sql<string>`COALESCE(SUM(${netSales}), 0)` })
         .from(posTransactions)
-        .where(gte(posTransactions.createdAt, thirtyDaysAgo));
+        .where(and(inArray(posTransactions.laundromatId, storeIds), notCancelled, gte(posTransactions.createdAt, thirtyDaysAgo)));
 
       const totalMachines = await db
         .select({ count: count() })
-        .from(machineAssets);
+        .from(machineAssets)
+        .where(inArray(machineAssets.laundromatId, storeIds));
 
       const machinesNeedingMaintenance = await db
         .select({ count: count() })
         .from(machineAssets)
-        .where(or(
-          eq(machineAssets.status, "needs_maintenance"),
-          eq(machineAssets.status, "out_of_order")
+        .where(and(
+          inArray(machineAssets.laundromatId, storeIds),
+          or(
+            eq(machineAssets.status, "needs_maintenance"),
+            eq(machineAssets.status, "out_of_order")
+          )
         ));
 
       const totalRoutes = await db
         .select({ count: count() })
         .from(routes)
-        .where(gte(routes.createdAt, thirtyDaysAgo));
+        .where(and(inArray(routes.laundromatId, storeIds), gte(routes.createdAt, thirtyDaysAgo)));
 
       const orderCount = monthlyOrders[0]?.count || 0;
       const revenue = parseFloat(monthlyRevenue[0]?.total || "0");
@@ -3701,27 +3822,30 @@ ${symptomsContext ? `\n${symptomsContext}` : ""}`;
   // GET /api/pos/feature-recommendations - Get AI-powered feature recommendations with ROI
   app.get("/api/pos/feature-recommendations", async (req: Request, res: Response) => {
     try {
+      const storeIds = (await visibleStores(req, undefined, MANAGER_ROLES)) ?? [];
       // Get current usage stats for ROI calculations
       const thirtyDaysAgo = new Date();
       thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
       const monthlyRevenue = await db
-        .select({ total: sql<string>`COALESCE(SUM(CAST(${posTransactions.total} AS DECIMAL)), 0)` })
+        .select({ total: sql<string>`COALESCE(SUM(${netSales}), 0)` })
         .from(posTransactions)
-        .where(gte(posTransactions.createdAt, thirtyDaysAgo));
+        .where(and(inArray(posTransactions.laundromatId, storeIds), notCancelled, gte(posTransactions.createdAt, thirtyDaysAgo)));
 
       const totalRoutes = await db
         .select({ count: count() })
         .from(routes)
-        .where(gte(routes.createdAt, thirtyDaysAgo));
+        .where(and(inArray(routes.laundromatId, storeIds), gte(routes.createdAt, thirtyDaysAgo)));
 
       const totalMachines = await db
         .select({ count: count() })
-        .from(machineAssets);
+        .from(machineAssets)
+        .where(inArray(machineAssets.laundromatId, storeIds));
 
       const totalCustomers = await db
         .select({ count: count() })
-        .from(householdAccounts);
+        .from(householdAccounts)
+        .where(inArray(householdAccounts.laundromatId, storeIds));
 
       const revenue = parseFloat(monthlyRevenue[0]?.total || "0");
       const routeCount = totalRoutes[0]?.count || 0;
@@ -4051,7 +4175,7 @@ Please provide:
         
         if (userLaundromatIds.length > 0) {
           const [todayRevenue] = await db.select({
-            total: sql<number>`COALESCE(SUM(${posTransactions.total}), 0)`,
+            total: sql<number>`COALESCE(SUM(${netSales}), 0)`,
             count: sql<number>`COUNT(*)`,
           }).from(posTransactions)
             .where(and(
@@ -4061,7 +4185,7 @@ Please provide:
             ));
 
           const [weekRevenue] = await db.select({
-            total: sql<number>`COALESCE(SUM(${posTransactions.total}), 0)`,
+            total: sql<number>`COALESCE(SUM(${netSales}), 0)`,
             count: sql<number>`COUNT(*)`,
           }).from(posTransactions)
             .where(and(
@@ -4071,7 +4195,7 @@ Please provide:
             ));
 
           const [monthRevenue] = await db.select({
-            total: sql<number>`COALESCE(SUM(${posTransactions.total}), 0)`,
+            total: sql<number>`COALESCE(SUM(${netSales}), 0)`,
             count: sql<number>`COUNT(*)`,
           }).from(posTransactions)
             .where(and(
@@ -4102,14 +4226,14 @@ Please provide:
             contactName: householdAccounts.contactName,
             phone: householdAccounts.phone,
             email: householdAccounts.email,
-            totalSpend: sql<string>`COALESCE(SUM(CASE WHEN ${posTransactions.status} = 'completed' THEN ${posTransactions.total} ELSE 0 END), 0)`,
+            totalSpend: sql<string>`COALESCE(SUM(CASE WHEN ${posTransactions.status} = 'completed' THEN ${netSales} ELSE 0 END), 0)`,
             totalOrders: sql<number>`COUNT(CASE WHEN ${posTransactions.status} = 'completed' THEN 1 END)`,
             lastOrderDate: sql<Date | null>`MAX(${posTransactions.createdAt})`,
           }).from(householdAccounts)
             .leftJoin(posTransactions, eq(posTransactions.customerId, householdAccounts.id))
             .where(inArray(householdAccounts.laundromatId, userLaundromatIds))
             .groupBy(householdAccounts.id)
-            .orderBy(sql`COALESCE(SUM(CASE WHEN ${posTransactions.status} = 'completed' THEN ${posTransactions.total} ELSE 0 END), 0) DESC`)
+            .orderBy(sql`COALESCE(SUM(CASE WHEN ${posTransactions.status} = 'completed' THEN ${netSales} ELSE 0 END), 0) DESC`)
             .limit(10);
 
           contextData.topCustomers = topCustomers;
@@ -4125,12 +4249,12 @@ Please provide:
               contactName: householdAccounts.contactName,
               phone: householdAccounts.phone,
               lastOrderDate: sql<Date | null>`MAX(${posTransactions.createdAt})`,
-              totalSpend: sql<string>`COALESCE(SUM(CASE WHEN ${posTransactions.status} = 'completed' THEN ${posTransactions.total} ELSE 0 END), 0)`,
+              totalSpend: sql<string>`COALESCE(SUM(CASE WHEN ${posTransactions.status} = 'completed' THEN ${netSales} ELSE 0 END), 0)`,
             }).from(householdAccounts)
               .leftJoin(posTransactions, eq(posTransactions.customerId, householdAccounts.id))
               .where(inArray(householdAccounts.laundromatId, userLaundromatIds))
               .groupBy(householdAccounts.id)
-              .orderBy(sql`COALESCE(SUM(CASE WHEN ${posTransactions.status} = 'completed' THEN ${posTransactions.total} ELSE 0 END), 0) DESC`);
+              .orderBy(sql`COALESCE(SUM(CASE WHEN ${posTransactions.status} = 'completed' THEN ${netSales} ELSE 0 END), 0) DESC`);
             const dormantCustomers = dormantRows
               .filter((c) => !c.lastOrderDate || new Date(c.lastOrderDate) <= thirtyDaysAgo)
               .slice(0, 20);
@@ -4282,6 +4406,25 @@ Format your response as JSON with these fields:
   // POS SUITE - SHIFT MANAGEMENT
   // ============================================================================
 
+  /** Dollars typed at the drawer: a number, zero or more. Null when it is not one. */
+  function drawerAmount(v: unknown): number | null {
+    if (v === null || v === undefined || v === "") return null;
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 && n < 1_000_000 ? Math.round(n * 100) / 100 : null;
+  }
+
+  /**
+   * What the drawer should hold: the opening cash, plus cash taken, less cash
+   * given back since the shift began. Counted from the payments ledger by when
+   * the money moved. It used to add up orders marked "completed", so laundry
+   * paid in cash and already picked up went missing from the count.
+   */
+  async function drawerFor(shift: { laundromatId: string; startTime: Date; openingCash: string | null }) {
+    const moved = await moneySince([shift.laundromatId], shift.startTime);
+    const expectedCash = Math.round((parseFloat(shift.openingCash || "0") + moved.cashIn - moved.cashOut) * 100) / 100;
+    return { ...moved, expectedCash };
+  }
+
   // GET /api/pos/shifts/current - Get current open shift
   app.get("/api/pos/shifts/current", async (req: AuthenticatedRequest, res: Response) => {
     try {
@@ -4290,22 +4433,22 @@ Format your response as JSON with these fields:
         return res.status(401).json({ error: "Authentication required" });
       }
 
-      const userLaundromatIds = await getUserLaundromats(userId);
-      if (userLaundromatIds.length === 0) {
-        return res.json(null);
-      }
+      const { storeId } = await registerStore(req, userId);
+      if (!storeId) return res.json(null);
 
       const [currentShift] = await db
         .select()
         .from(posShifts)
         .where(and(
-          inArray(posShifts.laundromatId, userLaundromatIds),
+          eq(posShifts.laundromatId, storeId),
           eq(posShifts.status, "open")
         ))
         .orderBy(desc(posShifts.startTime))
         .limit(1);
 
-      res.json(currentShift || null);
+      if (!currentShift) return res.json(null);
+      const drawer = await drawerFor(currentShift);
+      res.json({ ...currentShift, drawer });
     } catch (error) {
       console.error("Error fetching current shift:", error);
       res.status(500).json({ error: "Failed to fetch current shift" });
@@ -4320,35 +4463,29 @@ Format your response as JSON with these fields:
         return res.status(401).json({ error: "Authentication required" });
       }
 
-      const userLaundromatIds = await getUserLaundromats(userId);
-      if (userLaundromatIds.length === 0) {
-        return res.status(400).json({ error: "No laundromat associated with user" });
+      const { storeId: laundromatId, none } = await registerStore(req, userId);
+      if (!laundromatId) {
+        return none
+          ? res.status(400).json({ error: "No laundromat associated with user" })
+          : res.status(403).json({ error: "Access denied to this store" });
       }
 
-      const { openingCash } = req.body;
-      const laundromatId = userLaundromatIds[0];
+      const opening = drawerAmount(req.body?.openingCash);
+      if (opening === null) return res.status(400).json({ error: "Enter the cash in the drawer, zero or more" });
 
-      const [existingShift] = await db
-        .select()
-        .from(posShifts)
-        .where(and(
-          eq(posShifts.laundromatId, laundromatId),
-          eq(posShifts.status, "open")
-        ));
-
-      if (existingShift) {
-        return res.status(400).json({ error: "A shift is already open" });
-      }
-
-      const [newShift] = await db
-        .insert(posShifts)
-        .values({
-          laundromatId,
-          userId,
-          openingCash: openingCash?.toString() || "0.00",
-          status: "open",
-        })
-        .returning();
+      const newShift = await withStoreLock(laundromatId, async () => {
+        const [existingShift] = await db
+          .select({ id: posShifts.id })
+          .from(posShifts)
+          .where(and(eq(posShifts.laundromatId, laundromatId), eq(posShifts.status, "open")));
+        if (existingShift) return null;
+        const [row] = await db
+          .insert(posShifts)
+          .values({ laundromatId, userId, openingCash: opening.toFixed(2), status: "open" })
+          .returning();
+        return row;
+      });
+      if (!newShift) return res.status(400).json({ error: "A shift is already open" });
 
       res.json(newShift);
     } catch (error) {
@@ -4365,52 +4502,43 @@ Format your response as JSON with these fields:
         return res.status(401).json({ error: "Authentication required" });
       }
 
-      const userLaundromatIds = await getUserLaundromats(userId);
-      const { closingCash, cashBreakdown } = req.body;
-      const laundromatId = userLaundromatIds[0];
-
-      const [currentShift] = await db
-        .select()
-        .from(posShifts)
-        .where(and(
-          eq(posShifts.laundromatId, laundromatId),
-          eq(posShifts.status, "open")
-        ));
-
-      if (!currentShift) {
-        return res.status(400).json({ error: "No open shift found" });
+      const { storeId: laundromatId, none } = await registerStore(req, userId);
+      if (!laundromatId) {
+        return none
+          ? res.status(400).json({ error: "No laundromat associated with user" })
+          : res.status(403).json({ error: "Access denied to this store" });
       }
+      const { cashBreakdown } = req.body ?? {};
+      const closing = drawerAmount(req.body?.closingCash);
+      if (closing === null) return res.status(400).json({ error: "Enter the cash you counted, zero or more" });
 
-      const openingAmount = parseFloat(currentShift.openingCash || "0");
-      const closingAmount = parseFloat(closingCash || "0");
-      
-      const [shiftSales] = await db
-        .select({
-          totalCashSales: sql<number>`COALESCE(SUM(CASE WHEN ${posTransactions.paymentMethod} = 'cash' THEN ${posTransactions.total} ELSE 0 END), 0)`,
-        })
-        .from(posTransactions)
-        .where(and(
-          eq(posTransactions.laundromatId, laundromatId),
-          gte(posTransactions.createdAt, currentShift.startTime),
-          eq(posTransactions.status, "completed")
-        ));
-
-      const expectedCash = openingAmount + Number(shiftSales?.totalCashSales || 0);
-      const variance = closingAmount - expectedCash;
-
-      const [updatedShift] = await db
-        .update(posShifts)
-        .set({
-          endTime: new Date(),
-          closingCash: closingCash?.toString(),
-          expectedCash: expectedCash.toString(),
-          variance: variance.toString(),
-          cashBreakdown: cashBreakdown,
-          status: "closed",
-          updatedAt: new Date(),
-        })
-        .where(eq(posShifts.id, currentShift.id))
-        .returning();
+      const updatedShift = await withStoreLock(laundromatId, async () => {
+        const [currentShift] = await db
+          .select()
+          .from(posShifts)
+          .where(and(eq(posShifts.laundromatId, laundromatId), eq(posShifts.status, "open")));
+        if (!currentShift) return null;
+        const drawer = await drawerFor(currentShift);
+        const [row] = await db
+          .update(posShifts)
+          .set({
+            endTime: new Date(),
+            closingCash: closing.toFixed(2),
+            expectedCash: drawer.expectedCash.toFixed(2),
+            variance: (closing - drawer.expectedCash).toFixed(2),
+            totalSales: (drawer.cashIn + drawer.cardIn - drawer.cashOut - drawer.cardOut).toFixed(2),
+            totalCashSales: (drawer.cashIn - drawer.cashOut).toFixed(2),
+            totalCardSales: (drawer.cardIn - drawer.cardOut).toFixed(2),
+            transactionCount: drawer.payments,
+            cashBreakdown,
+            status: "closed",
+            updatedAt: new Date(),
+          })
+          .where(eq(posShifts.id, currentShift.id))
+          .returning();
+        return row;
+      });
+      if (!updatedShift) return res.status(400).json({ error: "No open shift found" });
 
       res.json(updatedShift);
     } catch (error) {
@@ -4430,8 +4558,8 @@ Format your response as JSON with these fields:
         return res.json([]);
       }
 
-      const userLaundromatIds = await getUserLaundromats(userId);
-      if (userLaundromatIds.length === 0) {
+      const { storeId } = await registerStore(req, userId);
+      if (!storeId) {
         return res.json([]);
       }
 
@@ -4448,10 +4576,13 @@ Format your response as JSON with these fields:
           status: posTransactions.status,
           createdAt: posTransactions.createdAt,
           orderType: posTransactions.orderType,
+          paymentStatus: posTransactions.paymentStatus,
+          paidAmount: posTransactions.paidAmount,
+          refundedAmount: posTransactions.refundedAmount,
         })
         .from(posTransactions)
         .where(and(
-          inArray(posTransactions.laundromatId, userLaundromatIds),
+          eq(posTransactions.laundromatId, storeId),
           gte(posTransactions.createdAt, today)
         ))
         .orderBy(desc(posTransactions.createdAt))
@@ -4480,8 +4611,8 @@ Format your response as JSON with these fields:
         });
       }
 
-      const userLaundromatIds = await getUserLaundromats(userId);
-      if (userLaundromatIds.length === 0) {
+      const { storeId } = await registerStore(req, userId);
+      if (!storeId) {
         return res.json({
           totalSales: 0,
           totalCashSales: 0,
@@ -4498,18 +4629,18 @@ Format your response as JSON with these fields:
 
       const [summary] = await db
         .select({
-          totalSales: sql<number>`COALESCE(SUM(${posTransactions.total}), 0)`,
-          totalCashSales: sql<number>`COALESCE(SUM(CASE WHEN ${posTransactions.paymentMethod} = 'cash' THEN ${posTransactions.total} ELSE 0 END), 0)`,
-          totalCardSales: sql<number>`COALESCE(SUM(CASE WHEN ${posTransactions.paymentMethod} = 'card' THEN ${posTransactions.total} ELSE 0 END), 0)`,
-          totalAccountSales: sql<number>`COALESCE(SUM(CASE WHEN ${posTransactions.paymentMethod} = 'account' THEN ${posTransactions.total} ELSE 0 END), 0)`,
+          totalSales: sql<number>`COALESCE(SUM(${netSales}), 0)`,
+          totalCashSales: sql<number>`COALESCE(SUM(CASE WHEN ${posTransactions.paymentMethod} = 'cash' AND ${posTransactions.paymentStatus} <> 'unpaid' THEN ${netSales} ELSE 0 END), 0)`,
+          totalCardSales: sql<number>`COALESCE(SUM(CASE WHEN ${posTransactions.paymentMethod} = 'card' AND ${posTransactions.paymentStatus} <> 'unpaid' THEN ${netSales} ELSE 0 END), 0)`,
+          totalAccountSales: sql<number>`COALESCE(SUM(CASE WHEN ${posTransactions.paymentMethod} = 'account' THEN ${netSales} ELSE 0 END), 0)`,
           transactionCount: sql<number>`COUNT(*)`,
           totalWeight: sql<number>`COALESCE(SUM(${posTransactions.totalWeight}), 0)`,
         })
         .from(posTransactions)
         .where(and(
-          inArray(posTransactions.laundromatId, userLaundromatIds),
+          eq(posTransactions.laundromatId, storeId),
           gte(posTransactions.createdAt, today),
-          eq(posTransactions.status, "completed")
+          notCancelled
         ));
 
       const totalSales = Number(summary?.totalSales) || 0;
@@ -4542,14 +4673,16 @@ Format your response as JSON with these fields:
       if (!userId) {
         return res.status(401).json({ error: "Authentication required" });
       }
-      const userLaundromatIds = await getUserLaundromats(userId);
-      if (userLaundromatIds.length === 0) {
-        return res.status(400).json({ error: "No laundromat associated with user" });
+      const { storeId: laundromatId, none } = await registerStore(req, userId);
+      if (!laundromatId) {
+        return none
+          ? res.status(400).json({ error: "No laundromat associated with user" })
+          : res.status(403).json({ error: "Access denied to this store" });
       }
       const [laundromat] = await db
         .select()
         .from(laundromats)
-        .where(eq(laundromats.id, userLaundromatIds[0]));
+        .where(eq(laundromats.id, laundromatId));
       const pricingConfig = resolvePricingConfig(laundromat);
       res.json({
         services: getRegisterServices(pricingConfig),
@@ -4568,13 +4701,13 @@ Format your response as JSON with these fields:
         return res.status(401).json({ error: "Authentication required" });
       }
 
-      const userLaundromatIds = await getUserLaundromats(userId);
-      if (userLaundromatIds.length === 0) {
-        return res.status(400).json({ error: "No laundromat associated with user" });
+      const { storeId: laundromatId, none } = await registerStore(req, userId);
+      if (!laundromatId) {
+        return none
+          ? res.status(400).json({ error: "No laundromat associated with user" })
+          : res.status(403).json({ error: "Access denied to this store" });
       }
-
-      const laundromatId = userLaundromatIds[0];
-      const { customerId, customerName, items, paymentMethod, status } = req.body;
+      const { customerId, customerName, items, paymentMethod } = req.body;
 
       // MONEY PATH: totals are computed HERE from the store's pricing
       // configuration. Any subtotal/tax/total/unitPrice the client sent is
@@ -4598,6 +4731,12 @@ Format your response as JSON with these fields:
       if (!["cash", "card", "account"].includes(method)) {
         return res.status(400).json({ error: "Unsupported payment method" });
       }
+      if (customerId && !(await customerIsAt(customerId, laundromatId))) {
+        return res.status(400).json({ error: "That customer is not on file at this store" });
+      }
+      if (method === "account" && !customerId) {
+        return res.status(400).json({ error: "Choose a customer before charging to an account" });
+      }
       // "paid" is only ever true at creation for cash in hand. Card sales
       // become paid through the Stripe confirmation path (payments.ts);
       // account sales stay unpaid until settled.
@@ -4605,7 +4744,9 @@ Format your response as JSON with these fields:
 
       const transactionNumber = generateTransactionNumber();
 
-      const [transaction] = await db
+      // The sale and its lines are written together or not at all.
+      const created = await db.transaction(async (trx) => {
+      const [transaction] = await trx
         .insert(posTransactions)
         .values({
           laundromatId,
@@ -4613,13 +4754,13 @@ Format your response as JSON with these fields:
           customerName: customerName || "Walk-in",
           transactionNumber,
           orderType: "wash_dry_fold",
-          status: status || "completed",
+          status: "completed",
           subtotal: priced.subtotal.toFixed(2),
           tax: priced.tax.toFixed(2),
           total: priced.total.toFixed(2),
           totalWeight: priced.totalWeight ? priced.totalWeight.toString() : null,
           paymentMethod: method,
-          paymentStatus,
+          paymentStatus: "unpaid",
           assignedTo: userId,
           dropoffTime: new Date(),
           completedTime: new Date(),
@@ -4627,7 +4768,7 @@ Format your response as JSON with these fields:
         .returning();
 
       for (const line of priced.lines) {
-        await db.insert(posItems).values({
+        await trx.insert(posItems).values({
           transactionId: transaction.id,
           itemType: line.serviceId,
           description: line.name,
@@ -4639,6 +4780,13 @@ Format your response as JSON with these fields:
           status: "completed",
         });
       }
+      return transaction;
+      });
+      // Cash in hand is recorded in the payments ledger, which marks it paid.
+      const transaction =
+        method === "cash"
+          ? (await recordPayment(created.id, "cash", { actorId: userId })).transaction ?? created
+          : created;
 
       // Loyalty points are awarded only on money actually received (cash
       // here; card sales award inside markTransactionPaid in payments.ts).

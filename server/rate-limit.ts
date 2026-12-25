@@ -74,6 +74,11 @@ export function takeAttempt(key: string, limit: number, windowMs: number): numbe
   return 0;
 }
 
+/** Forget one key, for example after a correct password. */
+export function clearHits(key: string): void {
+  buckets.delete(key);
+}
+
 /** Best-effort caller address ("trust proxy" is set in setupAuth). */
 export function clientIp(req: Request): string {
   return req.ip || req.socket?.remoteAddress || "unknown";

@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-stripe-js";
-import { loadStripe } from "@stripe/stripe-js";
 import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/queryClient";
+import { errorText } from "@/lib/api-error";
+import { cardFormAvailable, stripeForStore } from "@/lib/store-stripe";
 
 /**
  * Save a customer's card on file (Wave P1).
@@ -13,9 +14,6 @@ import { apiRequest } from "@/lib/queryClient";
  * refuses without it. Stripe Elements collects the card; the server then
  * re-reads the SetupIntent and stores only brand/last4 + Stripe ids.
  */
-
-const publishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string | undefined;
-const stripePromise = publishableKey ? loadStripe(publishableKey) : null;
 
 function InnerForm({
   customerId,
@@ -101,11 +99,12 @@ export default function CardOnFileForm({
 }) {
   const [consent, setConsent] = useState(false);
   const [clientSecret, setClientSecret] = useState<string | null>(null);
+  const [accountId, setAccountId] = useState<string | null>(null);
   const [setupIntentId, setSetupIntentId] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!stripePromise) {
+  if (!cardFormAvailable) {
     return (
       <div className="space-y-2">
         <p className="text-xs text-slate-500">
@@ -125,16 +124,17 @@ export default function CardOnFileForm({
     try {
       const res = await apiRequest("POST", `/api/customers/${customerId}/card/setup-intent`, { consent: true });
       const data = await res.json();
+      setAccountId(data.stripeAccountId);
       setClientSecret(data.clientSecret);
       setSetupIntentId(data.setupIntentId);
     } catch (e: any) {
-      setError(e?.message || "Card setup could not be started.");
+      setError(errorText(e, "Card setup could not be started."));
     } finally {
       setStarting(false);
     }
   };
 
-  if (!clientSecret || !setupIntentId) {
+  if (!clientSecret || !setupIntentId || !accountId) {
     return (
       <div className="space-y-3">
         <label className="flex items-start gap-2 text-xs text-slate-600">
@@ -175,7 +175,7 @@ export default function CardOnFileForm({
   }
 
   return (
-    <Elements stripe={stripePromise} options={{ clientSecret, appearance: { theme: "stripe" } }}>
+    <Elements stripe={stripeForStore(accountId)} options={{ clientSecret, appearance: { theme: "stripe" } }}>
       <InnerForm customerId={customerId} setupIntentId={setupIntentId} onSaved={onSaved} onCancel={onCancel} />
     </Elements>
   );

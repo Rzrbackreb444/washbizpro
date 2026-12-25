@@ -5,14 +5,15 @@ import crypto from "crypto";
 import session from "express-session";
 import connectPg from "connect-pg-simple";
 import bcrypt from "bcryptjs";
-import { eq, and } from "drizzle-orm";
+import { asc, eq, and } from "drizzle-orm";
 import type { Express, Request, Response, NextFunction, RequestHandler } from "express";
 import { db, createPool } from "./db";
 import { users, laundromats, storeStaff } from "@shared/schema";
 import { z } from "zod";
 import { emailConfigured, sendEmail, publicBaseUrl } from "./notify";
 import { verifyFirebaseBearerToken, requireFirebaseAuth } from "../src/middleware/auth.ts";
-import { getOrCreateUserFromFirebase, getUserById } from "../src/db/users.ts";
+import { endSessions, getOrCreateUserFromFirebase, getUserById, UnverifiedEmailError } from "../src/db/users.ts";
+import { clearHits, clientIp, recordHit, retryAfterSeconds, takeAttempt } from "./rate-limit";
 
 declare module "express-session" {
   interface SessionData {
@@ -70,6 +71,7 @@ export const attachUser: RequestHandler = async (req: Request, res: Response, ne
           email: decoded.email ?? null,
           name: decoded.name ?? null,
           picture: decoded.picture ?? null,
+          emailVerified: decoded.email_verified === true,
         });
         (req as any).firebaseUser = decoded;
         (req as any).user = {
@@ -79,6 +81,9 @@ export const attachUser: RequestHandler = async (req: Request, res: Response, ne
         return next();
       }
     } catch (error) {
+      if (error instanceof UnverifiedEmailError) {
+        return res.status(403).json({ error: error.message });
+      }
       console.error("Firebase Bearer token verification failed:", error);
       return res.status(401).json({ error: "Unauthorized: Invalid token" });
     }
@@ -136,6 +141,29 @@ const storeSchema = z.object({
   phone: z.string().max(50).optional(),
 });
 
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+/** Compared against when there is no such account, so both answers take as long. */
+const NO_ACCOUNT_HASH = bcrypt.hashSync(crypto.randomBytes(16).toString("hex"), 10);
+
+function tooMany(res: Response, wait: number, what: string) {
+  res.setHeader("Retry-After", String(wait));
+  const minutes = Math.max(1, Math.ceil(wait / 60));
+  return res.status(429).json({ error: `Too many ${what}. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.` });
+}
+
+/** Sign in on a fresh session id, so an id planted before sign-in is worthless. */
+function startSession(req: Request, user: { id: string; email: string | null }): Promise<void> {
+  const session = (req as any).session;
+  return new Promise((resolve, reject) => {
+    session.regenerate((error: unknown) => {
+      if (error) return reject(error);
+      (req as any).session.userId = user.id;
+      (req as any).session.userEmail = user.email;
+      resolve();
+    });
+  });
+}
+
 export function registerAuthRoutes(app: Express) {
   // Explicit Firebase token sync endpoint (verifies token and returns synced DB user).
   app.post("/api/auth/firebase", requireFirebaseAuth, async (req: Request, res: Response) => {
@@ -157,6 +185,8 @@ export function registerAuthRoutes(app: Express) {
       if (!parsed.success) {
         return res.status(400).json({ error: "Invalid signup data", details: parsed.error.flatten() });
       }
+      const wait = takeAttempt(`signup:${clientIp(req)}`, 10, 60 * 60 * 1000);
+      if (wait > 0) return tooMany(res, wait, "new accounts from this connection");
       const { email, password, firstName, lastName, companyName } = parsed.data;
       const normalizedEmail = email.toLowerCase();
       const [existing] = await db.select().from(users).where(eq(users.email, normalizedEmail));
@@ -176,8 +206,7 @@ export function registerAuthRoutes(app: Express) {
           emailVerified: false,
         })
         .returning();
-      (req as any).session.userId = user.id;
-      (req as any).session.userEmail = user.email;
+      await startSession(req, user);
       return res.status(201).json({ user: publicUser(user) });
     } catch (error) {
       console.error("Signup error:", error);
@@ -192,16 +221,26 @@ export function registerAuthRoutes(app: Express) {
         return res.status(400).json({ error: "Invalid login data" });
       }
       const { email, password } = parsed.data;
-      const [user] = await db.select().from(users).where(eq(users.email, email.toLowerCase()));
-      if (!user || !user.passwordHash) {
+      const address = email.toLowerCase();
+      // Three limits: guesses at one account from one place, guesses at many
+      // accounts from one place, and guesses at one account from many places.
+      const pair = `login:${address}:${clientIp(req)}`;
+      const limits: Array<[string, number]> = [
+        [pair, 8],
+        [`login-ip:${clientIp(req)}`, 40],
+        [`login-email:${address}`, 60],
+      ];
+      const wait = Math.max(...limits.map(([key, limit]) => retryAfterSeconds(key, limit)));
+      if (wait > 0) return tooMany(res, wait, "sign-in attempts");
+      // Counted before the slow password check, so a burst cannot slip through.
+      for (const [key] of limits) recordHit(key, LOGIN_WINDOW_MS);
+      const [user] = await db.select().from(users).where(eq(users.email, address));
+      const ok = await bcrypt.compare(password, user?.passwordHash || NO_ACCOUNT_HASH);
+      if (!user || !user.passwordHash || !ok) {
         return res.status(401).json({ error: "Invalid email or password" });
       }
-      const ok = await bcrypt.compare(password, user.passwordHash);
-      if (!ok) {
-        return res.status(401).json({ error: "Invalid email or password" });
-      }
-      (req as any).session.userId = user.id;
-      (req as any).session.userEmail = user.email;
+      clearHits(pair);
+      await startSession(req, user);
       return res.json({ user: publicUser(user) });
     } catch (error) {
       console.error("Login error:", error);
@@ -236,6 +275,11 @@ export function registerAuthRoutes(app: Express) {
         });
       }
       const normalizedEmail = parsed.data.email.toLowerCase();
+      const wait = Math.max(
+        takeAttempt(`forgot-ip:${clientIp(req)}`, 10, 60 * 60 * 1000),
+        takeAttempt(`forgot-email:${normalizedEmail}`, 5, 60 * 60 * 1000)
+      );
+      if (wait > 0) return tooMany(res, wait, "reset requests");
       const [user] = await db.select().from(users).where(eq(users.email, normalizedEmail));
       // Always return 200 to prevent account enumeration
       if (!user) {
@@ -286,6 +330,8 @@ export function registerAuthRoutes(app: Express) {
       if (!parsed.success) {
         return res.status(400).json({ error: "Valid reset token and 8+ character password are required" });
       }
+      const wait = takeAttempt(`reset:${clientIp(req)}`, 20, 60 * 60 * 1000);
+      if (wait > 0) return tooMany(res, wait, "reset attempts");
       const tokenHash = crypto.createHash("sha256").update(parsed.data.token).digest("hex");
       const [user] = await db.select().from(users).where(eq(users.passwordResetToken, tokenHash));
       if (!user || !user.passwordResetExpires || new Date(user.passwordResetExpires).getTime() < Date.now()) {
@@ -298,9 +344,13 @@ export function registerAuthRoutes(app: Express) {
           passwordHash,
           passwordResetToken: null,
           passwordResetExpires: null,
+          // In production the code only ever goes out by email, so using it
+          // proves the address.
+          ...(process.env.NODE_ENV === "production" ? { emailVerified: true } : {}),
           updatedAt: new Date(),
         })
         .where(eq(users.id, user.id));
+      await endSessions(user.id);
 
       return res.json({ ok: true });
     } catch (error) {
@@ -329,7 +379,11 @@ export function registerAuthRoutes(app: Express) {
   app.get("/api/stores", requireAuth, async (req: Request, res: Response) => {
     try {
       const userId = getRequestUserId(req)!;
-      const owned = await db.select().from(laundromats).where(eq(laundromats.userId, userId));
+      const owned = await db
+        .select()
+        .from(laundromats)
+        .where(eq(laundromats.userId, userId))
+        .orderBy(asc(laundromats.name), asc(laundromats.id));
       const staffRows = await db
         .select({ laundromatId: storeStaff.laundromatId, role: storeStaff.role })
         .from(storeStaff)

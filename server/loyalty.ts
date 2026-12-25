@@ -98,3 +98,50 @@ export async function awardLoyaltyForTransaction(transaction: {
 
   return loyaltyPointsAwarded;
 }
+
+/**
+ * Take back the points an order earned when its money goes back, in
+ * proportion to the refund and never below zero. Never throws: a points
+ * problem must not break a completed refund.
+ */
+export async function reverseLoyaltyForRefund(
+  transaction: { id: string; total: string | null; transactionNumber: string },
+  refundedCents: number
+): Promise<void> {
+  try {
+    const totalCents = Math.round(parseFloat(transaction.total || "0") * 100);
+    if (totalCents <= 0 || refundedCents <= 0) return;
+    const entries = await db.select().from(loyaltyLedger).where(eq(loyaltyLedger.orderId, transaction.id));
+    const earned = entries.find((e) => e.transactionType === "earn");
+    if (!earned) return;
+    const alreadyBack = entries
+      .filter((e) => e.transactionType === "adjust")
+      .reduce((s, e) => s - e.pointsChange, 0);
+    const back = Math.min(
+      earned.pointsChange - alreadyBack,
+      Math.ceil((earned.pointsChange * refundedCents) / totalCents)
+    );
+    if (back <= 0) return;
+    const [balance] = await db
+      .update(loyaltyBalances)
+      .set({
+        currentPoints: sql`greatest(0, ${loyaltyBalances.currentPoints} - ${back})`,
+        lifetimePoints: sql`greatest(0, ${loyaltyBalances.lifetimePoints} - ${back})`,
+        lifetimeSpend: sql`greatest(0, ${loyaltyBalances.lifetimeSpend} - ${refundedCents / 100})`,
+        lastActivityAt: new Date(),
+      })
+      .where(eq(loyaltyBalances.id, earned.balanceId))
+      .returning();
+    if (!balance) return;
+    await db.insert(loyaltyLedger).values({
+      balanceId: earned.balanceId,
+      transactionType: "adjust",
+      pointsChange: -back,
+      orderId: transaction.id,
+      description: `Took back ${back} points: refund on order #${transaction.transactionNumber}`,
+      balanceAfter: balance.currentPoints ?? 0,
+    });
+  } catch (error) {
+    console.error("Error reversing loyalty points:", error);
+  }
+}
