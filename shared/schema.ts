@@ -584,7 +584,14 @@ export const machineAssets = pgTable("machine_assets", {
   // Performance Tracking
   totalCycles: integer("total_cycles").default(0),
   totalRuntimeHours: decimal("total_runtime_hours", { precision: 10, scale: 2 }).default("0.00"),
-  
+
+  // Ownership / valuation (Equipment Actions modal: diagnose + appraise)
+  purchaseDate: timestamp("purchase_date"),
+  purchasePrice: decimal("purchase_price", { precision: 10, scale: 2 }),
+  condition: text("condition"), // "excellent", "good", "fair", "poor" — free text from appraisals
+  currentValue: decimal("current_value", { precision: 10, scale: 2 }),
+  lastValueUpdate: timestamp("last_value_update"),
+
   // Notes
   notes: text("notes"),
   
@@ -906,6 +913,74 @@ export const loyaltyLedger = pgTable("loyalty_ledger", {
   createdAtIdx: index("loyalty_ledger_created_at_idx").on(table.createdAt),
 }));
 
+// ============================================================================
+// Equipment maintenance logs (Equipment Actions modal — "Log as repair")
+// One row per logged maintenance/repair event on a machine asset.
+// ============================================================================
+export const equipmentMaintenanceLogs = pgTable("equipment_maintenance_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  equipmentId: varchar("equipment_id").references(() => machineAssets.id).notNull(),
+  laundromatId: varchar("laundromat_id").references(() => laundromats.id).notNull(),
+
+  logType: text("log_type").notNull(), // "repair", "service", "inspection", ...
+  title: text("title").notNull(),
+  description: text("description"),
+  partNumbers: text("part_numbers").array(),
+  cost: integer("cost"), // Whole dollars, as parsed from the diagnosis estimate
+
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  equipmentIdx: index("equipment_maintenance_logs_equipment_idx").on(table.equipmentId),
+  laundromatIdx: index("equipment_maintenance_logs_laundromat_idx").on(table.laundromatId),
+}));
+
+// ============================================================================
+// Square POS integration (SquareConnectionPanel)
+// OAuth tokens are stored AES-256-GCM encrypted and never leave the server.
+// ============================================================================
+export const squareConnections = pgTable("square_connections", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  laundromatId: varchar("laundromat_id").references(() => laundromats.id),
+
+  merchantId: text("merchant_id").notNull(),
+  merchantName: text("merchant_name"),
+  environment: text("environment").notNull().default("production"), // "production" | "sandbox"
+
+  accessTokenEncrypted: text("access_token_encrypted").notNull(),
+  refreshTokenEncrypted: text("refresh_token_encrypted"),
+  tokenExpiresAt: timestamp("token_expires_at"),
+
+  selectedLocationIds: text("selected_location_ids").array().notNull().default(sql`'{}'::text[]`),
+  locationsCache: jsonb("locations_cache").notNull().default(sql`'[]'::jsonb`),
+
+  status: text("status").notNull().default("active"), // "active" | "disconnected" | "error"
+  lastSyncedAt: timestamp("last_synced_at"),
+  lastSyncError: text("last_sync_error"),
+
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  userIdx: index("square_connections_user_idx").on(table.userId),
+  merchantIdx: index("square_connections_merchant_idx").on(table.merchantId),
+}));
+
+// Per-day Square revenue aggregates written by sync, read by the panel.
+export const squareDailyRevenue = pgTable("square_daily_revenue", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  connectionId: varchar("connection_id").references(() => squareConnections.id).notNull(),
+  date: text("date").notNull(), // YYYY-MM-DD (Square location-local day)
+
+  grossCents: integer("gross_cents").notNull().default(0),
+  netCents: integer("net_cents").notNull().default(0), // gross − refunds
+  transactionCount: integer("transaction_count").notNull().default(0),
+
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  connectionDateUnique: uniqueIndex("square_daily_revenue_connection_date_unique").on(table.connectionId, table.date),
+}));
+
 export const insertLaundromatSchema = createInsertSchema(laundromats).omit({
   id: true,
 });
@@ -1121,6 +1196,24 @@ export type WdfSubscriptionUsage = typeof wdfSubscriptionUsage.$inferSelect;
 // Machine Assets - Track all laundromat equipment
 export type InsertMachineAsset = z.infer<typeof insertMachineAssetSchema>;
 export type MachineAsset = typeof machineAssets.$inferSelect;
+
+// Equipment maintenance logs
+export const insertEquipmentMaintenanceLogSchema = createInsertSchema(equipmentMaintenanceLogs).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertEquipmentMaintenanceLog = z.infer<typeof insertEquipmentMaintenanceLogSchema>;
+export type EquipmentMaintenanceLog = typeof equipmentMaintenanceLogs.$inferSelect;
+
+// Square integration
+export const insertSquareConnectionSchema = createInsertSchema(squareConnections).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertSquareConnection = z.infer<typeof insertSquareConnectionSchema>;
+export type SquareConnection = typeof squareConnections.$inferSelect;
+export type SquareDailyRevenue = typeof squareDailyRevenue.$inferSelect;
 
 // Telemetry Events - Real-time sensor data
 export type InsertMaintenancePlan = z.infer<typeof insertMaintenancePlanSchema>;
