@@ -278,7 +278,7 @@ export default function RouteMap({ laundromatId }: { laundromatId?: string }) {
                     </CardTitle>
                     {plan && (
                       <p className="text-xs text-muted-foreground">
-                        {route.stops.length} stops · {plan.miles} mi · <span className={plan.overCapacity ? "font-semibold text-red-400" : ""}>{plan.peakLbs} lb of {VAN_CAPACITY_LBS}</span>
+                        {route.stops.length} stops · {plan.miles} mi · <span className={plan.overCapacity ? "font-semibold text-red-600" : ""}>{plan.peakLbs} lb of {VAN_CAPACITY_LBS}</span>
                       </p>
                     )}
                   </CardHeader>

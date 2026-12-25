@@ -17,7 +17,7 @@ export interface MapStop extends Point {
   note: string;
 }
 
-export const ROUTE_COLORS = ["#e08a3c", "#38bdf8", "#34d399", "#c084fc", "#f472b6", "#facc15", "#f87171", "#a3e635"];
+export const ROUTE_COLORS = ["#17b3a6", "#f59e0b", "#60a5fa", "#c084fc", "#f472b6", "#84cc16", "#f87171", "#22d3ee"];
 export const VAN_CAPACITY_LBS = 450;
 export const SPEED_MPH = 24;
 /** Minutes at the door: homes take longer than a business loading dock. */

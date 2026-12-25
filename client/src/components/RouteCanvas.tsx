@@ -40,15 +40,8 @@ function loadGoogle(key: string): Promise<any> {
   return loading;
 }
 
-const DARK = [
-  { elementType: "geometry", stylers: [{ color: "#1b1f24" }] },
-  { elementType: "labels.text.fill", stylers: [{ color: "#9aa4b1" }] },
-  { elementType: "labels.text.stroke", stylers: [{ color: "#1b1f24" }] },
-  { featureType: "road", elementType: "geometry", stylers: [{ color: "#333a43" }] },
-  { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#4a5563" }] },
-  { featureType: "water", elementType: "geometry", stylers: [{ color: "#0e1726" }] },
-  { featureType: "poi", stylers: [{ visibility: "off" }] },
-];
+// Shop names and parks would crowd the stops.
+const QUIET = [{ featureType: "poi", stylers: [{ visibility: "off" }] }];
 
 export default function RouteCanvas(props: Props) {
   const [failed, setFailed] = useState(false);
@@ -70,7 +63,7 @@ function GoogleRoutes({ depot, storeName, routes, mapsKey, focus, onFail }: Prop
     loadGoogle(mapsKey)
       .then((maps) => {
         if (!live || !box.current) return;
-        map.current = new maps.Map(box.current, { center: depot, zoom: 12, styles: DARK, streetViewControl: false, mapTypeControl: false, fullscreenControl: true });
+        map.current = new maps.Map(box.current, { center: depot, zoom: 12, styles: QUIET, streetViewControl: false, mapTypeControl: false, fullscreenControl: true });
         setReady(true);
       })
       .catch(() => live && onFail());
@@ -144,7 +137,7 @@ function Sketch({ depot, storeName, routes, focus, failed }: Props & { failed: b
   const [hx, hy] = at(depot);
 
   return (
-    <div className="overflow-hidden rounded-lg border bg-card">
+    <div className="overflow-hidden rounded-lg border bg-white">
       <svg viewBox="0 0 1000 680" className="max-h-[70vh] w-full" role="img" aria-label="Sketch of today's routes" data-testid="route-sketch">
         {routes.map((r) => (
           <g key={r.id} opacity={!focus || focus === r.id ? 1 : 0.3}>
@@ -163,8 +156,8 @@ function Sketch({ depot, storeName, routes, focus, failed }: Props & { failed: b
             })}
           </g>
         ))}
-        <circle cx={hx} cy={hy} r={20} fill="#fff" />
-        <text x={hx} y={hy + 8} textAnchor="middle" fontSize={24} fill="#000">
+        <circle cx={hx} cy={hy} r={20} fill="#1d3f63" />
+        <text x={hx} y={hy + 8} textAnchor="middle" fontSize={24} fill="#fff">
           ★
         </text>
         <text x={hx} y={hy + 42} textAnchor="middle" fontSize={18} fill="currentColor">
