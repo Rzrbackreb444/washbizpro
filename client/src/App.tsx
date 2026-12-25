@@ -28,6 +28,7 @@ import PricingIntelligencePage from "@/pages/pricing-intelligence";
 import MyOrderPage from "@/pages/my-order";
 import BagsClaimsPage from "@/pages/bags-claims";
 import StorePlannerPage from "@/pages/store-planner";
+import ContentStudioPage from "@/pages/content-studio";
 import OperationsHubPage from "@/pages/operations-hub";
 import KioskPage from "@/pages/kiosk";
 import AdStudioPage from "@/pages/ad-studio";
@@ -35,14 +36,12 @@ import DashboardPage from "@/pages/dashboard";
 import DealSimulatorPage from "@/pages/deal-simulator";
 import { ErrorBoundary } from "@/components/premium/ErrorBoundary";
 import { OfflineIndicator } from "@/components/premium/OfflineIndicator";
-import IndustrialTheme from "@/components/industrial/IndustrialTheme";
 
 export default function App() {
   return (
     <HelmetProvider>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
-          <IndustrialTheme />
           <OfflineIndicator />
           <ErrorBoundary variant="page">
           <Switch>
@@ -78,6 +77,11 @@ export default function App() {
             <Route path="/ad-studio">
               <RequireAuth>
                 <AdStudioPage />
+              </RequireAuth>
+            </Route>
+            <Route path="/content">
+              <RequireAuth>
+                <ContentStudioPage />
               </RequireAuth>
             </Route>
             <Route path="/store-planner">

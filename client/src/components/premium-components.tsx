@@ -9,12 +9,12 @@ import { cn } from "@/lib/utils";
 
 // Enterprise Design Tokens
 export const ENTERPRISE_COLORS = {
-  navy: "#14171b",
-  navyLight: "#0b0c0e",
+  navy: "#1d3f63",
+  navyLight: "#0f172a",
   navyDark: "#050a14",
-  gold: "#B87333",
+  gold: "#17b3a6",
   goldLight: "#2bc0b2",
-  goldDark: "#9a5f2a",
+  goldDark: "#0e8f84",
   cyan: "#22D3EE",
   orange: "#F97316",
   surface: "#1a1f2e",
@@ -42,14 +42,14 @@ export function FuturisticCard({
   };
 
   const borderStyles = {
-    gold: "border-accent/30 hover:border-accent/50",
+    gold: "border-[#17b3a6]/30 hover:border-[#17b3a6]/50",
     cyan: "border-cyan-500/30 hover:border-cyan-500/50",
     orange: "border-orange-500/30 hover:border-orange-500/50"
   };
 
   return (
     <div className={cn(
-      "relative rounded-xl bg-gradient-to-br from-secondary to-secondary border transition-all duration-300",
+      "relative rounded-xl bg-gradient-to-br from-[#1a1f2e] to-[#0f1420] border transition-all duration-300",
       glowStyles[glowColor],
       borderStyles[glowColor],
       animated && "animate-pulse-subtle",
@@ -96,7 +96,7 @@ export function HUDStat({
   };
 
   const glowTextColors = {
-    gold: "text-accent",
+    gold: "text-[#17b3a6]",
     cyan: "text-cyan-400",
     orange: "text-orange-400"
   };
@@ -105,7 +105,7 @@ export function HUDStat({
     <div className="relative p-4" data-testid={`hud-stat-${label.toLowerCase().replace(/\s+/g, '-')}`}>
       <div className="flex items-start gap-3">
         <div className={cn(
-          "rounded-lg bg-gradient-to-br from-secondary to-secondary flex items-center justify-center border border-white/10",
+          "rounded-lg bg-gradient-to-br from-[#1d3f63] to-[#1a2a4a] flex items-center justify-center border border-white/10",
           sizes[size].icon
         )}>
           {icon}
@@ -126,7 +126,7 @@ export function HUDStat({
           {trend !== undefined && (
             <div className={cn(
               "flex items-center gap-1 mt-1 text-xs font-medium",
-              trend >= 0 ? "text-accent" : "text-red-400"
+              trend >= 0 ? "text-[#17b3a6]" : "text-red-400"
             )}>
               <TrendingUp className={cn("w-3 h-3", trend < 0 && "rotate-180")} />
               {trend >= 0 ? "+" : ""}{trend}%
@@ -159,12 +159,12 @@ export function EnterpriseDashboardHeader({
   actions
 }: EnterpriseDashboardHeaderProps) {
   return (
-    <div className="border-b border-white/10 bg-gradient-to-r from-[#0a0f1a] via-secondary to-[#0a0f1a]" data-testid="enterprise-header">
+    <div className="border-b border-white/10 bg-gradient-to-r from-[#0a0f1a] via-[#0f172a] to-[#0a0f1a]" data-testid="enterprise-header">
       <div className="max-w-[1800px] mx-auto px-6 py-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             {logo && (
-              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-accent to-[#8B7355] flex items-center justify-center shadow-lg shadow-accent/20">
+              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#17b3a6] to-[#8B7355] flex items-center justify-center shadow-lg shadow-[#17b3a6]/20">
                 {logo}
               </div>
             )}
@@ -175,7 +175,7 @@ export function EnterpriseDashboardHeader({
                   <Badge 
                     key={i}
                     className={cn(
-                      badge.variant === "gold" && "bg-accent/20 text-accent border-accent/30",
+                      badge.variant === "gold" && "bg-[#17b3a6]/20 text-[#17b3a6] border-[#17b3a6]/30",
                       badge.variant === "cyan" && "bg-cyan-500/20 text-cyan-400 border-cyan-500/30",
                       badge.variant === "security" && "bg-green-500/10 text-green-400 border-green-500/20"
                     )}
@@ -188,7 +188,7 @@ export function EnterpriseDashboardHeader({
                 {subtitle && <span className="text-gray-400">{subtitle}</span>}
                 {isLive && (
                   <>
-                    <span className="text-muted-foreground">|</span>
+                    <span className="text-gray-700">|</span>
                     <div className="flex items-center gap-1.5">
                       <span className="relative flex h-2 w-2">
                         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
@@ -199,7 +199,7 @@ export function EnterpriseDashboardHeader({
                   </>
                 )}
                 {lastUpdate && (
-                  <span className="text-muted-foreground text-xs">
+                  <span className="text-gray-500 text-xs">
                     Updated: {lastUpdate.toLocaleTimeString()}
                   </span>
                 )}
@@ -267,11 +267,11 @@ export function EnterpriseSection({
   className
 }: EnterpriseSectionProps) {
   return (
-    <div className={cn("rounded-xl bg-gradient-to-br from-secondary to-secondary border border-white/5 overflow-hidden", className)} data-testid="enterprise-section">
-      <div className="flex items-center justify-between px-5 py-4 border-b border-white/5 bg-secondary/50">
+    <div className={cn("rounded-xl bg-gradient-to-br from-[#1a1f2e] to-[#0f1420] border border-white/5 overflow-hidden", className)} data-testid="enterprise-section">
+      <div className="flex items-center justify-between px-5 py-4 border-b border-white/5 bg-[#0f1420]/50">
         <div className="flex items-center gap-3">
           {icon && (
-            <div className="w-8 h-8 rounded-lg bg-secondary flex items-center justify-center border border-white/10">
+            <div className="w-8 h-8 rounded-lg bg-[#1d3f63] flex items-center justify-center border border-white/10">
               {icon}
             </div>
           )}
@@ -279,12 +279,12 @@ export function EnterpriseSection({
             <div className="flex items-center gap-2">
               <h3 className="font-semibold text-white">{title}</h3>
               {badge && (
-                <Badge className="bg-accent/20 text-accent border-accent/30 text-[10px]">
+                <Badge className="bg-[#17b3a6]/20 text-[#17b3a6] border-[#17b3a6]/30 text-[10px]">
                   {badge}
                 </Badge>
               )}
             </div>
-            {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
+            {subtitle && <p className="text-xs text-gray-500">{subtitle}</p>}
           </div>
         </div>
         {actions}
@@ -322,7 +322,7 @@ export function ProgressRing({
   };
   
   const colors = {
-    gold: "#B87333",
+    gold: "#17b3a6",
     cyan: "#22D3EE",
     orange: "#F97316"
   };
@@ -378,7 +378,7 @@ export function LiveIndicator({ status, label, pulseIntensity = "normal" }: Live
   const statusStyles = {
     online: { color: "bg-green-500", glow: "shadow-green-500/50", text: "text-green-400" },
     offline: { color: "bg-red-500", glow: "shadow-red-500/50", text: "text-red-400" },
-    warning: { color: "bg-accent", glow: "shadow-accent/50", text: "text-accent" },
+    warning: { color: "bg-[#17b3a6]", glow: "shadow-[#17b3a6]/50", text: "text-[#17b3a6]" },
     processing: { color: "bg-cyan-500", glow: "shadow-cyan-500/50", text: "text-cyan-400" }
   };
 
@@ -417,7 +417,7 @@ export function LiveIndicator({ status, label, pulseIntensity = "normal" }: Live
 export function ScanLine({ color = "cyan" }: { color?: "cyan" | "gold" | "orange" }) {
   const colors = {
     cyan: "from-transparent via-cyan-400/30 to-transparent",
-    gold: "from-transparent via-accent/30 to-transparent",
+    gold: "from-transparent via-[#17b3a6]/30 to-transparent",
     orange: "from-transparent via-orange-500/30 to-transparent"
   };
   
@@ -469,7 +469,7 @@ export function GlowOrb({
 }) {
   const sizes = { sm: "w-16 h-16", md: "w-24 h-24", lg: "w-32 h-32" };
   const colors = {
-    gold: "from-accent/40 via-accent/20 to-transparent shadow-accent/30",
+    gold: "from-[#17b3a6]/40 via-[#17b3a6]/20 to-transparent shadow-[#17b3a6]/30",
     cyan: "from-cyan-400/40 via-cyan-400/20 to-transparent shadow-cyan-400/30",
     orange: "from-orange-500/40 via-orange-500/20 to-transparent shadow-orange-500/30"
   };
@@ -503,7 +503,7 @@ export function FuturisticPageWrapper({
   className
 }: FuturisticPageWrapperProps) {
   return (
-    <div className={cn("relative min-h-screen bg-gradient-to-br from-[#050a14] via-[#0a1020] to-secondary", className)}>
+    <div className={cn("relative min-h-screen bg-gradient-to-br from-[#050a14] via-[#0a1020] to-[#0f172a]", className)}>
       {showHexGrid && <HexGrid opacity={0.03} />}
       {showScanLine && <ScanLine color="gold" />}
       {showGlowOrbs && (
@@ -544,7 +544,7 @@ export function DataPanel({
   className
 }: DataPanelProps) {
   const borderColors = {
-    gold: "border-accent/30",
+    gold: "border-[#17b3a6]/30",
     cyan: "border-cyan-500/30",
     orange: "border-orange-500/30"
   };
@@ -557,7 +557,7 @@ export function DataPanel({
 
   return (
     <div className={cn(
-      "rounded-xl border bg-gradient-to-br from-secondary/90 to-secondary/90 backdrop-blur-sm overflow-hidden",
+      "rounded-xl border bg-gradient-to-br from-[#1a1f2e]/90 to-[#0f1420]/90 backdrop-blur-sm overflow-hidden",
       borderColors[glowColor],
       glowStyles[glowColor],
       className
@@ -565,7 +565,7 @@ export function DataPanel({
       <div className="flex items-center justify-between px-5 py-4 border-b border-white/5">
         <div className="flex items-center gap-3">
           {icon && (
-            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-secondary to-secondary flex items-center justify-center border border-white/10">
+            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-[#1d3f63] to-[#1a2a4a] flex items-center justify-center border border-white/10">
               {icon}
             </div>
           )}
@@ -574,7 +574,7 @@ export function DataPanel({
               {title}
               {live && <LiveIndicator status="online" />}
             </h3>
-            {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
+            {subtitle && <p className="text-xs text-gray-500">{subtitle}</p>}
           </div>
         </div>
       </div>
@@ -638,9 +638,9 @@ interface TechLabelProps {
 
 export function TechLabel({ children, variant = "default", animated = false }: TechLabelProps) {
   const variants = {
-    default: "bg-secondary text-gray-300 border-white/10",
+    default: "bg-[#1d3f63] text-gray-300 border-white/10",
     success: "bg-green-500/10 text-green-400 border-green-500/30",
-    warning: "bg-accent/10 text-accent border-accent/30",
+    warning: "bg-[#17b3a6]/10 text-[#17b3a6] border-[#17b3a6]/30",
     critical: "bg-red-500/10 text-red-400 border-red-500/30",
     info: "bg-cyan-500/10 text-cyan-400 border-cyan-500/30"
   };
@@ -672,7 +672,7 @@ export function MiniGauge({ value, max = 100, color = "gold", size = 32 }: MiniG
   const offset = circumference - (percentage / 100) * circumference;
 
   const colors = {
-    gold: "#B87333",
+    gold: "#17b3a6",
     cyan: "#22D3EE",
     orange: "#F97316",
     green: "#22C55E"
@@ -726,22 +726,22 @@ export function PremiumCard({
       className={cn(
         "bg-card border shadow-sm overflow-hidden transition-all duration-200 relative group",
         locked && "opacity-75",
-        onClick && "cursor-pointer hover:shadow-md hover:border-accent/30",
+        onClick && "cursor-pointer hover:shadow-md hover:border-[#17b3a6]/30",
         className
       )}
       onClick={onClick}
       data-testid="premium-card"
     >
-      {goldAccent && <div className="h-1 bg-accent" />}
+      {goldAccent && <div className="h-1 bg-[#17b3a6]" />}
       {locked && (
         <div className="absolute inset-0 bg-background/60 backdrop-blur-sm flex items-center justify-center z-10">
           <div className="text-center p-6">
-            <div className="w-12 h-12 rounded-full bg-secondary flex items-center justify-center mx-auto mb-3">
-              <Lock className="w-5 h-5 text-accent" />
+            <div className="w-12 h-12 rounded-full bg-[#1d3f63] flex items-center justify-center mx-auto mb-3">
+              <Lock className="w-5 h-5 text-[#17b3a6]" />
             </div>
             <p className="text-sm font-medium text-foreground mb-1">Premium Feature</p>
             <p className="text-xs text-muted-foreground mb-3">Upgrade to access</p>
-            <Button size="sm" className="bg-accent hover:bg-accent/90 text-foreground" asChild>
+            <Button size="sm" className="bg-[#17b3a6] hover:bg-[#0e8f84] text-[#1d3f63]" asChild>
               <Link href="/pricing">Upgrade Now</Link>
             </Button>
           </div>
@@ -751,9 +751,9 @@ export function PremiumCard({
         <Badge 
           className={cn(
             "absolute top-3 right-3 z-5",
-            tier === "enterprise" && "bg-accent text-foreground",
-            tier === "professional" && "bg-secondary text-accent border border-accent/40",
-            tier === "starter" && "bg-secondary text-white border border-accent/20",
+            tier === "enterprise" && "bg-[#17b3a6] text-[#1d3f63]",
+            tier === "professional" && "bg-[#1d3f63] text-[#17b3a6] border border-[#17b3a6]/40",
+            tier === "starter" && "bg-[#1d3f63] text-white border border-[#17b3a6]/20",
             tier === "free" && "bg-muted text-muted-foreground"
           )}
         >
@@ -787,11 +787,11 @@ export function PremiumStatCard({
 }: PremiumStatCardProps) {
   return (
     <Card className={cn("bg-card border shadow-sm overflow-hidden", className)} data-testid="stat-card">
-      <div className="h-1 bg-accent" />
+      <div className="h-1 bg-[#17b3a6]" />
       <CardContent className="p-6">
         <div className="flex items-start justify-between mb-4">
           {icon && (
-            <div className="h-12 w-12 rounded-lg bg-secondary flex items-center justify-center">
+            <div className="h-12 w-12 rounded-lg bg-[#1d3f63] flex items-center justify-center">
               {icon}
             </div>
           )}
@@ -800,7 +800,7 @@ export function PremiumStatCard({
               variant="outline" 
               className={cn(
                 "text-xs",
-                trend.value >= 0 ? "border-accent/40 text-accent" : "border-red-500/40 text-red-400"
+                trend.value >= 0 ? "border-[#17b3a6]/40 text-[#17b3a6]" : "border-red-500/40 text-red-600"
               )}
             >
               <TrendingUp className={cn("w-3 h-3 mr-1", trend.value < 0 && "rotate-180")} />
@@ -808,7 +808,7 @@ export function PremiumStatCard({
             </Badge>
           )}
         </div>
-        <div className={cn("text-3xl font-bold mb-1", goldValue ? "text-accent" : "text-foreground")}>
+        <div className={cn("text-3xl font-bold mb-1", goldValue ? "text-[#17b3a6]" : "text-foreground")}>
           {value}
         </div>
         <div className="text-sm font-medium text-foreground">{title}</div>
@@ -842,7 +842,7 @@ export function PremiumFeatureCard({
     <PremiumCard className={className} locked={locked}>
       <CardContent className="p-8">
         <div className="flex items-start gap-4 mb-6">
-          <div className="h-12 w-12 rounded-lg bg-secondary flex items-center justify-center flex-shrink-0">
+          <div className="h-12 w-12 rounded-lg bg-[#1d3f63] flex items-center justify-center flex-shrink-0">
             {icon}
           </div>
           <div>
@@ -854,14 +854,14 @@ export function PremiumFeatureCard({
           <ul className="space-y-2 mb-6">
             {features.map((feature, idx) => (
               <li key={idx} className="flex items-start gap-2 text-sm text-muted-foreground">
-                <Sparkles className="w-4 h-4 text-accent flex-shrink-0 mt-0.5" />
+                <Sparkles className="w-4 h-4 text-[#17b3a6] flex-shrink-0 mt-0.5" />
                 <span>{feature}</span>
               </li>
             ))}
           </ul>
         )}
         {cta && !locked && (
-          <Button className="w-full bg-secondary hover:bg-secondary text-white" asChild>
+          <Button className="w-full bg-[#1d3f63] hover:bg-[#1d3f63] text-white" asChild>
             <Link href={cta.href}>
               {cta.label}
               <ArrowUpRight className="w-4 h-4 ml-2" />
@@ -893,7 +893,7 @@ export function PremiumSectionHeader({
   return (
     <div className={cn(centered && "text-center", "mb-14", className)}>
       {badge && (
-        <Badge variant="outline" className="mb-4 border-accent/40 text-accent">
+        <Badge variant="outline" className="mb-4 border-[#17b3a6]/40 text-[#17b3a6]">
           {badgeIcon}
           {badge}
         </Badge>
@@ -927,9 +927,9 @@ export function PremiumDataRow({
 }: PremiumDataRowProps) {
   const colorClasses = {
     default: "text-foreground",
-    gold: "text-accent",
-    green: "text-green-400",
-    red: "text-red-400",
+    gold: "text-[#17b3a6]",
+    green: "text-green-600",
+    red: "text-red-600",
     muted: "text-muted-foreground"
   };
 
@@ -1017,7 +1017,7 @@ export function PremiumGradeDisplay({
     A: "bg-green-500 text-white",
     B: "bg-lime-500 text-white",
     C: "bg-amber-500 text-white",
-    "Needs Work": "bg-accent text-foreground"
+    "Needs Work": "bg-[#17b3a6] text-[#1d3f63]"
   };
 
   const sizes = {
@@ -1065,18 +1065,18 @@ export function PremiumCtaBanner({
   return (
     <section className={cn(
       "py-16",
-      variant === "navy" ? "bg-secondary" : "bg-gradient-to-r from-accent to-accent"
+      variant === "navy" ? "bg-[#1d3f63]" : "bg-gradient-to-r from-[#17b3a6] to-[#0e8f84]"
     )}>
       <div className="max-w-4xl mx-auto px-6 text-center">
         <h2 className={cn(
           "text-2xl md:text-3xl font-bold mb-3",
-          variant === "navy" ? "text-white" : "text-foreground"
+          variant === "navy" ? "text-white" : "text-[#1d3f63]"
         )}>
           {title}
         </h2>
         <p className={cn(
           "mb-6",
-          variant === "navy" ? "text-gray-300" : "text-foreground/80"
+          variant === "navy" ? "text-gray-300" : "text-[#1d3f63]/80"
         )}>
           {subtitle}
         </p>
@@ -1084,8 +1084,8 @@ export function PremiumCtaBanner({
           size="lg"
           className={cn(
             variant === "navy" 
-              ? "bg-accent hover:bg-accent/90 text-foreground" 
-              : "bg-secondary hover:bg-secondary text-white"
+              ? "bg-[#17b3a6] hover:bg-[#0e8f84] text-[#1d3f63]" 
+              : "bg-[#1d3f63] hover:bg-[#1d3f63] text-white"
           )}
           asChild
         >
@@ -1132,10 +1132,10 @@ export function SubscriptionGate({
 
   return (
     <Card className="bg-card border shadow-sm overflow-hidden">
-      <div className="h-1 bg-accent" />
+      <div className="h-1 bg-[#17b3a6]" />
       <CardContent className="p-8 text-center">
-        <div className="w-16 h-16 rounded-full bg-secondary flex items-center justify-center mx-auto mb-4">
-          <Lock className="w-8 h-8 text-accent" />
+        <div className="w-16 h-16 rounded-full bg-[#1d3f63] flex items-center justify-center mx-auto mb-4">
+          <Lock className="w-8 h-8 text-[#17b3a6]" />
         </div>
         <h3 className="text-xl font-bold text-foreground mb-2">
           {requiredTier.charAt(0).toUpperCase() + requiredTier.slice(1)} Feature
@@ -1143,7 +1143,7 @@ export function SubscriptionGate({
         <p className="text-muted-foreground mb-6">
           Upgrade to {requiredTier} to unlock this premium feature and get the most out of WashBizPro.
         </p>
-        <Button className="bg-accent hover:bg-accent/90 text-foreground" asChild>
+        <Button className="bg-[#17b3a6] hover:bg-[#0e8f84] text-[#1d3f63]" asChild>
           <Link href="/pricing">
             <Crown className="w-4 h-4 mr-2" />
             Upgrade Now
@@ -1193,7 +1193,7 @@ export function PremiumDashboardHeader({
           <div className="flex items-center gap-3">
             <h1 className="text-2xl md:text-3xl font-bold text-foreground">{title}</h1>
             {badge && (
-              <Badge className="bg-accent text-foreground">
+              <Badge className="bg-[#17b3a6] text-[#1d3f63]">
                 <Crown className="w-3 h-3 mr-1" />
                 {badge}
               </Badge>
@@ -1204,7 +1204,7 @@ export function PremiumDashboardHeader({
       </div>
       <div className="flex items-center gap-3">
         {isLive && (
-          <Badge variant="outline" className="border-green-500/40 text-green-400 animate-pulse" data-testid="status-live">
+          <Badge variant="outline" className="border-green-500/40 text-green-600 animate-pulse" data-testid="status-live">
             <div className="w-2 h-2 rounded-full bg-green-500 mr-2" />
             Live
           </Badge>
@@ -1254,11 +1254,11 @@ export function PremiumKPI({
 
   return (
     <div className="flex items-center gap-4" data-testid={`kpi-${label.toLowerCase().replace(/\s+/g, '-')}`}>
-      <div className={cn("rounded-lg bg-secondary flex items-center justify-center flex-shrink-0", sizes[size].icon)}>
+      <div className={cn("rounded-lg bg-[#1d3f63] flex items-center justify-center flex-shrink-0", sizes[size].icon)}>
         {icon}
       </div>
       <div>
-        <div className={cn("font-bold text-accent", sizes[size].value)}>
+        <div className={cn("font-bold text-[#17b3a6]", sizes[size].value)}>
           {formatValue(value)}
         </div>
         <div className="flex items-center gap-2">
@@ -1266,7 +1266,7 @@ export function PremiumKPI({
           {change !== undefined && (
             <Badge variant="outline" className={cn(
               "text-xs",
-              change >= 0 ? "border-accent/40 text-accent" : "border-red-500/40 text-red-400"
+              change >= 0 ? "border-[#17b3a6]/40 text-[#17b3a6]" : "border-red-500/40 text-red-600"
             )}>
               <TrendingUp className={cn("w-3 h-3 mr-1", change < 0 && "rotate-180")} />
               {change >= 0 ? "+" : ""}{change}%
@@ -1298,8 +1298,8 @@ export function PremiumAlertCard({
 }: PremiumAlertCardProps) {
   const styles = {
     critical: { bg: "bg-red-500/10 border-red-500/30", icon: "text-red-500", badge: "bg-red-500" },
-    warning: { bg: "bg-accent/10 border-accent/30", icon: "text-accent", badge: "bg-accent" },
-    info: { bg: "bg-secondary/10 border-border/30", icon: "text-foreground", badge: "bg-secondary" },
+    warning: { bg: "bg-[#17b3a6]/10 border-[#17b3a6]/30", icon: "text-[#17b3a6]", badge: "bg-[#17b3a6]" },
+    info: { bg: "bg-[#1d3f63]/10 border-[#1d3f63]/30", icon: "text-[#1d3f63]", badge: "bg-[#1d3f63]" },
     success: { bg: "bg-[#22C55E]/10 border-[#22C55E]/30", icon: "text-[#22C55E]", badge: "bg-[#22C55E]" }
   };
 
@@ -1341,10 +1341,10 @@ export function PremiumStatusIndicator({
   showPulse = true
 }: PremiumStatusIndicatorProps) {
   const styles = {
-    online: { color: "bg-green-500", text: "text-green-400", label: "Online" },
-    offline: { color: "bg-red-500", text: "text-red-400", label: "Offline" },
-    warning: { color: "bg-amber-500", text: "text-amber-400", label: "Warning" },
-    maintenance: { color: "bg-blue-500", text: "text-blue-400", label: "Maintenance" }
+    online: { color: "bg-green-500", text: "text-green-600", label: "Online" },
+    offline: { color: "bg-red-500", text: "text-red-600", label: "Offline" },
+    warning: { color: "bg-amber-500", text: "text-amber-600", label: "Warning" },
+    maintenance: { color: "bg-blue-500", text: "text-blue-600", label: "Maintenance" }
   };
 
   return (
@@ -1368,10 +1368,10 @@ interface DemoBannerProps {
 
 export function DemoBanner({ companyName = "Enterprise", onRequestAccess }: DemoBannerProps) {
   return (
-    <div className="bg-gradient-to-r from-secondary to-secondary text-white px-4 py-3" data-testid="demo-banner">
+    <div className="bg-gradient-to-r from-[#1d3f63] to-[#1d3f63] text-white px-4 py-3" data-testid="demo-banner">
       <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
         <div className="flex items-center gap-3">
-          <Badge className="bg-accent text-foreground">
+          <Badge className="bg-[#17b3a6] text-[#1d3f63]">
             <Sparkles className="w-3 h-3 mr-1" />
             Demo Mode
           </Badge>
@@ -1382,7 +1382,7 @@ export function DemoBanner({ companyName = "Enterprise", onRequestAccess }: Demo
         {onRequestAccess && (
           <Button 
             size="sm" 
-            className="bg-accent hover:bg-accent/90 text-foreground"
+            className="bg-[#17b3a6] hover:bg-[#0e8f84] text-[#1d3f63]"
             onClick={onRequestAccess}
           >
             <Crown className="w-4 h-4 mr-1" />
@@ -1436,7 +1436,7 @@ export function PremiumTableRow({ data, onClick, className }: PremiumTableRowPro
       data-testid="table-row"
     >
       {data.map((item, idx) => (
-        <div key={idx} className={cn("text-sm", item.highlight ? "font-semibold text-accent" : "text-foreground")}>
+        <div key={idx} className={cn("text-sm", item.highlight ? "font-semibold text-[#17b3a6]" : "text-foreground")}>
           {item.value}
         </div>
       ))}
@@ -1466,19 +1466,19 @@ export function PremiumMetricCard({
   className
 }: PremiumMetricCardProps) {
   const statusColors = {
-    positive: "text-green-400",
-    negative: "text-red-400",
-    neutral: "text-accent"
+    positive: "text-green-600",
+    negative: "text-red-600",
+    neutral: "text-[#17b3a6]"
   };
 
   return (
     <Card className={cn("bg-card border shadow-sm overflow-hidden", className)} data-testid={`metric-${title.toLowerCase().replace(/\s+/g, '-')}`}>
-      <div className="h-1 bg-accent" />
+      <div className="h-1 bg-[#17b3a6]" />
       <CardContent className="p-5">
         <div className="flex items-start justify-between mb-3">
           <span className="text-sm font-medium text-muted-foreground">{title}</span>
           {icon && (
-            <div className="h-9 w-9 rounded-lg bg-secondary flex items-center justify-center">
+            <div className="h-9 w-9 rounded-lg bg-[#1d3f63] flex items-center justify-center">
               {icon}
             </div>
           )}
@@ -1489,8 +1489,8 @@ export function PremiumMetricCard({
         {subtitle && <div className="text-xs text-muted-foreground mt-1">{subtitle}</div>}
         {trend && (
           <div className="flex items-center gap-1 mt-2">
-            <TrendingUp className={cn("w-3 h-3", trend.value >= 0 ? "text-green-400" : "text-red-400 rotate-180")} />
-            <span className={cn("text-xs font-medium", trend.value >= 0 ? "text-green-400" : "text-red-400")}>
+            <TrendingUp className={cn("w-3 h-3", trend.value >= 0 ? "text-green-600" : "text-red-600 rotate-180")} />
+            <span className={cn("text-xs font-medium", trend.value >= 0 ? "text-green-600" : "text-red-600")}>
               {trend.value >= 0 ? "+" : ""}{trend.value}%
             </span>
             <span className="text-xs text-muted-foreground">{trend.period}</span>
@@ -1523,8 +1523,8 @@ export function PremiumProgressBar({
   
   const heights = { sm: "h-1.5", md: "h-2", lg: "h-3" };
   const colors = {
-    default: "bg-secondary",
-    gold: "bg-accent",
+    default: "bg-[#1d3f63]",
+    gold: "bg-[#17b3a6]",
     success: "bg-green-500",
     warning: "bg-amber-500",
     danger: "bg-red-500"
@@ -1627,10 +1627,10 @@ export function PremiumButton({
   };
 
   const variantStyles = {
-    "gold-solid": "bg-gradient-to-r from-accent to-accent text-foreground font-bold border-2 border-accent hover:from-accent hover:to-accent shadow-lg shadow-accent/30 hover:shadow-accent/50",
-    "gold-outline": "bg-transparent text-accent font-semibold border-2 border-accent hover:bg-accent/10 hover:shadow-lg hover:shadow-accent/20",
-    "navy-gold-border": "bg-gradient-to-r from-secondary to-secondary text-accent font-semibold border-2 border-accent hover:border-accent hover:text-accent shadow-lg shadow-accent/20 hover:shadow-accent/40",
-    "gradient": "bg-gradient-to-r from-accent via-accent to-accent text-foreground font-bold border-0 hover:from-accent hover:via-accent hover:to-accent shadow-xl shadow-accent/40 animate-shimmer bg-[length:200%_100%]"
+    "gold-solid": "bg-gradient-to-r from-[#17b3a6] to-[#2bc0b2] text-[#1d3f63] font-bold border-2 border-[#17b3a6] hover:from-[#2bc0b2] hover:to-[#5fd0c5] shadow-lg shadow-[#17b3a6]/30 hover:shadow-[#17b3a6]/50",
+    "gold-outline": "bg-transparent text-[#17b3a6] font-semibold border-2 border-[#17b3a6] hover:bg-[#17b3a6]/10 hover:shadow-lg hover:shadow-[#17b3a6]/20",
+    "navy-gold-border": "bg-gradient-to-r from-[#1d3f63] to-[#1d3f63] text-[#17b3a6] font-semibold border-2 border-[#17b3a6] hover:border-[#2bc0b2] hover:text-[#2bc0b2] shadow-lg shadow-[#17b3a6]/20 hover:shadow-[#17b3a6]/40",
+    "gradient": "bg-gradient-to-r from-[#17b3a6] via-[#2bc0b2] to-[#17b3a6] text-[#1d3f63] font-bold border-0 hover:from-[#2bc0b2] hover:via-[#5fd0c5] hover:to-[#2bc0b2] shadow-xl shadow-[#17b3a6]/40 animate-shimmer bg-[length:200%_100%]"
   };
 
   return (
@@ -1670,13 +1670,13 @@ export function ArtDecoDivider({
   className 
 }: ArtDecoDividerProps) {
   const colorStyles = {
-    gold: "border-accent",
+    gold: "border-[#17b3a6]",
     white: "border-white/20",
     cyan: "border-cyan-400/50"
   };
 
   const bgColors = {
-    gold: "bg-accent",
+    gold: "bg-[#17b3a6]",
     white: "bg-white/20",
     cyan: "bg-cyan-400/50"
   };
@@ -1756,7 +1756,7 @@ export function GlassmorphismCard({
   };
 
   const borderGlowStyles = {
-    gold: "border-accent/30 shadow-[0_0_20px_rgba(23,179,166,0.1)]",
+    gold: "border-[#17b3a6]/30 shadow-[0_0_20px_rgba(23,179,166,0.1)]",
     cyan: "border-cyan-400/30 shadow-[0_0_20px_rgba(34,211,238,0.1)]",
     white: "border-white/20 shadow-[0_0_20px_rgba(255,255,255,0.05)]"
   };
@@ -1804,14 +1804,14 @@ export function GoldBorderCard({
   return (
     <div 
       className={cn(
-        "rounded-xl bg-gradient-to-br from-accent via-accent to-accent",
+        "rounded-xl bg-gradient-to-br from-[#17b3a6] via-[#2bc0b2] to-[#0e8f84]",
         borderWidth[variant],
         animated && "animate-gradient-rotate bg-[length:200%_200%]"
       )}
       data-testid="gold-border-card"
     >
       <div className={cn(
-        "rounded-[10px] bg-gradient-to-br from-secondary to-secondary h-full",
+        "rounded-[10px] bg-gradient-to-br from-[#1d3f63] to-[#1d3f63] h-full",
         className
       )}>
         {children}
@@ -1847,9 +1847,9 @@ export function PremiumBadge({
   };
 
   const variantStyles = {
-    gold: "bg-gradient-to-r from-accent to-accent text-foreground font-bold",
-    "gold-outline": "bg-transparent border-2 border-accent text-accent font-semibold",
-    elite: "bg-gradient-to-r from-accent via-accent to-accent text-foreground font-bold shadow-lg shadow-accent/40",
+    gold: "bg-gradient-to-r from-[#17b3a6] to-[#2bc0b2] text-[#1d3f63] font-bold",
+    "gold-outline": "bg-transparent border-2 border-[#17b3a6] text-[#17b3a6] font-semibold",
+    elite: "bg-gradient-to-r from-[#17b3a6] via-[#5fd0c5] to-[#17b3a6] text-[#1d3f63] font-bold shadow-lg shadow-[#17b3a6]/40",
     live: "bg-red-500/90 text-white font-bold animate-pulse",
     new: "bg-gradient-to-r from-cyan-400 to-blue-500 text-white font-bold"
   };
@@ -1915,7 +1915,7 @@ export function PremiumStatCardV2({
   className
 }: PremiumStatCardV2Props) {
   const accentStyles = {
-    gold: "border-t-accent text-accent",
+    gold: "border-t-[#17b3a6] text-[#17b3a6]",
     cyan: "border-t-cyan-400 text-cyan-400",
     green: "border-t-green-400 text-green-400"
   };

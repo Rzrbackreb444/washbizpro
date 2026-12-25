@@ -1,4 +1,5 @@
 /** Owner-built page blocks, search listing, sign-up prompt and the store chat. Pure functions. */
+import { SECTIONS, type SectionId } from "./site";
 
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
@@ -17,6 +18,7 @@ export const BLOCK_TYPES = [
   { type: "features", label: "Feature cards" },
   { type: "testimonials", label: "Customer quotes" },
   { type: "gallery", label: "Photo gallery" },
+  { type: "image", label: "Picture" },
   { type: "cta", label: "Call to action" },
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number]["type"];
@@ -29,8 +31,23 @@ export interface PageBlock {
   /** Feature cards or quotes. For a quote, title is the customer's name. */
   items: Array<{ title: string; body: string }>;
   images: string[];
+  /** One alt text per picture, in the same order. */
+  imageAlts: string[];
+  /** Where it sits: "" with your other blocks, "top" above everything, or after a page section. */
+  place: "" | "top" | SectionId;
+  /** For a picture block: full width, or beside the text. */
+  layout: "wide" | "left" | "right";
   buttonText: string;
   buttonUrl: string;
+}
+
+/** Keeps each alt text with its picture when a bad address is dropped. */
+function pictures(b: any): { images: string[]; imageAlts: string[] } {
+  const kept = (Array.isArray(b.images) ? b.images : [])
+    .map((src: unknown, at: number) => ({ src: safeImageUrl(src as string), alt: text(Array.isArray(b.imageAlts) ? b.imageAlts[at] : "", 160) }))
+    .filter((p: { src: string }) => p.src)
+    .slice(0, 8);
+  return { images: kept.map((p: { src: string }) => p.src), imageAlts: kept.map((p: { alt: string }) => p.alt) };
 }
 
 export function cleanBlocks(v: unknown): PageBlock[] {
@@ -45,7 +62,9 @@ export function cleanBlocks(v: unknown): PageBlock[] {
       title: text(b.title, 90),
       body: text(b.body, 1500),
       items: (Array.isArray(b.items) ? b.items : []).slice(0, 8).map((i: any) => ({ title: text(i?.title, 80), body: text(i?.body, 400) })),
-      images: (Array.isArray(b.images) ? b.images : []).map(safeImageUrl).filter(Boolean).slice(0, 8),
+      ...pictures(b),
+      place: b.place === "top" || SECTIONS.some((x) => x.id === b.place) ? b.place : "",
+      layout: b.layout === "left" || b.layout === "right" ? b.layout : "wide",
       buttonText: text(b.buttonText, 40),
       buttonUrl: safeUrl(b.buttonUrl),
     }));
@@ -54,7 +73,7 @@ export function cleanBlocks(v: unknown): PageBlock[] {
 /** A new block starts empty: no sample claims or sample reviews to publish by accident. */
 export function newBlock(type: BlockType, id: string): PageBlock {
   const items = type === "features" || type === "testimonials" ? [{ title: "", body: "" }] : [];
-  return { id, type, title: "", body: "", items, images: [], buttonText: "", buttonUrl: "" };
+  return { id, type, title: "", body: "", items, images: [], imageAlts: [], place: "", layout: "wide", buttonText: "", buttonUrl: "" };
 }
 
 export interface SeoSettings {

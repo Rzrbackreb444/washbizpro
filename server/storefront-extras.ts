@@ -36,7 +36,7 @@ export interface ExtrasDeps {
   changeMessages(storeId: string, change: (list: ChatMessage[]) => ChatMessage[]): Promise<boolean>;
 }
 
-const MAX_IMAGES = 40;
+const MAX_IMAGES = 250;
 const MAX_IMAGE_BYTES = 400_000;
 
 /** Check the first bytes, so a file is what it says it is. SVG is never accepted. */
