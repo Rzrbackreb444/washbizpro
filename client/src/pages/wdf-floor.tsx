@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Helmet } from "react-helmet-async";
 import AppHeader from "@/components/AppHeader";
@@ -44,7 +44,7 @@ export default function WdfFloorPage() {
   const [printTag, setPrintTag] = useState<any>(null);
 
   // WebSerial USB Scale State
-  const [grossWeight, setGrossWeight] = useState("18.40");
+  const [grossWeight, setGrossWeight] = useState("");
   const [tareWeight, setTareWeight] = useState("0.45");
   const [serialConnected, setSerialConnected] = useState(false);
 
@@ -127,6 +127,14 @@ export default function WdfFloorPage() {
     setPayrollRes(await res.json());
   };
 
+  const scaleReader = useRef<any>(null);
+  useEffect(
+    () => () => {
+      scaleReader.current?.cancel().catch(() => {});
+    },
+    []
+  );
+
   async function connectWebSerialScale() {
     const nav = navigator as any;
     if (!nav.serial) {
@@ -141,19 +149,34 @@ export default function WdfFloorPage() {
       const port = await nav.serial.requestPort();
       await port.open({ baudRate: 9600 });
       setSerialConnected(true);
-      toast({
-        title: "Certified USB Scale Connected",
-        description: "Listening on 9600 baud for live scale weight stream.",
-      });
+      toast({ title: "USB scale connected", description: "Reading live weight at 9600 baud." });
+      // Keep reading until the scale is unplugged or the page is closed.
+      // Frames can arrive split, so only complete lines are parsed.
       const reader = port.readable?.getReader();
-      if (reader) {
-        const { value } = await reader.read();
-        if (value) {
-          const text = new TextDecoder().decode(value);
-          const match = text.match(/(\d+(?:\.\d+)?)/);
-          if (match) setGrossWeight(match[1]);
+      if (!reader) return;
+      scaleReader.current = reader;
+      const decoder = new TextDecoder();
+      let pending = "";
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          pending += decoder.decode(value, { stream: true });
+          const lines = pending.split(/[\r\n]+/);
+          pending = (lines.pop() || "").slice(-200);
+          for (const line of lines.reverse()) {
+            const match = line.match(/(\d+(?:\.\d+)?)/);
+            if (match) {
+              setGrossWeight(match[1]);
+              break;
+            }
+          }
         }
+      } finally {
         reader.releaseLock();
+        scaleReader.current = null;
+        await port.close().catch(() => {});
+        setSerialConnected(false);
       }
     } catch (e: any) {
       toast({

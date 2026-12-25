@@ -62,6 +62,18 @@ interface PromoRule {
   active?: boolean;
 }
 
+interface MembershipPlanForm {
+  id: string;
+  name: string;
+  monthlyPrice: number;
+  includedPounds?: number | null;
+  includedCredit?: number | null;
+  memberDiscountPercent: number;
+  rollover: boolean;
+  rolloverCapPounds?: number | null;
+  active?: boolean;
+}
+
 function parseErrorBody(e: any): any | null {
   const msg = String(e?.message || "");
   const start = msg.indexOf("{");
@@ -424,6 +436,7 @@ export default function SettingsPage() {
   const [turnaround, setTurnaround] = useState({ standardHours: "", rushHours: "" });
   const [pricing, setPricing] = useState<any>(null);
   const [promos, setPromos] = useState<PromoRule[]>([]);
+  const [plans, setPlans] = useState<MembershipPlanForm[]>([]);
   const [templates, setTemplates] = useState<Record<string, { sms: string; emailSubject: string; emailBody: string }>>({});
   const [changeNote, setChangeNote] = useState("");
   const [overrideOpen, setOverrideOpen] = useState(false);
@@ -446,6 +459,7 @@ export default function SettingsPage() {
     });
     setPricing(data.pricingConfig ?? null);
     setPromos(data.pricingConfig?.promoRules ?? []);
+    setPlans(data.pricingConfig?.membershipPlans ?? []);
     const t: Record<string, { sms: string; emailSubject: string; emailBody: string }> = {};
     for (const { key } of TEMPLATE_KEYS) {
       const tpl = data.notificationTemplates?.[key];
@@ -488,7 +502,7 @@ export default function SettingsPage() {
       ...(turnaround.rushHours ? { rushHours: Number(turnaround.rushHours) } : {}),
     },
     notificationTemplates: templates,
-    pricingConfig: { ...pricing, promoRules: promos },
+    pricingConfig: { ...pricing, promoRules: promos, membershipPlans: plans },
     ...(changeNote ? { reason: changeNote } : {}),
   });
 
@@ -530,7 +544,7 @@ export default function SettingsPage() {
   const overrideMutation = useMutation({
     mutationFn: async () => {
       const res = await apiRequest("POST", `/api/stores/${effectiveStoreId}/pricing-override-requests`, {
-        changes: { ...pricing, promoRules: promos },
+        changes: { ...pricing, promoRules: promos, membershipPlans: plans },
         reason: overrideReason || changeNote || undefined,
       });
       return res.json();
@@ -849,6 +863,184 @@ export default function SettingsPage() {
                       </Button>
                     </div>
                   ))}
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-sm font-medium text-[#1d3f63]">Membership plans</Label>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={pricingLocked}
+                      onClick={() =>
+                        setPlans([
+                          ...plans,
+                          {
+                            id: `plan-${Date.now().toString(36)}`,
+                            name: "",
+                            monthlyPrice: 49,
+                            includedPounds: 40,
+                            includedCredit: null,
+                            memberDiscountPercent: 10,
+                            rollover: false,
+                            rolloverCapPounds: null,
+                            active: true,
+                          },
+                        ])
+                      }
+                      data-testid="button-plan-add"
+                    >
+                      <Plus className="h-4 w-4 mr-1" /> Add plan
+                    </Button>
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    Members are billed monthly through their card on file. Included pounds or credit are consumed first on every
+                    wash &amp; fold order; the member discount then applies to the rest. Plan changes go through the same pricing
+                    permissions and audit log as every other price.
+                  </p>
+                  {plans.length === 0 && <p className="text-xs text-slate-500">No membership plans yet.</p>}
+                  {plans.map((p, i) => {
+                    const benefitType = p.includedCredit != null && Number(p.includedCredit) > 0 ? "credit" : "pounds";
+                    const update = (patch: Partial<MembershipPlanForm>) =>
+                      setPlans(plans.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+                    return (
+                      <div key={p.id || i} className="space-y-2 rounded-lg border border-slate-200 p-3" data-testid={`plan-row-${i}`}>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Input
+                            className="w-44"
+                            placeholder="Plan name"
+                            disabled={pricingLocked}
+                            value={p.name}
+                            onChange={(e) => update({ name: e.target.value })}
+                            data-testid={`input-plan-name-${i}`}
+                          />
+                          <label className="flex items-center gap-1 text-xs text-slate-600">
+                            $
+                            <Input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              className="w-24"
+                              disabled={pricingLocked}
+                              value={p.monthlyPrice}
+                              onChange={(e) => update({ monthlyPrice: Number(e.target.value) })}
+                              data-testid={`input-plan-price-${i}`}
+                            />
+                            /mo
+                          </label>
+                          <Select
+                            value={benefitType}
+                            disabled={pricingLocked}
+                            onValueChange={(v) =>
+                              v === "credit"
+                                ? update({ includedCredit: p.includedCredit ?? 25, includedPounds: null })
+                                : update({ includedPounds: p.includedPounds ?? 40, includedCredit: null })
+                            }
+                          >
+                            <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="pounds">Included pounds</SelectItem>
+                              <SelectItem value="credit">Included credit $</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          {benefitType === "pounds" ? (
+                            <label className="flex items-center gap-1 text-xs text-slate-600">
+                              <Input
+                                type="number"
+                                step="0.5"
+                                min="0"
+                                className="w-24"
+                                disabled={pricingLocked}
+                                value={p.includedPounds ?? ""}
+                                onChange={(e) => update({ includedPounds: e.target.value ? Number(e.target.value) : null })}
+                                data-testid={`input-plan-pounds-${i}`}
+                              />
+                              lb / month
+                            </label>
+                          ) : (
+                            <label className="flex items-center gap-1 text-xs text-slate-600">
+                              $
+                              <Input
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                className="w-24"
+                                disabled={pricingLocked}
+                                value={p.includedCredit ?? ""}
+                                onChange={(e) => update({ includedCredit: e.target.value ? Number(e.target.value) : null })}
+                                data-testid={`input-plan-credit-${i}`}
+                              />
+                              / month
+                            </label>
+                          )}
+                          <label className="flex items-center gap-1 text-xs text-slate-600">
+                            <Input
+                              type="number"
+                              step="1"
+                              min="0"
+                              max="100"
+                              className="w-20"
+                              disabled={pricingLocked}
+                              value={p.memberDiscountPercent}
+                              onChange={(e) => update({ memberDiscountPercent: Number(e.target.value) })}
+                              data-testid={`input-plan-discount-${i}`}
+                            />
+                            % off overage
+                          </label>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            disabled={pricingLocked}
+                            onClick={() => setPlans(plans.filter((_, j) => j !== i))}
+                            data-testid={`button-plan-remove-${i}`}
+                          >
+                            <Trash2 className="h-4 w-4 text-slate-500" />
+                          </Button>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-4">
+                          {benefitType === "pounds" && (
+                            <>
+                              <label className="flex items-center gap-1 text-xs text-slate-600">
+                                <Switch
+                                  checked={!!p.rollover}
+                                  disabled={pricingLocked}
+                                  onCheckedChange={(v) => update({ rollover: v })}
+                                />
+                                Unused pounds roll over
+                              </label>
+                              {p.rollover && (
+                                <label className="flex items-center gap-1 text-xs text-slate-600">
+                                  Bank cap
+                                  <Input
+                                    type="number"
+                                    step="0.5"
+                                    min="0"
+                                    className="w-24"
+                                    placeholder="No cap"
+                                    disabled={pricingLocked}
+                                    value={p.rolloverCapPounds ?? ""}
+                                    onChange={(e) =>
+                                      update({ rolloverCapPounds: e.target.value ? Number(e.target.value) : null })
+                                    }
+                                    data-testid={`input-plan-rollover-cap-${i}`}
+                                  />
+                                  lb
+                                </label>
+                              )}
+                            </>
+                          )}
+                          <label className="flex items-center gap-1 text-xs text-slate-600">
+                            <Switch
+                              checked={p.active !== false}
+                              disabled={pricingLocked}
+                              onCheckedChange={(v) => update({ active: v })}
+                            />
+                            Available for enrollment
+                          </label>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
 
                 <div className="space-y-1">

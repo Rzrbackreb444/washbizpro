@@ -450,6 +450,35 @@ export default function WdfPage() {
                     {detail.order.totalWeight != null ? ` · ${detail.order.totalWeight} lb` : " · not weighed yet"}
                   </div>
 
+                  {detail.order.wdfDetails?.membership && (
+                    <div
+                      className="rounded-lg border border-[#17b3a6]/40 bg-[#17b3a6]/5 px-3 py-2 text-xs text-slate-700 space-y-0.5"
+                      data-testid="wdf-membership-benefit"
+                    >
+                      <div className="font-medium text-[#1d3f63]">
+                        Membership — {detail.order.wdfDetails.membership.planName}
+                      </div>
+                      {detail.order.wdfDetails.membership.includedPoundsApplied > 0 && (
+                        <div>
+                          {detail.order.wdfDetails.membership.includedPoundsApplied} lb covered by included pounds
+                        </div>
+                      )}
+                      {detail.order.wdfDetails.membership.includedCreditApplied > 0 && (
+                        <div>{money(detail.order.wdfDetails.membership.includedCreditApplied)} covered by included credit</div>
+                      )}
+                      {detail.order.wdfDetails.membership.memberDiscountAmount > 0 && (
+                        <div>
+                          {detail.order.wdfDetails.membership.memberDiscountPercent}% member discount on the rest: −
+                          {money(detail.order.wdfDetails.membership.memberDiscountAmount)}
+                        </div>
+                      )}
+                      <div>
+                        Member saved <strong className="text-[#0e8f84]">{money(detail.order.wdfDetails.membership.benefitTotal)}</strong>{" "}
+                        on this order
+                      </div>
+                    </div>
+                  )}
+
                   {detail.tracking?.url && (
                     <div className="flex flex-wrap items-center gap-2 rounded-lg bg-[#0b0b0d] px-3 py-2 text-xs text-white">
                       <span className="text-white/70">Customer tracking link</span>

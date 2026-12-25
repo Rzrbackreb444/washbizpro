@@ -73,6 +73,13 @@ beforeAll(async () => {
     getStripe: () =>
       ({
         paymentIntents: {
+          retrieve: async () => ({
+            id: "pi_preauth_1",
+            status: "requires_capture",
+            amount: 5000,
+            capture_method: "manual",
+            metadata: { transactionId: preauthTx.id },
+          }),
           create: async (params: any) => ({
             id: "pi_preauth_1",
             client_secret: "pi_preauth_1_secret",
