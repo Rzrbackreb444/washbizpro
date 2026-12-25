@@ -1,3 +1,4 @@
+import PricingCharts from "@/components/PricingCharts";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -375,6 +376,13 @@ export default function PricingIntelligencePage() {
                 </span>
               </CardContent>
             </Card>
+
+            <PricingCharts
+              storeId={intel.storeId}
+              unit={intel.unitEconomics}
+              currentRate={Number(intel.currentPricing.standardPricePerPound)}
+              band={intel.benchmarks.wdfPerLb.standardPerLb}
+            />
 
             {intel.recommendations.length === 0 && (
               <Card>
