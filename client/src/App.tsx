@@ -31,12 +31,18 @@ import StorePlannerPage from "@/pages/store-planner";
 import OperationsHubPage from "@/pages/operations-hub";
 import KioskPage from "@/pages/kiosk";
 import AdStudioPage from "@/pages/ad-studio";
+import DashboardPage from "@/pages/dashboard";
+import DealSimulatorPage from "@/pages/deal-simulator";
+import { ErrorBoundary } from "@/components/premium/ErrorBoundary";
+import { OfflineIndicator } from "@/components/premium/OfflineIndicator";
 
 export default function App() {
   return (
     <HelmetProvider>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
+          <OfflineIndicator />
+          <ErrorBoundary variant="page">
           <Switch>
             <Route path="/" component={PosLanding} />
             <Route path="/pos-landing" component={PosLanding} />
@@ -55,6 +61,16 @@ export default function App() {
             <Route path="/ops-hub">
               <RequireAuth>
                 <OperationsHubPage />
+              </RequireAuth>
+            </Route>
+            <Route path="/dashboard">
+              <RequireAuth>
+                <DashboardPage />
+              </RequireAuth>
+            </Route>
+            <Route path="/deal-simulator">
+              <RequireAuth>
+                <DealSimulatorPage />
               </RequireAuth>
             </Route>
             <Route path="/ad-studio">
@@ -141,6 +157,7 @@ export default function App() {
               <Redirect to="/" />
             </Route>
           </Switch>
+          </ErrorBoundary>
           <Toaster />
         </TooltipProvider>
       </QueryClientProvider>

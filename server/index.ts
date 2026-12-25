@@ -23,6 +23,7 @@ import { registerPricingIntelRoutes } from "./pricing-intel-routes";
 import { registerTrustRoutes } from "./trust-routes";
 import { registerGiftCardRoutes } from "./giftcard-routes";
 import { registerOpsRoutes } from "./ops-routes";
+import { registerInsightsRoutes } from "./insights-routes";
 import { registerMembershipRoutes } from "./membership";
 
 const app = express();
@@ -42,6 +43,7 @@ registerPortalRoutes(app);
 registerTrustRoutes(app);
 registerGiftCardRoutes(app);
 registerOpsRoutes(app);
+registerInsightsRoutes(app);
 registerBillingRoutes(app);
 registerWebsiteRoutes(app);
 registerFloorOpsRoutes(app);
