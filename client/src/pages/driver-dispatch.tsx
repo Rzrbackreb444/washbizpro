@@ -11,6 +11,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import RouteMap from "@/components/RouteMap";
+import { Map as MapIcon } from "lucide-react";
 import {
   Truck,
   Navigation,
@@ -209,8 +211,12 @@ export default function DriverDispatchPage() {
           </div>
         </div>
 
-        <Tabs defaultValue="optimizer" className="space-y-4">
-          <TabsList>
+        <Tabs defaultValue="map" className="space-y-4">
+          <TabsList className="h-auto flex-wrap">
+            <TabsTrigger value="map">
+              <MapIcon className="h-4 w-4 mr-1.5" />
+              Live Route Map
+            </TabsTrigger>
             <TabsTrigger value="optimizer">
               <Navigation className="h-4 w-4 mr-1.5" />
               CVRPTW Route Optimizer
@@ -224,6 +230,10 @@ export default function DriverDispatchPage() {
               24/7 Smart Locker Bank
             </TabsTrigger>
           </TabsList>
+
+          <TabsContent value="map">
+            <RouteMap laundromatId={storeId} />
+          </TabsContent>
 
           {/* TAB 1: CVRPTW OPTIMIZER */}
           <TabsContent value="optimizer">

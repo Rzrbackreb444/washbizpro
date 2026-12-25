@@ -372,7 +372,7 @@ function Editor({ studio, draft, setDraft, save }: { studio: Studio; draft: Draf
         </Button>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-4">
           <Card>
             <CardHeader className="pb-2">

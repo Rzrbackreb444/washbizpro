@@ -28,6 +28,7 @@ import { registerOpsRoutes } from "./ops-routes";
 import { registerInsightsRoutes } from "./insights-routes";
 import { registerContentRoutes } from "./content-routes";
 import { databaseState } from "./schema-check";
+import { registerRouteMapRoutes } from "./route-map-routes";
 import { registerRankRoutes, startRankSchedule } from "./rank-routes";
 import { registerMembershipRoutes } from "./membership";
 
@@ -56,6 +57,7 @@ registerBillingRoutes(app);
 registerWebsiteRoutes(app);
 registerFloorOpsRoutes(app);
 registerLogisticsRoutes(app);
+registerRouteMapRoutes(app);
 registerSquareRoutes(app);
 registerEquipmentRoutes(app);
 registerCrmRoutes(app);

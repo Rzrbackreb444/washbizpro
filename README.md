@@ -81,6 +81,13 @@ Website Builder, under "Blocks, SEO & chat".
 The Rankings tab shows where the store comes in Google Maps and on the first web page for a phrase searched from a town
 or ZIP, and who is ahead. It needs `SERPAPI_KEY`. Set `RANK_CHECK_EVERY_DAYS` to have it re-check on its own.
 
+## Live route map
+
+Dispatch opens on a map of the day's routes: a colour per driver, numbered stops, arrival times, drag stops between
+drivers, share the work between vans, and a map link for each driver's phone. Set `GOOGLE_MAPS_API_KEY` (browser key,
+Maps JavaScript API) for the street map and `GOOGLE_ROUTES_API_KEY` (server key, Routes API) for real drive times.
+Without them it draws a to-scale sketch with estimated times.
+
 ## Owner tools
 
 | Page | What it does |
