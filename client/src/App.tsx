@@ -13,6 +13,10 @@ import WebsiteBuilderPage from "@/pages/website-builder";
 import PublicStorefrontPage from "@/pages/public-storefront";
 import WdfFloorPage from "@/pages/wdf-floor";
 import DriverDispatchPage from "@/pages/driver-dispatch";
+import AiReceptionistPage from "@/pages/ai-receptionist";
+import FleetCommandPage from "@/pages/fleet-command";
+import GrowthHqPage from "@/pages/growth-hq";
+import PricingIntelligencePage from "@/pages/pricing-intelligence";
 import PublicDemoPage from "@/pages/public-demo";
 import Login from "@/pages/login";
 import Signup from "@/pages/signup";
@@ -63,6 +67,26 @@ export default function App() {
             <Route path="/website-builder">
               <RequireAuth>
                 <WebsiteBuilderPage />
+              </RequireAuth>
+            </Route>
+            <Route path="/ai-receptionist">
+              <RequireAuth>
+                <AiReceptionistPage />
+              </RequireAuth>
+            </Route>
+            <Route path="/fleet-command">
+              <RequireAuth>
+                <FleetCommandPage />
+              </RequireAuth>
+            </Route>
+            <Route path="/pricing-intel">
+              <RequireAuth>
+                <PricingIntelligencePage />
+              </RequireAuth>
+            </Route>
+            <Route path="/growth-hq">
+              <RequireAuth>
+                <GrowthHqPage />
               </RequireAuth>
             </Route>
             <Route path="/pos-command-center">

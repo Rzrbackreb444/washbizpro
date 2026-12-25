@@ -10,6 +10,10 @@ import {
   Columns3,
   Truck,
   Globe,
+  PhoneCall,
+  Wrench,
+  Building2,
+  SlidersHorizontal,
 } from "lucide-react";
 import { apiRequest, getQueryFn, queryClient } from "@/lib/queryClient";
 
@@ -18,14 +22,19 @@ export type OperatorSurface =
   | "wdf-floor"
   | "driver-dispatch"
   | "website-builder"
+  | "ai-receptionist"
+  | "fleet-command"
+  | "pricing-intel"
+  | "growth-hq"
   | "command-center";
 
 /**
- * Shared chrome across all 5 WashBizPro operator workspaces:
- * Register · WDF Floor · Dispatch & Lockers · Website Builder · Command Center.
+ * Shared chrome across all 8 WashBizPro Wave 3 operator workspaces:
+ * Register · WDF Floor · Dispatch & Lockers · Website Builder ·
+ * AI Receptionist · Fleet & Service Guy · HQ & Cloud · Command Center.
  */
-export default function AppHeader({ surface }: { surface: OperatorSurface }) {
-  const [, navigate] = useLocation();
+export default function AppHeader({ surface }: { surface?: OperatorSurface }) {
+  const [location, navigate] = useLocation();
 
   const { data: meData } = useQuery<{ user: any } | null>({
     queryKey: ["/api/auth/me"],
@@ -49,8 +58,11 @@ export default function AppHeader({ surface }: { surface: OperatorSurface }) {
     navigate("/login");
   }
 
+  const isActive = (target: OperatorSurface, path: string) =>
+    surface === target || (!surface && location.startsWith(path));
+
   const navLink = (active: boolean) =>
-    `flex items-center gap-1.5 px-2.5 h-9 rounded-md text-xs sm:text-sm font-medium whitespace-nowrap transition-colors ${
+    `flex items-center gap-1.5 px-2.5 h-9 rounded-md text-xs font-medium whitespace-nowrap transition-colors ${
       active ? "bg-[#17b3a6] text-white" : "text-white/75 hover:bg-white/10 hover:text-white"
     }`;
 
@@ -64,31 +76,47 @@ export default function AppHeader({ surface }: { surface: OperatorSurface }) {
           <span className="font-semibold hidden sm:inline">WashBizPro</span>
         </Link>
         {storeName && (
-          <span className="text-sm text-white/70 truncate hidden xl:inline max-w-[180px]">
+          <span className="text-sm text-white/70 truncate hidden 2xl:inline max-w-[160px]">
             · {storeName}
           </span>
         )}
 
         <nav className="flex items-center gap-1 ml-1">
-          <Link href="/pos-suite" className={navLink(surface === "register")}>
+          <Link href="/pos-suite" className={navLink(isActive("register", "/pos-suite"))}>
             <ShoppingCart className="h-4 w-4 shrink-0" />
             <span>Register</span>
           </Link>
-          <Link href="/wdf-floor" className={navLink(surface === "wdf-floor")}>
+          <Link href="/wdf-floor" className={navLink(isActive("wdf-floor", "/wdf-floor"))}>
             <Columns3 className="h-4 w-4 shrink-0" />
             <span>WDF Floor</span>
           </Link>
-          <Link href="/driver-dispatch" className={navLink(surface === "driver-dispatch")}>
+          <Link href="/driver-dispatch" className={navLink(isActive("driver-dispatch", "/driver-dispatch"))}>
             <Truck className="h-4 w-4 shrink-0" />
-            <span>Dispatch &amp; Lockers</span>
+            <span>Dispatch</span>
           </Link>
-          <Link href="/website-builder" className={navLink(surface === "website-builder")}>
+          <Link href="/website-builder" className={navLink(isActive("website-builder", "/website-builder"))}>
             <Globe className="h-4 w-4 shrink-0" />
-            <span>Website Builder</span>
+            <span>Website</span>
           </Link>
-          <Link href="/pos-command-center" className={navLink(surface === "command-center")}>
+          <Link href="/ai-receptionist" className={navLink(isActive("ai-receptionist", "/ai-receptionist"))}>
+            <PhoneCall className="h-4 w-4 shrink-0" />
+            <span>AI Receptionist</span>
+          </Link>
+          <Link href="/fleet-command" className={navLink(isActive("fleet-command", "/fleet-command"))}>
+            <Wrench className="h-4 w-4 shrink-0" />
+            <span>Fleet &amp; AI</span>
+          </Link>
+          <Link href="/pricing-intel" className={navLink(isActive("pricing-intel", "/pricing-intel"))}>
+            <SlidersHorizontal className="h-4 w-4 shrink-0" />
+            <span>Pricing AI</span>
+          </Link>
+          <Link href="/growth-hq" className={navLink(isActive("growth-hq", "/growth-hq"))}>
+            <Building2 className="h-4 w-4 shrink-0" />
+            <span>HQ &amp; Cloud</span>
+          </Link>
+          <Link href="/pos-command-center" className={navLink(isActive("command-center", "/pos-command-center"))}>
             <LayoutDashboard className="h-4 w-4 shrink-0" />
-            <span>Command Center</span>
+            <span>Command</span>
           </Link>
         </nav>
 
@@ -108,7 +136,7 @@ export default function AppHeader({ surface }: { surface: OperatorSurface }) {
                 Upgrade
               </Link>
             )}
-            <span className="text-xs text-white/70 hidden 2xl:inline truncate max-w-[200px]">
+            <span className="text-xs text-white/70 hidden 2xl:inline truncate max-w-[180px]">
               {user.email}
             </span>
             <Button
