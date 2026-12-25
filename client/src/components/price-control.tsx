@@ -59,13 +59,13 @@ export default function PriceControl({
   };
 
   const btn =
-    "h-11 w-11 shrink-0 rounded-lg border border-slate-300 bg-white text-[#1d3f63] flex items-center justify-center transition hover:border-[#17b3a6] hover:text-[#0e8f84] disabled:opacity-40 disabled:hover:border-slate-300 disabled:hover:text-[#1d3f63]";
+    "h-11 w-11 shrink-0 rounded-lg border border-border bg-card text-foreground flex items-center justify-center transition hover:border-accent hover:text-accent disabled:opacity-40 disabled:hover:border-border disabled:hover:text-foreground";
 
   return (
     <div className="space-y-1" data-testid={testId}>
       <div className="flex items-center justify-between">
-        <span className="text-sm font-medium text-[#1d3f63]">{label}</span>
-        {unit && <span className="text-xs text-slate-500">{unit}</span>}
+        <span className="text-sm font-medium text-foreground">{label}</span>
+        {unit && <span className="text-xs text-muted-foreground">{unit}</span>}
       </div>
       <div className="flex items-center gap-2">
         <button
@@ -80,7 +80,7 @@ export default function PriceControl({
         <input
           type="range"
           aria-label={label}
-          className="flex-1 accent-[#17b3a6] h-11 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex-1 accent-accent h-11 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
           min={spec.min}
           max={spec.max}
           step={spec.step}
@@ -101,7 +101,7 @@ export default function PriceControl({
           type="text"
           inputMode="decimal"
           aria-label={`${label} value`}
-          className="w-24 h-11 rounded-lg border border-slate-300 px-2 text-right text-[15px] font-medium tabular-nums text-[#1d3f63] disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-[#17b3a6]"
+          className="w-24 h-11 rounded-lg border border-border px-2 text-right text-[15px] font-medium tabular-nums text-foreground disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-accent"
           value={text}
           disabled={locked}
           onChange={(e) => setText(e.target.value)}
@@ -121,13 +121,13 @@ export default function PriceControl({
         />
       </div>
       {locked ? (
-        <p className="flex items-center gap-1 text-xs text-slate-500">
+        <p className="flex items-center gap-1 text-xs text-muted-foreground">
           <Lock className="h-3 w-3" /> Pricing is admin-only. Ask an owner or admin, or request an override when you save.
         </p>
       ) : invalid ? (
-        <p className="text-xs text-amber-700">That entry was not a number — reverted to the current value.</p>
+        <p className="text-xs text-amber-300">That entry was not a number — reverted to the current value.</p>
       ) : hint ? (
-        <p className="text-xs text-slate-500">{hint}</p>
+        <p className="text-xs text-muted-foreground">{hint}</p>
       ) : null}
     </div>
   );

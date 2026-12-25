@@ -87,7 +87,7 @@ export default function Signup() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#1d3f63] px-4 py-10">
+    <div className="min-h-screen flex items-center justify-center bg-secondary px-4 py-10">
       <Card className="w-full max-w-md">
         <CardHeader>
           <CardTitle className="text-2xl">Create your WashBizPro account</CardTitle>
@@ -148,7 +148,7 @@ export default function Signup() {
                     aria-checked={plan === option.id}
                     onClick={() => setPlan(option.id)}
                     className={`rounded-lg border p-3 text-left transition-colors ${
-                      plan === option.id ? "border-[#17b3a6] bg-[#17b3a6]/10" : "border-input hover:bg-muted/50"
+                      plan === option.id ? "border-accent bg-accent/10" : "border-input hover:bg-muted/50"
                     }`}
                   >
                     <span className="block font-medium text-sm">{option.name}</span>
@@ -164,13 +164,13 @@ export default function Signup() {
                 </p>
               )}
             </div>
-            {error && <p className="text-sm text-red-600">{error}</p>}
-            <Button type="submit" disabled={busy || googleBusy} className="w-full h-12 bg-[#17b3a6] hover:bg-[#0e8f84] text-white">
+            {error && <p className="text-sm text-red-400">{error}</p>}
+            <Button type="submit" disabled={busy || googleBusy} className="w-full h-12 bg-accent hover:bg-accent/90 text-accent-foreground">
               {busy ? "Creating account…" : plan === "free" ? "Create account" : "Create account & continue to payment"}
             </Button>
             <p className="text-sm text-center text-muted-foreground">
               Already have an account?{" "}
-              <Link href="/login" className="text-[#17b3a6] underline">
+              <Link href="/login" className="text-accent underline">
                 Sign in
               </Link>
             </p>

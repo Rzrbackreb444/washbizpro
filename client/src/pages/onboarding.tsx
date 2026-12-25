@@ -46,7 +46,7 @@ export default function Onboarding() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#1d3f63]">
+      <div className="min-h-screen flex items-center justify-center bg-secondary">
         <p className="text-white/80 text-sm">Loading…</p>
       </div>
     );
@@ -57,18 +57,18 @@ export default function Onboarding() {
   // Already set up — this page is a wrong turn, point back at the app.
   if (existing && !created) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#1d3f63] px-4 py-10">
+      <div className="min-h-screen flex items-center justify-center bg-secondary px-4 py-10">
         <Card className="w-full max-w-md">
           <CardHeader>
             <CardTitle className="text-2xl flex items-center gap-2">
-              <CheckCircle2 className="h-6 w-6 text-[#17b3a6]" /> You're set up
+              <CheckCircle2 className="h-6 w-6 text-accent" /> You're set up
             </CardTitle>
             <CardDescription>
               <span className="font-medium text-foreground">{existing.name}</span> is already connected to your account.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            <Button className="w-full h-12 bg-[#17b3a6] hover:bg-[#0e8f84] text-white" asChild>
+            <Button className="w-full h-12 bg-accent hover:bg-accent/90 text-accent-foreground" asChild>
               <Link href="/pos-suite">Open the register <ArrowRight className="h-4 w-4 ml-2" /></Link>
             </Button>
             <Button variant="outline" className="w-full h-12" asChild>
@@ -82,24 +82,24 @@ export default function Onboarding() {
 
   if (created) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#1d3f63] px-4 py-10">
+      <div className="min-h-screen flex items-center justify-center bg-secondary px-4 py-10">
         <Card className="w-full max-w-md">
           <CardHeader>
             <CardTitle className="text-2xl flex items-center gap-2">
-              <CheckCircle2 className="h-6 w-6 text-[#17b3a6]" /> {created.name} is live
+              <CheckCircle2 className="h-6 w-6 text-accent" /> {created.name} is live
             </CardTitle>
             <CardDescription>Your store is created and connected to the register.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="rounded-lg bg-muted p-4 space-y-2 text-sm">
-              <p className="font-medium flex items-center gap-2"><Settings2 className="h-4 w-4 text-[#17b3a6]" /> One last step</p>
+              <p className="font-medium flex items-center gap-2"><Settings2 className="h-4 w-4 text-accent" /> One last step</p>
               <p className="text-muted-foreground">
                 The register sells from your store's wash-dry-fold pricing. The default
                 price book is ready to use — review it any time in the register's
                 Settings tab and set your per-pound price and tax rate.
               </p>
             </div>
-            <Button className="w-full h-12 bg-[#17b3a6] hover:bg-[#0e8f84] text-white" asChild>
+            <Button className="w-full h-12 bg-accent hover:bg-accent/90 text-accent-foreground" asChild>
               <Link href="/pos-suite">Open the register <ArrowRight className="h-4 w-4 ml-2" /></Link>
             </Button>
             <Button variant="outline" className="w-full h-12" asChild>
@@ -112,11 +112,11 @@ export default function Onboarding() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#1d3f63] px-4 py-10">
+    <div className="min-h-screen flex items-center justify-center bg-secondary px-4 py-10">
       <Card className="w-full max-w-md">
         <CardHeader>
           <CardTitle className="text-2xl flex items-center gap-2">
-            <Store className="h-6 w-6 text-[#17b3a6]" /> Set up your store
+            <Store className="h-6 w-6 text-accent" /> Set up your store
           </CardTitle>
           <CardDescription>
             Step 2 of 2 — tell WashBizPro about your laundromat. This is what the
@@ -153,8 +153,8 @@ export default function Onboarding() {
                 <Input id="phone" value={form.phone} onChange={set("phone")} className="h-12" />
               </div>
             </div>
-            {error && <p className="text-sm text-red-600">{error}</p>}
-            <Button type="submit" disabled={busy} className="w-full h-12 bg-[#17b3a6] hover:bg-[#0e8f84] text-white">
+            {error && <p className="text-sm text-red-400">{error}</p>}
+            <Button type="submit" disabled={busy} className="w-full h-12 bg-accent hover:bg-accent/90 text-accent-foreground">
               {busy ? "Creating store…" : "Create my store"}
             </Button>
           </form>

@@ -67,7 +67,7 @@ function InnerForm({
     <div className="space-y-3">
       <PaymentElement />
       {error && (
-        <p className="text-sm text-red-600" role="alert">
+        <p className="text-sm text-red-400" role="alert">
           {error}
         </p>
       )}
@@ -75,7 +75,7 @@ function InnerForm({
         <Button
           type="button"
           size="sm"
-          className="bg-[#0e8f84] hover:bg-[#0b7a70] text-white"
+          className="bg-accent hover:bg-accent/90 text-accent-foreground"
           disabled={!stripe || !elements || submitting}
           onClick={handleSave}
           data-testid="button-card-save"
@@ -108,7 +108,7 @@ export default function CardOnFileForm({
   if (!stripePromise) {
     return (
       <div className="space-y-2">
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-muted-foreground">
           Card payments are not configured for this store yet, so a card can't be saved. Ask the owner to finish the
           Stripe setup first.
         </p>
@@ -137,7 +137,7 @@ export default function CardOnFileForm({
   if (!clientSecret || !setupIntentId) {
     return (
       <div className="space-y-3">
-        <label className="flex items-start gap-2 text-xs text-slate-600">
+        <label className="flex items-start gap-2 text-xs text-muted-foreground">
           <input
             type="checkbox"
             className="mt-0.5"
@@ -151,7 +151,7 @@ export default function CardOnFileForm({
           </span>
         </label>
         {error && (
-          <p className="text-sm text-red-600" role="alert">
+          <p className="text-sm text-red-400" role="alert">
             {error}
           </p>
         )}
@@ -159,7 +159,7 @@ export default function CardOnFileForm({
           <Button
             type="button"
             size="sm"
-            className="bg-[#1d3f63] hover:bg-[#17b3a6] text-white"
+            className="bg-secondary hover:bg-accent/90 text-white"
             disabled={!consent || starting}
             onClick={start}
             data-testid="button-card-start"

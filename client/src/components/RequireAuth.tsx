@@ -36,7 +36,7 @@ export default function RequireAuth({ children }: { children: ReactNode }) {
 
   if (!authReady || isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#1d3f63]">
+      <div className="min-h-screen flex items-center justify-center bg-secondary">
         <p className="text-white/80 text-sm">Loading WashBizPro…</p>
       </div>
     );

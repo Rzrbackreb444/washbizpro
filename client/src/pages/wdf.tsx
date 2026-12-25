@@ -275,15 +275,15 @@ export default function WdfPage() {
   const calibration = calibrationQuery.data?.calibration;
 
   return (
-    <div className="min-h-screen bg-[#f6f8fa]" data-testid="page-wdf">
+    <div className="min-h-screen bg-background" data-testid="page-wdf">
       <AppHeader surface="wdf" />
       <main className="mx-auto max-w-7xl px-4 py-6 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-[#1d3f63] flex items-center gap-2">
-              <WashingMachine className="h-6 w-6 text-[#17b3a6]" /> Wash · Dry · Fold
+            <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
+              <WashingMachine className="h-6 w-6 text-accent" /> Wash · Dry · Fold
             </h1>
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-muted-foreground">
               Pipeline, server-side pricing, and scan-to-weight with a per-store calibration loop.
             </p>
           </div>
@@ -303,8 +303,8 @@ export default function WdfPage() {
         {calibration && (
           <Card data-testid="calibration-card">
             <CardContent className="py-3 flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
-              <span className="flex items-center gap-1 font-medium text-[#1d3f63]">
-                <Scale className="h-4 w-4 text-[#17b3a6]" /> Scan-to-weight calibration
+              <span className="flex items-center gap-1 font-medium text-foreground">
+                <Scale className="h-4 w-4 text-accent" /> Scan-to-weight calibration
               </span>
               <span>Confirmed pairs: <strong>{calibration.pairCount}</strong></span>
               <span>Correction factor: <strong>×{calibration.factor}</strong></span>
@@ -313,7 +313,7 @@ export default function WdfPage() {
                   ? `Calibrated (avg. miss ${calibration.meanAbsoluteErrorLb} lb before correction)`
                   : `Not calibrated yet — ${Math.max(0, 3 - calibration.pairCount)} more confirmed weights needed`}
               </span>
-              <span className="text-slate-500">
+              <span className="text-muted-foreground">
                 {calibrationQuery.data?.geminiConfigured ? "Gemini connected." : "Gemini not configured — scans will say so honestly."}
               </span>
             </CardContent>
@@ -322,7 +322,7 @@ export default function WdfPage() {
 
         <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
           <Card>
-            <CardHeader><CardTitle className="text-[#1d3f63]">New order intake</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="text-foreground">New order intake</CardTitle></CardHeader>
             <CardContent className="space-y-3">
               <div className="space-y-1">
                 <Label>Customer name</Label>
@@ -365,13 +365,13 @@ export default function WdfPage() {
                 <Input value={intake.promoCode} onChange={(e) => setIntake({ ...intake, promoCode: e.target.value })} data-testid="input-wdf-promo" />
               </div>
               {previewQuery.data && (
-                <div className="rounded-lg bg-slate-50 p-2 text-sm" data-testid="wdf-price-preview">
+                <div className="rounded-lg bg-background p-2 text-sm" data-testid="wdf-price-preview">
                   Estimated total: <strong>{money(previewQuery.data.total)}</strong>
-                  <span className="text-slate-500"> (server engine; promo applied at intake, final price set when weight is confirmed)</span>
+                  <span className="text-muted-foreground"> (server engine; promo applied at intake, final price set when weight is confirmed)</span>
                 </div>
               )}
               <Button
-                className="w-full bg-[#17b3a6] hover:bg-[#0e8f84] text-white"
+                className="w-full bg-accent hover:bg-accent/90 text-accent-foreground"
                 disabled={!effectiveStoreId || (!intake.customerName && !intake.customerPhone) || intakeMutation.isPending}
                 onClick={() => intakeMutation.mutate()}
                 data-testid="button-wdf-intake"
@@ -384,8 +384,8 @@ export default function WdfPage() {
           <div className="space-y-4">
             <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6" data-testid="wdf-board">
               {ACTIVE_COLUMNS.map((col) => (
-                <div key={col.key} className="rounded-xl border border-slate-200 bg-white p-2 min-h-[120px]">
-                  <div className="text-xs font-semibold uppercase tracking-wide text-[#1d3f63] px-1 pb-2">
+                <div key={col.key} className="rounded-xl border border-border bg-card p-2 min-h-[120px]">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-foreground px-1 pb-2">
                     {col.label} <span className="text-slate-400">({(byStatus.get(col.key) ?? []).length})</span>
                   </div>
                   <div className="space-y-2">
@@ -393,12 +393,12 @@ export default function WdfPage() {
                       <button
                         key={o.id}
                         onClick={() => { setSelectedId(o.id); setScanResult(null); setScanError(null); }}
-                        className={`w-full text-left rounded-lg border p-2 text-xs transition hover:border-[#17b3a6] ${selectedId === o.id ? "border-[#17b3a6] bg-[#17b3a6]/5" : "border-slate-200"}`}
+                        className={`w-full text-left rounded-lg border p-2 text-xs transition hover:border-accent ${selectedId === o.id ? "border-accent bg-accent/5" : "border-border"}`}
                         data-testid={`wdf-order-${o.id}`}
                       >
-                        <div className="font-semibold text-[#1d3f63]">#{o.orderNumber}</div>
+                        <div className="font-semibold text-foreground">#{o.orderNumber}</div>
                         <div>{o.customerName || o.customerPhone || "Walk-in"}</div>
-                        <div className="text-slate-500">
+                        <div className="text-muted-foreground">
                           {o.totalWeight != null ? `${o.totalWeight} lb · ` : "unweighed · "}{money(o.total)}
                         </div>
                         {o.aging && (
@@ -406,8 +406,8 @@ export default function WdfPage() {
                             <span
                               className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-medium tabular-nums ${
                                 o.aging.overdue
-                                  ? "bg-red-100 text-red-700"
-                                  : "bg-slate-100 text-slate-600"
+                                  ? "bg-red-500/20 text-red-300"
+                                  : "bg-muted text-muted-foreground"
                               }`}
                               data-testid={`wdf-aging-${o.id}`}
                             >
@@ -427,7 +427,7 @@ export default function WdfPage() {
               ))}
             </div>
             {done.length > 0 && (
-              <div className="text-xs text-slate-500">
+              <div className="text-xs text-muted-foreground">
                 Completed: {done.map((o) => `#${o.orderNumber} (${o.status.replace("_", " ")})`).join(" · ")}
               </div>
             )}
@@ -435,27 +435,27 @@ export default function WdfPage() {
             {selectedId && detail && (
               <Card data-testid="wdf-order-detail">
                 <CardHeader>
-                  <CardTitle className="text-[#1d3f63] flex items-center gap-2">
+                  <CardTitle className="text-foreground flex items-center gap-2">
                     Order #{detail.order.orderNumber}
-                    <Badge className="bg-[#17b3a6] text-white">{detail.order.status.replace(/_/g, " ")}</Badge>
+                    <Badge className="bg-accent text-accent-foreground">{detail.order.status.replace(/_/g, " ")}</Badge>
                     <Badge variant="outline">{detail.order.paymentStatus}</Badge>
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="text-sm text-slate-600">
+                  <div className="text-sm text-muted-foreground">
                     {detail.order.customerName || "Walk-in"}
                     {detail.order.customerPhone ? ` · ${detail.order.customerPhone}` : ""} · Subtotal {money(detail.order.subtotal)}
                     {detail.order.discount > 0 ? ` · Discount −${money(detail.order.discount)}` : ""} · Tax {money(detail.order.tax)} ·{" "}
-                    <strong className="text-[#1d3f63]">Total {money(detail.order.total)}</strong>
+                    <strong className="text-foreground">Total {money(detail.order.total)}</strong>
                     {detail.order.totalWeight != null ? ` · ${detail.order.totalWeight} lb` : " · not weighed yet"}
                   </div>
 
                   {detail.order.wdfDetails?.membership && (
                     <div
-                      className="rounded-lg border border-[#17b3a6]/40 bg-[#17b3a6]/5 px-3 py-2 text-xs text-slate-700 space-y-0.5"
+                      className="rounded-lg border border-accent/40 bg-accent/5 px-3 py-2 text-xs text-muted-foreground space-y-0.5"
                       data-testid="wdf-membership-benefit"
                     >
-                      <div className="font-medium text-[#1d3f63]">
+                      <div className="font-medium text-foreground">
                         Membership — {detail.order.wdfDetails.membership.planName}
                       </div>
                       {detail.order.wdfDetails.membership.includedPoundsApplied > 0 && (
@@ -473,7 +473,7 @@ export default function WdfPage() {
                         </div>
                       )}
                       <div>
-                        Member saved <strong className="text-[#0e8f84]">{money(detail.order.wdfDetails.membership.benefitTotal)}</strong>{" "}
+                        Member saved <strong className="text-accent">{money(detail.order.wdfDetails.membership.benefitTotal)}</strong>{" "}
                         on this order
                       </div>
                     </div>
@@ -518,7 +518,7 @@ export default function WdfPage() {
                         key={a.to}
                         size="sm"
                         variant={a.to === "cancelled" ? "outline" : "default"}
-                        className={a.to === "cancelled" ? "" : "bg-[#1d3f63] hover:bg-[#17b3a6] text-white"}
+                        className={a.to === "cancelled" ? "" : "bg-secondary hover:bg-accent/90 text-white"}
                         onClick={() => statusMutation.mutate(a.to)}
                         data-testid={`button-wdf-to-${a.to}`}
                       >
@@ -529,22 +529,22 @@ export default function WdfPage() {
 
                   <div className="grid gap-4 md:grid-cols-2">
                     <div>
-                      <div className="text-sm font-medium text-[#1d3f63] mb-1">Timeline</div>
+                      <div className="text-sm font-medium text-foreground mb-1">Timeline</div>
                       <div className="space-y-1">
                         {detail.timeline.map((e: any) => (
-                          <div key={e.id} className="text-xs text-slate-600">
+                          <div key={e.id} className="text-xs text-muted-foreground">
                             <span className="font-medium">{e.status.replace(/_/g, " ")}</span> · {new Date(e.createdAt).toLocaleString()}
                             {e.note ? ` — ${e.note}` : ""}
                           </div>
                         ))}
                       </div>
-                      <div className="text-sm font-medium text-[#1d3f63] mt-3 mb-1">Notifications</div>
+                      <div className="text-sm font-medium text-foreground mt-3 mb-1">Notifications</div>
                       <div className="space-y-1">
-                        {detail.notifications.length === 0 && <p className="text-xs text-slate-500">None recorded.</p>}
+                        {detail.notifications.length === 0 && <p className="text-xs text-muted-foreground">None recorded.</p>}
                         {detail.notifications.map((n: any) => (
-                          <div key={n.id} className="text-xs text-slate-600">
+                          <div key={n.id} className="text-xs text-muted-foreground">
                             {n.channel} · {n.templateKey.replace(/_/g, " ")} ·{" "}
-                            <span className={n.status === "sent" ? "text-[#0e8f84] font-medium" : ""}>{n.status.replace(/_/g, " ")}</span>
+                            <span className={n.status === "sent" ? "text-accent font-medium" : ""}>{n.status.replace(/_/g, " ")}</span>
                             {n.error ? ` — ${n.error}` : ""}
                           </div>
                         ))}
@@ -553,8 +553,8 @@ export default function WdfPage() {
 
                     <div className="space-y-3">
                       <div>
-                        <div className="text-sm font-medium text-[#1d3f63] mb-1 flex items-center gap-1">
-                          <Camera className="h-4 w-4 text-[#17b3a6]" /> Scan-to-weight
+                        <div className="text-sm font-medium text-foreground mb-1 flex items-center gap-1">
+                          <Camera className="h-4 w-4 text-accent" /> Scan-to-weight
                         </div>
                         <input
                           ref={fileRef}
@@ -576,21 +576,21 @@ export default function WdfPage() {
                         >
                           <Sparkles className="h-4 w-4 mr-1" /> {scanMutation.isPending ? "Estimating…" : "Scan order photo"}
                         </Button>
-                        {scanError && <p className="mt-1 text-xs text-amber-700" data-testid="wdf-scan-error">{scanError}</p>}
+                        {scanError && <p className="mt-1 text-xs text-amber-300" data-testid="wdf-scan-error">{scanError}</p>}
                         {scanResult && (
-                          <div className="mt-1 text-xs text-slate-600" data-testid="wdf-scan-result">
+                          <div className="mt-1 text-xs text-muted-foreground" data-testid="wdf-scan-result">
                             Raw estimate: <strong>{scanResult.rawEstimateLb} lb</strong> · Calibrated:{" "}
                             <strong>{scanResult.calibratedEstimateLb} lb</strong> (×{scanResult.correctionFactorApplied})
                             <br />{scanResult.confidenceNote}
                           </div>
                         )}
-                        <p className="mt-1 text-[11px] text-slate-500">
+                        <p className="mt-1 text-[11px] text-muted-foreground">
                           The estimate never sets the price — the confirmed scale weight does.
                         </p>
                       </div>
                       <div>
-                        <div className="text-sm font-medium text-[#1d3f63] mb-1 flex items-center gap-1">
-                          <Scale className="h-4 w-4 text-[#17b3a6]" /> Confirm scale weight (lb)
+                        <div className="text-sm font-medium text-foreground mb-1 flex items-center gap-1">
+                          <Scale className="h-4 w-4 text-accent" /> Confirm scale weight (lb)
                         </div>
                         <div className="flex gap-2">
                           <Input
@@ -603,7 +603,7 @@ export default function WdfPage() {
                           />
                           <Button
                             size="sm"
-                            className="bg-[#17b3a6] hover:bg-[#0e8f84] text-white"
+                            className="bg-accent hover:bg-accent/90 text-accent-foreground"
                             disabled={!confirmWeight || confirmMutation.isPending}
                             onClick={() => confirmMutation.mutate(scanResult?.id)}
                             data-testid="button-wdf-confirm-weight"
@@ -613,7 +613,7 @@ export default function WdfPage() {
                         </div>
                       </div>
                       <div>
-                        <div className="text-sm font-medium text-[#1d3f63] mb-1">Add photo URL</div>
+                        <div className="text-sm font-medium text-foreground mb-1">Add photo URL</div>
                         <div className="flex gap-2">
                           <Input value={photoUrl} onChange={(e) => setPhotoUrl(e.target.value)} placeholder="https://…" data-testid="input-wdf-photo-url" />
                           <Button size="sm" variant="outline" disabled={!photoUrl} onClick={() => photosMutation.mutate()} data-testid="button-wdf-photo-add">
@@ -621,7 +621,7 @@ export default function WdfPage() {
                           </Button>
                         </div>
                         {(detail.order.photoUrls ?? []).length > 0 && (
-                          <div className="mt-1 text-xs text-slate-500">{detail.order.photoUrls.length} photo(s) attached</div>
+                          <div className="mt-1 text-xs text-muted-foreground">{detail.order.photoUrls.length} photo(s) attached</div>
                         )}
                       </div>
                     </div>

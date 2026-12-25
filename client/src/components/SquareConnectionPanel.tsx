@@ -91,7 +91,7 @@ export function SquareConnectionPanel({ laundromatId }: { laundromatId?: string 
 
   if (isLoading) {
     return (
-      <div className="bg-white/[0.03] rounded-xl border border-white/[0.06] p-6 animate-pulse">
+      <div className="bg-card/[0.03] rounded-xl border border-white/[0.06] p-6 animate-pulse">
         <div className="h-4 w-40 bg-white/10 rounded mb-3" />
         <div className="h-10 w-full bg-white/5 rounded" />
       </div>
@@ -100,9 +100,9 @@ export function SquareConnectionPanel({ laundromatId }: { laundromatId?: string 
 
   if (!status?.configured) {
     return (
-      <div className="bg-white/[0.03] rounded-xl border border-white/[0.06] p-6">
+      <div className="bg-card/[0.03] rounded-xl border border-white/[0.06] p-6">
         <div className="flex items-center gap-2 mb-2">
-          <CreditCard className="h-4 w-4 text-[#17b3a6]" />
+          <CreditCard className="h-4 w-4 text-accent" />
           <span className="text-sm font-bold text-white uppercase tracking-wider">Square POS Integration</span>
         </div>
         <p className="text-sm text-white/50">
@@ -116,9 +116,9 @@ export function SquareConnectionPanel({ laundromatId }: { laundromatId?: string 
 
   if (connections.length === 0) {
     return (
-      <div className="bg-white/[0.03] rounded-xl border border-white/[0.06] p-6">
+      <div className="bg-card/[0.03] rounded-xl border border-white/[0.06] p-6">
         <div className="flex items-center gap-2 mb-2">
-          <CreditCard className="h-4 w-4 text-[#17b3a6]" />
+          <CreditCard className="h-4 w-4 text-accent" />
           <span className="text-sm font-bold text-white uppercase tracking-wider">Square POS Integration</span>
         </div>
         <p className="text-sm text-white/60 mb-4">
@@ -126,7 +126,7 @@ export function SquareConnectionPanel({ laundromatId }: { laundromatId?: string 
         </p>
         <Button
           onClick={() => { window.location.href = "/api/integrations/square/connect?returnTo=" + encodeURIComponent(window.location.pathname + "?square=connected"); }}
-          style={{ backgroundColor: "#17b3a6", color: "#ffffff" }}
+          style={{ backgroundColor: "#B87333", color: "#0b0c0e" }}
           data-testid="button-connect-square"
         >
           <ExternalLink className="h-3 w-3 mr-1.5" />
@@ -137,10 +137,10 @@ export function SquareConnectionPanel({ laundromatId }: { laundromatId?: string 
   }
 
   return (
-    <div className="bg-white/[0.03] rounded-xl border border-white/[0.06] p-6 space-y-4">
+    <div className="bg-card/[0.03] rounded-xl border border-white/[0.06] p-6 space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2">
-          <CreditCard className="h-4 w-4 text-[#17b3a6]" />
+          <CreditCard className="h-4 w-4 text-accent" />
           <span className="text-sm font-bold text-white uppercase tracking-wider">Square POS — Live Revenue</span>
         </div>
         <Button
@@ -156,15 +156,15 @@ export function SquareConnectionPanel({ laundromatId }: { laundromatId?: string 
 
       {revenue && revenue.totals.transactionCount > 0 && (
         <div className="grid grid-cols-3 gap-3">
-          <div className="bg-white/[0.03] rounded-lg p-3 border border-white/[0.06]">
+          <div className="bg-card/[0.03] rounded-lg p-3 border border-white/[0.06]">
             <div className="text-[10px] text-white/40 uppercase tracking-wider">Gross ({revenue.days}d)</div>
             <div className="text-xl font-bold text-green-400 mt-1" data-testid="text-square-gross">{fmt(revenue.totals.grossCents)}</div>
           </div>
-          <div className="bg-white/[0.03] rounded-lg p-3 border border-white/[0.06]">
+          <div className="bg-card/[0.03] rounded-lg p-3 border border-white/[0.06]">
             <div className="text-[10px] text-white/40 uppercase tracking-wider">Net (after refunds)</div>
             <div className="text-xl font-bold text-white mt-1" data-testid="text-square-net">{fmt(revenue.totals.netCents)}</div>
           </div>
-          <div className="bg-white/[0.03] rounded-lg p-3 border border-white/[0.06]">
+          <div className="bg-card/[0.03] rounded-lg p-3 border border-white/[0.06]">
             <div className="text-[10px] text-white/40 uppercase tracking-wider">Transactions</div>
             <div className="text-xl font-bold text-white mt-1" data-testid="text-square-tx">{revenue.totals.transactionCount.toLocaleString()}</div>
           </div>
@@ -175,7 +175,7 @@ export function SquareConnectionPanel({ laundromatId }: { laundromatId?: string 
         const locs = (c.locationsCache || []) as SquareLocation[];
         const selected = new Set(c.selectedLocationIds || []);
         return (
-          <div key={c.id} className="bg-white/[0.02] rounded-lg p-4 border border-white/[0.05] space-y-3">
+          <div key={c.id} className="bg-card/[0.02] rounded-lg p-4 border border-white/[0.05] space-y-3">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div>
                 <div className="flex items-center gap-2">
@@ -201,7 +201,7 @@ export function SquareConnectionPanel({ laundromatId }: { laundromatId?: string 
                   size="sm"
                   onClick={() => syncMutation.mutate(c.id)}
                   disabled={syncMutation.isPending}
-                  style={{ backgroundColor: "#17b3a6", color: "#ffffff" }}
+                  style={{ backgroundColor: "#B87333", color: "#0b0c0e" }}
                   data-testid={`button-sync-square-${c.id}`}
                 >
                   <RefreshCw className={`h-3 w-3 mr-1.5 ${syncMutation.isPending ? "animate-spin" : ""}`} />
@@ -234,7 +234,7 @@ export function SquareConnectionPanel({ laundromatId }: { laundromatId?: string 
                           if (on) next.delete(l.id); else next.add(l.id);
                           selectLocationsMutation.mutate({ connectionId: c.id, locationIds: Array.from(next) });
                         }}
-                        className={`text-xs px-2.5 py-1 rounded border ${on ? "bg-[#17b3a6]/20 text-[#17b3a6] border-[#17b3a6]/40" : "bg-white/[0.03] text-white/50 border-white/10"} hover-elevate`}
+                        className={`text-xs px-2.5 py-1 rounded border ${on ? "bg-accent/20 text-accent border-accent/40" : "bg-card/[0.03] text-white/50 border-white/10"} hover-elevate`}
                         data-testid={`button-toggle-location-${l.id}`}
                       >
                         {l.name || l.id.slice(0, 8)}

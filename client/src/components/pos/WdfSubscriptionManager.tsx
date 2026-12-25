@@ -172,13 +172,13 @@ export default function WdfSubscriptionManager({
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "active":
-        return <Badge className="bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400">Active</Badge>;
+        return <Badge className="bg-green-500/20 text-green-300 dark:bg-green-900/30 dark:text-green-400">Active</Badge>;
       case "paused":
-        return <Badge className="bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400">Paused</Badge>;
+        return <Badge className="bg-yellow-500/20 text-yellow-300 dark:bg-yellow-900/30 dark:text-yellow-400">Paused</Badge>;
       case "cancelled":
-        return <Badge className="bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400">Cancelled</Badge>;
+        return <Badge className="bg-muted text-muted-foreground dark:bg-secondary dark:text-gray-400">Cancelled</Badge>;
       case "past_due":
-        return <Badge className="bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400">Past Due</Badge>;
+        return <Badge className="bg-red-500/20 text-red-300 dark:bg-red-900/30 dark:text-red-400">Past Due</Badge>;
       default:
         return <Badge variant="secondary">{status}</Badge>;
     }
@@ -193,7 +193,7 @@ export default function WdfSubscriptionManager({
         </div>
         <Button 
           onClick={() => setShowNewPlanDialog(true)}
-          className="bg-[#1d3f63] hover:bg-[#1d3f63] text-white"
+          className="bg-secondary hover:bg-secondary text-white"
           data-testid="button-new-subscription"
         >
           <Plus className="h-4 w-4 mr-2" />
@@ -243,7 +243,7 @@ export default function WdfSubscriptionManager({
                       </p>
                     </div>
                     <div className="text-right">
-                      <div className="text-2xl font-bold text-[#17b3a6]">
+                      <div className="text-2xl font-bold text-accent">
                         {availablePounds.toFixed(1)} lbs
                       </div>
                       <p className="text-xs text-muted-foreground">available</p>
@@ -263,7 +263,7 @@ export default function WdfSubscriptionManager({
                         className={`h-2 ${usagePercent > 90 ? '[&>div]:bg-orange-500' : usagePercent > 100 ? '[&>div]:bg-red-500' : ''}`}
                       />
                       {usagePercent > 100 && (
-                        <p className="text-xs text-orange-600 mt-1 flex items-center gap-1">
+                        <p className="text-xs text-orange-400 mt-1 flex items-center gap-1">
                           <AlertTriangle className="h-3 w-3" />
                           Overage: {(parseFloat(String(subscription.usedPounds)) - subscription.poundAllocation).toFixed(1)} lbs @ {formatCurrency(subscription.overageRate)}/lb
                         </p>
@@ -271,9 +271,9 @@ export default function WdfSubscriptionManager({
                     </div>
 
                     {parseFloat(String(subscription.rolloverPounds)) > 0 && (
-                      <div className="flex items-center gap-2 p-2 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800">
-                        <RefreshCw className="h-4 w-4 text-blue-600" />
-                        <span className="text-sm text-blue-700 dark:text-blue-400">
+                      <div className="flex items-center gap-2 p-2 rounded-lg bg-blue-500/10 dark:bg-blue-900/20 border border-blue-500/30 dark:border-blue-800">
+                        <RefreshCw className="h-4 w-4 text-blue-400" />
+                        <span className="text-sm text-blue-300 dark:text-blue-400">
                           {parseFloat(String(subscription.rolloverPounds)).toFixed(1)} lbs rolled over from last period
                         </span>
                       </div>
@@ -317,7 +317,7 @@ export default function WdfSubscriptionManager({
                           <Button
                             variant="outline"
                             size="sm"
-                            className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                            className="text-red-400 hover:text-red-300 hover:bg-red-500/10"
                             onClick={() => {
                               if (confirm('Are you sure you want to cancel this subscription?')) {
                                 cancelSubscriptionMutation.mutate(subscription.id);
@@ -364,21 +364,21 @@ export default function WdfSubscriptionManager({
               <div
                 key={plan.id}
                 className={`p-4 rounded-lg border cursor-pointer transition-all hover-elevate ${
-                  plan.popular ? 'border-[#17b3a6] bg-[#17b3a6]/5' : 'border-border'
+                  plan.popular ? 'border-accent bg-accent/5' : 'border-border'
                 }`}
                 onClick={() => createSubscriptionMutation.mutate(plan)}
                 data-testid={`plan-option-${plan.id}`}
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-lg bg-[#1d3f63] flex items-center justify-center">
-                      <Scale className="h-5 w-5 text-[#17b3a6]" />
+                    <div className="h-10 w-10 rounded-lg bg-secondary flex items-center justify-center">
+                      <Scale className="h-5 w-5 text-accent" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
                         <h4 className="font-semibold">{plan.name}</h4>
                         {plan.popular && (
-                          <Badge className="bg-[#17b3a6] text-[#1d3f63]">Popular</Badge>
+                          <Badge className="bg-accent text-foreground">Popular</Badge>
                         )}
                       </div>
                       <p className="text-sm text-muted-foreground">

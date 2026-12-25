@@ -100,15 +100,15 @@ export default function PricingPrecisionControl({
   }, [economics, value]);
 
   const btn =
-    "h-12 w-12 shrink-0 rounded-xl border border-slate-300 bg-white text-[#1d3f63] flex items-center justify-center transition hover:border-[#17b3a6] hover:text-[#0e8f84] active:scale-95 disabled:opacity-40";
+    "h-12 w-12 shrink-0 rounded-xl border border-border bg-card text-foreground flex items-center justify-center transition hover:border-accent hover:text-accent active:scale-95 disabled:opacity-40";
 
   const control = (
     <div className="space-y-2">
       <div className="flex items-end justify-between">
-        <span className="text-sm font-medium text-[#1d3f63]">{label}</span>
-        <span className="text-2xl font-bold tabular-nums text-[#1d3f63]">
+        <span className="text-sm font-medium text-foreground">{label}</span>
+        <span className="text-2xl font-bold tabular-nums text-foreground">
           ${formatValue(value, spec)}
-          <span className="text-sm font-medium text-slate-500"> /lb</span>
+          <span className="text-sm font-medium text-muted-foreground"> /lb</span>
         </span>
       </div>
       <div className="flex items-center gap-2">
@@ -125,7 +125,7 @@ export default function PricingPrecisionControl({
           <input
             type="range"
             aria-label={label}
-            className="w-full accent-[#17b3a6] h-12 cursor-pointer disabled:cursor-not-allowed"
+            className="w-full accent-accent h-12 cursor-pointer disabled:cursor-not-allowed"
             min={spec.min}
             max={spec.max}
             step={spec.step}
@@ -145,7 +145,7 @@ export default function PricingPrecisionControl({
                     style={{ left: `${pctPos}%`, transform: "translateX(-50%)" }}
                   >
                     <div className="h-2 w-px bg-slate-400" />
-                    <div className="text-[10px] leading-tight text-slate-500 whitespace-nowrap tabular-nums">
+                    <div className="text-[10px] leading-tight text-muted-foreground whitespace-nowrap tabular-nums">
                       {t.label} ${t.value.toFixed(2)}
                     </div>
                   </div>
@@ -169,7 +169,7 @@ export default function PricingPrecisionControl({
             type="text"
             inputMode="decimal"
             aria-label={`${label} value in dollars per pound`}
-            className="w-24 h-12 rounded-xl border border-slate-300 pl-6 pr-2 text-right text-base font-semibold tabular-nums text-[#1d3f63] disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-[#17b3a6]"
+            className="w-24 h-12 rounded-xl border border-border pl-6 pr-2 text-right text-base font-semibold tabular-nums text-foreground disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-accent"
             value={text}
             disabled={locked}
             onChange={(e) => setText(e.target.value)}
@@ -190,13 +190,13 @@ export default function PricingPrecisionControl({
         </div>
       </div>
       {invalid && (
-        <p className="text-xs text-amber-700">
+        <p className="text-xs text-amber-300">
           Entries must be a number between $1.00 and $6.00/lb — reverted to the current rate.
         </p>
       )}
 
       {!locked && econ && economics && (
-        <div className="rounded-xl bg-[#1d3f63] text-white p-3" data-testid="unit-economics-preview">
+        <div className="rounded-xl bg-secondary text-white p-3" data-testid="unit-economics-preview">
           <div className="grid grid-cols-3 gap-2 text-center">
             <div>
               <div className="text-[11px] uppercase tracking-wide text-white/60">True net margin</div>
@@ -220,7 +220,7 @@ export default function PricingPrecisionControl({
           </div>
           <button
             type="button"
-            className="mt-2 mx-auto flex items-center gap-1 text-xs text-[#17b3a6] hover:text-white"
+            className="mt-2 mx-auto flex items-center gap-1 text-xs text-accent hover:text-white"
             onClick={() => setShowMath((s) => !s)}
             data-testid="button-show-math"
           >
@@ -251,11 +251,11 @@ export default function PricingPrecisionControl({
     <div className="relative" data-testid={testId}>
       <div className="pointer-events-none select-none opacity-70">{control}</div>
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-xl bg-white/55 backdrop-blur-[3px] text-center px-4">
-        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#1d3f63] text-white">
+        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary text-white">
           <Lock className="h-5 w-5" />
         </span>
-        <div className="text-sm font-semibold text-[#1d3f63]">Admin or Granted Permission Required</div>
-        <div className="text-xs text-slate-600">
+        <div className="text-sm font-semibold text-foreground">Admin or Granted Permission Required</div>
+        <div className="text-xs text-muted-foreground">
           Current rate <span className="font-semibold tabular-nums">${formatValue(value, spec)}/lb</span> — pricing
           changes are admin-only unless an admin grants you a capped allowance.
         </div>
@@ -263,7 +263,7 @@ export default function PricingPrecisionControl({
           <button
             type="button"
             onClick={onRequestOverride}
-            className="mt-1 rounded-lg bg-[#17b3a6] px-3 py-2 text-sm font-medium text-white hover:bg-[#0e8f84]"
+            className="mt-1 rounded-lg bg-accent px-3 py-2 text-sm font-medium text-accent-foreground hover:bg-accent/90"
             data-testid="button-request-override"
           >
             Request Admin Override

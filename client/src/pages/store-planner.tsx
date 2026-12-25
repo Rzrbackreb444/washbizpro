@@ -111,7 +111,7 @@ function Walkthrough() {
                   </Button>
                 ))}
               </div>
-              {answers[question.id] && <p className="text-xs text-emerald-800">{adviceFor(question, answers[question.id], profile.buying)}</p>}
+              {answers[question.id] && <p className="text-xs text-emerald-300">{adviceFor(question, answers[question.id], profile.buying)}</p>}
             </div>
           ))}
           <Button variant="ghost" size="sm" onClick={() => setAnswers({})}>
@@ -131,7 +131,7 @@ function Walkthrough() {
               <div key={l.id} className="flex justify-between gap-3 border-b pb-1">
                 <span>
                   {l.quantity} × {l.name}
-                  {l.confirmFirst && <span className="text-amber-700"> (confirm first)</span>}
+                  {l.confirmFirst && <span className="text-amber-300"> (confirm first)</span>}
                 </span>
                 <span className="whitespace-nowrap">
                   {money(l.low)} - {money(l.high)}
@@ -238,7 +238,7 @@ function FloorPlan() {
       <svg
         ref={svg}
         viewBox={`-1 -1 ${Math.max(10, room.width) + 2} ${Math.max(10, room.depth) + 2}`}
-        className="w-full max-h-[70vh] bg-white border rounded-lg touch-none select-none"
+        className="paper w-full max-h-[70vh] bg-card border rounded-lg touch-none select-none"
         onPointerMove={(e) => {
           if (!drag.current) return;
           const p = point(e);
@@ -255,7 +255,7 @@ function FloorPlan() {
             <path d="M5 0H0V5" fill="none" stroke="#e5e7eb" strokeWidth="0.08" />
           </pattern>
         </defs>
-        <rect x={0} y={0} width={room.width} height={room.depth} fill="url(#feet)" stroke="#1d3f63" strokeWidth={0.3} />
+        <rect x={0} y={0} width={room.width} height={room.depth} fill="url(#feet)" stroke="#8B95A1" strokeWidth={0.3} />
         {items
           .filter((i) => i.kind === "camera")
           .map((c) => {
@@ -345,7 +345,7 @@ function FloorPlan() {
             </p>
           )}
           {report.warnings.map((w) => (
-            <p key={w} className="text-amber-700">
+            <p key={w} className="text-amber-300">
               {w}
             </p>
           ))}
@@ -472,7 +472,7 @@ function FaultCodes() {
             {voice.isListening ? <MicOff className="h-4 w-4 text-destructive" /> : <Mic className="h-4 w-4" />}
           </Button>
         )}
-        <select className="border rounded-md px-3 h-10 text-sm bg-white" value={brand} onChange={(e) => setBrand(e.target.value)} aria-label="Brand">
+        <select className="border rounded-md px-3 h-10 text-sm bg-card" value={brand} onChange={(e) => setBrand(e.target.value)} aria-label="Brand">
           <option value="">All brands</option>
           {brands.map((b) => (
             <option key={b}>{b}</option>
@@ -487,7 +487,7 @@ function FaultCodes() {
       </HazardBorder>
       {hits.length === 0 && <p className="text-sm text-muted-foreground">No match in the library.</p>}
       {hits.map((c) => (
-        <details key={`${c.manufacturer}-${c.code}-${c.machineType}`} className="bg-white border rounded-lg p-3 text-sm">
+        <details key={`${c.manufacturer}-${c.code}-${c.machineType}`} className="bg-card border rounded-lg p-3 text-sm">
           <summary className="cursor-pointer font-medium">
             {c.manufacturer} {c.code} · {c.title} <span className="text-muted-foreground">({c.machineType})</span>
           </summary>
@@ -509,7 +509,7 @@ function FaultCodes() {
 
 export default function StorePlannerPage() {
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-background">
       <div className="print:hidden">
         <AppHeader surface="planner" />
       </div>
