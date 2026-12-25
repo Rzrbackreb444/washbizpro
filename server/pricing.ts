@@ -15,6 +15,8 @@ export interface WdfPriceBreakdown {
   addOnsTotal: number;
   deliveryFee: number;
   subtotal: number;
+  discount: number;
+  promoApplied: string | null;
   taxRate: number;
   taxAmount: number;
   total: number;
@@ -22,11 +24,41 @@ export interface WdfPriceBreakdown {
   breakdown: { minimumApplied: boolean; tierMultiplier: number };
 }
 
+/**
+ * Promo/discount rules live in the pricing config (`promoRules`):
+ *   { code: "SAVE10", type: "percent" | "amount", value: 10,
+ *     minSubtotal?: 25, active?: true }
+ * Percent is % off the pre-tax subtotal; amount is dollars off. The
+ * discount never exceeds the subtotal and never applies below the
+ * rule's minimum subtotal. Unknown/inactive codes discount nothing.
+ */
+export function computePromoDiscount(
+  subtotal: number,
+  promoCode: string | null | undefined,
+  pricingConfig: any
+): { discount: number; promoApplied: string | null } {
+  if (!promoCode) return { discount: 0, promoApplied: null };
+  const rules: any[] = Array.isArray(pricingConfig?.promoRules) ? pricingConfig.promoRules : [];
+  const rule = rules.find(
+    (r) => r && typeof r.code === "string" && r.code.toUpperCase() === promoCode.toUpperCase() && r.active !== false
+  );
+  if (!rule) return { discount: 0, promoApplied: null };
+  const minSubtotal = parseFloat(rule.minSubtotal) || 0;
+  if (subtotal < minSubtotal) return { discount: 0, promoApplied: null };
+  const value = parseFloat(rule.value) || 0;
+  let discount = 0;
+  if (rule.type === "percent") discount = subtotal * (Math.min(Math.max(value, 0), 100) / 100);
+  else if (rule.type === "amount") discount = value;
+  discount = Math.min(Math.max(discount, 0), subtotal);
+  return { discount: Math.round(discount * 100) / 100, promoApplied: rule.code };
+}
+
 export function calculateWdfPrice(config: {
   weight: number;
   serviceTier: "standard" | "express" | "same_day" | "premium";
   includeDelivery: boolean;
   addOns?: string[];
+  promoCode?: string | null;
   pricingConfig: any;
 }) {
   const pricing = config.pricingConfig || {};
@@ -80,11 +112,13 @@ export function calculateWdfPrice(config: {
   // Delivery fee
   const deliveryFee = config.includeDelivery ? pickupDeliveryFee : 0;
   
-  // Calculate subtotal and tax
+  // Calculate subtotal, promo discount, and tax (tax applies after discount)
   const subtotal = basePrice + addOnsTotal + deliveryFee;
-  const taxAmount = subtotal * (taxRate / 100);
-  const total = subtotal + taxAmount;
-  
+  const { discount, promoApplied } = computePromoDiscount(subtotal, config.promoCode, pricing);
+  const taxable = subtotal - discount;
+  const taxAmount = taxable * (taxRate / 100);
+  const total = taxable + taxAmount;
+
   return {
     weight: config.weight,
     effectiveWeight,
@@ -94,6 +128,8 @@ export function calculateWdfPrice(config: {
     addOnsTotal: Math.round(addOnsTotal * 100) / 100,
     deliveryFee: Math.round(deliveryFee * 100) / 100,
     subtotal: Math.round(subtotal * 100) / 100,
+    discount,
+    promoApplied,
     taxRate,
     taxAmount: Math.round(taxAmount * 100) / 100,
     total: Math.round(total * 100) / 100,
@@ -126,6 +162,13 @@ export const DEFAULT_PRICING_CONFIG = {
     { id: "hang-dry", name: "Hang Dry", priceType: "per_pound", price: 0.5 },
     { id: "special-care", name: "Special Care Items", priceType: "per_pound", price: 0.75 },
   ],
+  promoRules: [] as Array<{
+    code: string;
+    type: "percent" | "amount";
+    value: number;
+    minSubtotal?: number;
+    active?: boolean;
+  }>,
   taxRate: 8.25,
 };
 

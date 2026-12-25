@@ -1,0 +1,415 @@
+import { useMemo, useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import AppHeader from "@/components/AppHeader";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Users, Search, Plus, Archive, Wallet } from "lucide-react";
+
+interface CrmCustomer {
+  id: string;
+  laundromatId: string;
+  accountNumber: string;
+  accountName: string;
+  contactName: string;
+  phone: string | null;
+  email: string | null;
+  notes: string | null;
+  tags: string[];
+  status: string;
+  currentBalance: number;
+  orderCount: number;
+  totalSpent: number;
+  lastOrderAt: string | null;
+}
+
+interface CustomerDetail {
+  customer: CrmCustomer;
+  orders: Array<{
+    id: string;
+    orderNumber: string;
+    orderType: string;
+    status: string;
+    total: number;
+    totalWeight: number | null;
+    createdAt: string;
+  }>;
+  balanceEntries: Array<{
+    id: string;
+    amount: number;
+    balanceAfter: number;
+    reason: string;
+    createdAt: string;
+  }>;
+  stats: { totalOrders: number; totalSpent: number; avgOrderValue: number; lastOrderAt: string | null };
+}
+
+const money = (n: number) => `$${Number(n || 0).toFixed(2)}`;
+
+export default function CustomersPage() {
+  const { toast } = useToast();
+  const [search, setSearch] = useState("");
+  const [tag, setTag] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [form, setForm] = useState({
+    laundromatId: "",
+    accountName: "",
+    contactName: "",
+    phone: "",
+    email: "",
+    tags: "",
+    notes: "",
+  });
+  const [adjust, setAdjust] = useState({ amount: "", reason: "" });
+
+  const storesQuery = useQuery<any[]>({ queryKey: ["/api/stores"] });
+
+  const listUrl = useMemo(() => {
+    const params = new URLSearchParams();
+    if (search.trim()) params.set("search", search.trim());
+    if (tag.trim()) params.set("tag", tag.trim());
+    const qs = params.toString();
+    return qs ? `/api/crm/customers?${qs}` : "/api/crm/customers";
+  }, [search, tag]);
+
+  const listQuery = useQuery<{ customers: CrmCustomer[]; count: number }>({
+    queryKey: [listUrl],
+    queryFn: async () => {
+      const res = await apiRequest("GET", listUrl);
+      return res.json();
+    },
+  });
+
+  const detailQuery = useQuery<CustomerDetail>({
+    queryKey: ["/api/crm/customers", selectedId],
+    enabled: !!selectedId,
+    queryFn: async () => {
+      const res = await apiRequest("GET", `/api/crm/customers/${selectedId}`);
+      return res.json();
+    },
+  });
+
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: [listUrl] });
+    if (selectedId) queryClient.invalidateQueries({ queryKey: ["/api/crm/customers", selectedId] });
+  };
+
+  const createMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/crm/customers", {
+        laundromatId: form.laundromatId,
+        accountName: form.accountName,
+        contactName: form.contactName,
+        phone: form.phone || undefined,
+        email: form.email || undefined,
+        notes: form.notes || undefined,
+        tags: form.tags.split(",").map((t) => t.trim()).filter(Boolean),
+      });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      toast({ title: "Customer created", description: data.customer.accountNumber });
+      setCreateOpen(false);
+      setSelectedId(data.customer.id);
+      invalidate();
+    },
+    onError: (e: any) => toast({ title: "Could not create customer", description: e.message, variant: "destructive" }),
+  });
+
+  const adjustMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", `/api/crm/customers/${selectedId}/balance-adjustments`, {
+        amount: Number(adjust.amount),
+        reason: adjust.reason,
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Balance updated" });
+      setAdjust({ amount: "", reason: "" });
+      invalidate();
+    },
+    onError: (e: any) => toast({ title: "Adjustment failed", description: e.message, variant: "destructive" }),
+  });
+
+  const archiveMutation = useMutation({
+    mutationFn: async () => apiRequest("DELETE", `/api/crm/customers/${selectedId}`),
+    onSuccess: () => {
+      toast({ title: "Customer archived", description: "Order history is preserved." });
+      invalidate();
+    },
+    onError: (e: any) => toast({ title: "Archive failed", description: e.message, variant: "destructive" }),
+  });
+
+  const customers = listQuery.data?.customers ?? [];
+  const detail = detailQuery.data;
+
+  return (
+    <div className="min-h-screen bg-[#f6f8fa]" data-testid="page-customers">
+      <AppHeader surface="customers" />
+      <main className="mx-auto max-w-7xl px-4 py-6 space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold text-[#1d3f63] flex items-center gap-2">
+              <Users className="h-6 w-6 text-[#17b3a6]" /> Customers
+            </h1>
+            <p className="text-sm text-slate-600">
+              Customer records, unified order history, and account balances — computed from real orders.
+            </p>
+          </div>
+          <Button
+            className="bg-[#17b3a6] hover:bg-[#0e8f84] text-white"
+            onClick={() => setCreateOpen(true)}
+            data-testid="button-new-customer"
+          >
+            <Plus className="h-4 w-4 mr-1" /> New customer
+          </Button>
+        </div>
+
+        <div className="flex flex-wrap gap-3">
+          <div className="relative flex-1 min-w-[220px]">
+            <Search className="h-4 w-4 absolute left-3 top-3 text-slate-400" />
+            <Input
+              className="pl-9"
+              placeholder="Search name, phone, or email…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              data-testid="input-customer-search"
+            />
+          </div>
+          <Input
+            className="w-48"
+            placeholder="Filter by tag"
+            value={tag}
+            onChange={(e) => setTag(e.target.value)}
+            data-testid="input-customer-tag"
+          />
+        </div>
+
+        <div className="grid gap-6 lg:grid-cols-[1fr_420px]">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-[#1d3f63]">
+                {listQuery.isLoading ? "Loading…" : `${customers.length} customer${customers.length === 1 ? "" : "s"}`}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {listQuery.isError && (
+                <p className="text-sm text-red-600">Could not load customers. Try again.</p>
+              )}
+              {!listQuery.isLoading && customers.length === 0 && (
+                <p className="text-sm text-slate-500">No customers match. Add one to get started.</p>
+              )}
+              {customers.map((c) => (
+                <button
+                  key={c.id}
+                  onClick={() => setSelectedId(c.id)}
+                  className={`w-full text-left rounded-lg border p-3 transition hover:border-[#17b3a6] ${
+                    selectedId === c.id ? "border-[#17b3a6] bg-[#17b3a6]/5" : "border-slate-200 bg-white"
+                  }`}
+                  data-testid={`customer-row-${c.id}`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="font-medium text-[#1d3f63]">{c.contactName}</div>
+                    <div className="text-sm font-semibold text-[#1d3f63]">{money(c.totalSpent)}</div>
+                  </div>
+                  <div className="text-xs text-slate-500">
+                    {c.accountName} · {c.accountNumber}
+                    {c.phone ? ` · ${c.phone}` : ""}
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-1">
+                    {(c.tags || []).map((t) => (
+                      <Badge key={t} variant="secondary" className="text-[10px]">{t}</Badge>
+                    ))}
+                    <span className="text-[11px] text-slate-500">
+                      {c.orderCount} order{c.orderCount === 1 ? "" : "s"}
+                      {c.currentBalance !== 0 ? ` · balance ${money(c.currentBalance)}` : ""}
+                      {c.status === "closed" ? " · archived" : ""}
+                    </span>
+                  </div>
+                </button>
+              ))}
+            </CardContent>
+          </Card>
+
+          <Card data-testid="customer-detail">
+            <CardHeader>
+              <CardTitle className="text-[#1d3f63]">Customer detail</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {!selectedId && <p className="text-sm text-slate-500">Select a customer to see history and balance.</p>}
+              {selectedId && detailQuery.isLoading && <p className="text-sm text-slate-500">Loading…</p>}
+              {detail && (
+                <div className="space-y-4">
+                  <div>
+                    <div className="font-semibold text-[#1d3f63]">{detail.customer.contactName}</div>
+                    <div className="text-xs text-slate-500">
+                      {detail.customer.accountName} · {detail.customer.accountNumber}
+                      {detail.customer.email ? ` · ${detail.customer.email}` : ""}
+                      {detail.customer.phone ? ` · ${detail.customer.phone}` : ""}
+                    </div>
+                    {detail.customer.notes && <p className="mt-1 text-sm text-slate-600">{detail.customer.notes}</p>}
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-lg bg-slate-50 p-2">
+                      <div className="text-lg font-bold text-[#1d3f63]">{detail.stats.totalOrders}</div>
+                      <div className="text-[11px] text-slate-500">Orders</div>
+                    </div>
+                    <div className="rounded-lg bg-slate-50 p-2">
+                      <div className="text-lg font-bold text-[#1d3f63]">{money(detail.stats.totalSpent)}</div>
+                      <div className="text-[11px] text-slate-500">Total spent</div>
+                    </div>
+                    <div className="rounded-lg bg-slate-50 p-2">
+                      <div className="text-lg font-bold text-[#1d3f63]">{money(detail.customer.currentBalance)}</div>
+                      <div className="text-[11px] text-slate-500">Balance owed</div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="text-sm font-medium text-[#1d3f63] mb-1">Order history</div>
+                    {detail.orders.length === 0 && <p className="text-xs text-slate-500">No orders yet.</p>}
+                    <div className="space-y-1">
+                      {detail.orders.slice(0, 10).map((o) => (
+                        <div key={o.id} className="flex justify-between text-xs border-b border-slate-100 py-1">
+                          <span>#{o.orderNumber} · {o.orderType === "wash_dry_fold" ? "Wash & Fold" : "Register"} · {o.status}</span>
+                          <span className="font-medium">{money(o.total)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="rounded-lg border border-slate-200 p-3 space-y-2">
+                    <div className="text-sm font-medium text-[#1d3f63] flex items-center gap-1">
+                      <Wallet className="h-4 w-4 text-[#17b3a6]" /> Adjust balance
+                    </div>
+                    <div className="flex gap-2">
+                      <Input
+                        type="number"
+                        step="0.01"
+                        placeholder="Amount (+ charge, − payment)"
+                        value={adjust.amount}
+                        onChange={(e) => setAdjust({ ...adjust, amount: e.target.value })}
+                        data-testid="input-balance-amount"
+                      />
+                      <Input
+                        placeholder="Reason"
+                        value={adjust.reason}
+                        onChange={(e) => setAdjust({ ...adjust, reason: e.target.value })}
+                        data-testid="input-balance-reason"
+                      />
+                    </div>
+                    <Button
+                      size="sm"
+                      className="bg-[#1d3f63] hover:bg-[#17b3a6] text-white"
+                      disabled={!adjust.amount || !adjust.reason || adjustMutation.isPending}
+                      onClick={() => adjustMutation.mutate()}
+                      data-testid="button-balance-adjust"
+                    >
+                      Record adjustment
+                    </Button>
+                    {detail.balanceEntries.length > 0 && (
+                      <div className="space-y-1 pt-1">
+                        {detail.balanceEntries.slice(0, 5).map((e) => (
+                          <div key={e.id} className="flex justify-between text-xs text-slate-600">
+                            <span>{e.reason}</span>
+                            <span>{e.amount >= 0 ? "+" : ""}{money(e.amount)} → {money(e.balanceAfter)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {detail.customer.status !== "closed" && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-slate-600"
+                      onClick={() => archiveMutation.mutate()}
+                      data-testid="button-customer-archive"
+                    >
+                      <Archive className="h-4 w-4 mr-1" /> Archive customer
+                    </Button>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </main>
+
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="text-[#1d3f63]">New customer</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label>Store</Label>
+              <Select value={form.laundromatId} onValueChange={(v) => setForm({ ...form, laundromatId: v })}>
+                <SelectTrigger data-testid="select-customer-store"><SelectValue placeholder="Choose a store" /></SelectTrigger>
+                <SelectContent>
+                  {(storesQuery.data ?? []).map((s: any) => (
+                    <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label>Account name</Label>
+                <Input value={form.accountName} onChange={(e) => setForm({ ...form, accountName: e.target.value })} data-testid="input-customer-account" />
+              </div>
+              <div className="space-y-1">
+                <Label>Contact name</Label>
+                <Input value={form.contactName} onChange={(e) => setForm({ ...form, contactName: e.target.value })} data-testid="input-customer-contact" />
+              </div>
+              <div className="space-y-1">
+                <Label>Phone</Label>
+                <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} data-testid="input-customer-phone" />
+              </div>
+              <div className="space-y-1">
+                <Label>Email</Label>
+                <Input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} data-testid="input-customer-email" />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label>Tags (comma-separated)</Label>
+              <Input value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} placeholder="vip, route-1" data-testid="input-customer-tags" />
+            </div>
+            <div className="space-y-1">
+              <Label>Notes</Label>
+              <Textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} data-testid="input-customer-notes" />
+            </div>
+            <Button
+              className="w-full bg-[#17b3a6] hover:bg-[#0e8f84] text-white"
+              disabled={!form.laundromatId || !form.accountName || !form.contactName || createMutation.isPending}
+              onClick={() => createMutation.mutate()}
+              data-testid="button-customer-create"
+            >
+              Create customer
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

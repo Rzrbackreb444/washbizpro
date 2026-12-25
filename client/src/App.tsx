@@ -14,6 +14,9 @@ import Signup from "@/pages/signup";
 import Onboarding from "@/pages/onboarding";
 import Upgrade from "@/pages/upgrade";
 import Equipment from "@/pages/equipment";
+import Wdf from "@/pages/wdf";
+import Customers from "@/pages/customers";
+import StoreSettings from "@/pages/settings";
 
 export default function App() {
   return (
@@ -51,6 +54,21 @@ export default function App() {
             <Route path="/equipment">
               <RequireAuth>
                 <Equipment />
+              </RequireAuth>
+            </Route>
+            <Route path="/wdf">
+              <RequireAuth>
+                <Wdf />
+              </RequireAuth>
+            </Route>
+            <Route path="/customers">
+              <RequireAuth>
+                <Customers />
+              </RequireAuth>
+            </Route>
+            <Route path="/settings">
+              <RequireAuth>
+                <StoreSettings />
               </RequireAuth>
             </Route>
             <Route path="/laundry-order" component={LaundryOrderPortal} />
