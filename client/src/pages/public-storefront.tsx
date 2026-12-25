@@ -91,7 +91,9 @@ export default function PublicStorefrontPage() {
   const [subPromo, setSubPromo] = useState<string | null>(null);
   const [subConfirmSent, setSubConfirmSent] = useState(false);
 
-  useEffect(() => registerServiceWorker(), []);
+  useEffect(() => {
+    registerServiceWorker();
+  }, []);
 
   useEffect(() => {
     if (!slugOrId) return;
@@ -281,7 +283,7 @@ export default function PublicStorefrontPage() {
   return (
     <div className="min-h-screen bg-slate-50 pb-16">
       <SeoHead
-        title={`${store.name} — ${store.city}, ${store.state} | Laundry & Pickup`}
+        title={`${store.name} - ${store.city}, ${store.state} | Laundry & Pickup`}
         description={template.heroSubtitle[lang]}
         structuredData={schemas?.localBusinessSchema}
       />
@@ -560,7 +562,7 @@ export default function PublicStorefrontPage() {
                       style={{ backgroundColor: accent }}
                       className="w-full text-white font-semibold"
                     >
-                      {es ? "Confirmar Pedido" : "Submit Order to Store POS"} —{" "}
+                      {es ? "Confirmar Pedido" : "Submit Order to Store POS"} -{" "}
                       {quote ? fmt(quote.total) : ""}
                     </Button>
                   </>
@@ -614,7 +616,7 @@ export default function PublicStorefrontPage() {
                       No-Login 6-Digit SMS Order Tracker
                     </CardTitle>
                     <CardDescription>
-                      No password or app required—verify your phone to check live order progress.
+                      No password or app required-verify your phone to check live order progress.
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-2.5 text-xs">

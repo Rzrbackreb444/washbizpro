@@ -35,7 +35,7 @@ export default function PosLanding() {
   return (
     <>
       <SeoHead
-        title="WashBizPro — Laundromat POS, 7-Archetype Website Builder & Route OS"
+        title="WashBizPro - Laundromat POS, 7-Archetype Website Builder & Route OS"
         description="Run your entire laundromat from one system: per-pound tare pricing, 7-column WDF Kanban, 7-archetype website builder with /llm-info AI SEO, zero-rebill CVRPTW route optimization, 24/7 smart lockers, and WashBizHub SBA exit readiness."
         keywords={[
           "laundromat POS",
@@ -99,7 +99,7 @@ export default function PosLanding() {
                 asChild
               >
                 <Link href="/demo">
-                  Try Interactive Demo — No Signup
+                  Try Interactive Demo - No Signup
                   <ArrowRight className="w-4 h-4" />
                 </Link>
               </Button>
@@ -117,7 +117,7 @@ export default function PosLanding() {
                 Your Card Rate Matters More Than Your Software Fee
               </h2>
               <p className="text-sm text-slate-300">
-                Slide your monthly card volume to compare a transparent 2.65% target processing rate against ~4.0% bundled competitors — and see the exit equity it adds at a 4.12× SDE multiple.
+                Slide your monthly card volume to compare a transparent 2.65% target processing rate against ~4.0% bundled competitors - and see the exit equity it adds at a 4.12× SDE multiple.
               </p>
               <div className="pt-1">
                 <div className="flex justify-between text-xs font-mono mb-1">
@@ -237,14 +237,14 @@ export default function PosLanding() {
           {/* Checklist Callout */}
           <div className="bg-primary/10 border border-primary/30 rounded-xl p-8 space-y-6">
             <h2 className="text-3xl font-bold text-[#1d3f63]">
-              Everything Needed to Win Your Market — Zero Lock-In
+              Everything Needed to Win Your Market - Zero Lock-In
             </h2>
             <div className="grid md:grid-cols-2 gap-4 text-sm">
               {[
-                "Month-to-month freedom — no 48-month contracts or 50% early-termination fees",
+                "Month-to-month freedom - no 48-month contracts or 50% early-termination fees",
                 "Works alongside existing card systems (FasCard, ESD, SpyderWash, PayRange, LaundryCard, Speed Queen)",
                 "7 hot-swappable website archetypes with custom slug, EN/ES toggle, and /llm-info AI discovery",
-                "6-digit SMS-OTP order tracking & 24/7 Smart Locker PINs — zero customer app friction",
+                "6-digit SMS-OTP order tracking & 24/7 Smart Locker PINs - zero customer app friction",
                 "Built-in 2-Opt CVRPTW route optimizer with $0 per-stop API re-optimization charges",
                 "Live WashBizHub SBA 7(a) DSCR & exit-equity tracking from real verified sales",
               ].map((benefit, i) => (
@@ -282,7 +282,7 @@ export default function PosLanding() {
                     className="w-full bg-[#0e8f84] hover:bg-[#0b7a70] text-white"
                     asChild
                   >
-                    <Link href="/signup?plan=standard">Start Standard — $99/mo</Link>
+                    <Link href="/signup?plan=standard">Start Standard - $99/mo</Link>
                   </Button>
                 </CardContent>
               </Card>
@@ -309,7 +309,7 @@ export default function PosLanding() {
                     <li>✓ Portfolio WashBizHub SBA 7(a) Exit-Readiness Dossiers</li>
                   </ul>
                   <Button className="w-full bg-[#1d3f63] hover:bg-[#16304c] text-white" asChild>
-                    <Link href="/signup?plan=enterprise">Start Enterprise — $299/mo</Link>
+                    <Link href="/signup?plan=enterprise">Start Enterprise - $299/mo</Link>
                   </Button>
                 </CardContent>
               </Card>
@@ -320,7 +320,7 @@ export default function PosLanding() {
         <footer className="border-t mt-12">
           <div className="max-w-6xl mx-auto px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-muted-foreground">
             <span>
-              WashBiz<span className="text-[#17b3a6]">Pro</span> — Laundromat POS &amp; Website OS, powered by WashBizHub
+              WashBiz<span className="text-[#17b3a6]">Pro</span> - Laundromat POS &amp; Website OS, powered by WashBizHub
             </span>
             <nav className="flex items-center gap-4">
               <Link href="/demo" className="hover:text-foreground">

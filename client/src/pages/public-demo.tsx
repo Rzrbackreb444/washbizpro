@@ -14,7 +14,7 @@ function fmt(n: number) {
 }
 
 /**
- * Friction-free Public Interactive Demo Sandbox (/demo) — no signup required.
+ * Friction-free Public Interactive Demo Sandbox (/demo) - no signup required.
  * Mirrors WashBizHub's high-converting "try the real math before creating an account" UX.
  */
 export default function PublicDemoPage() {
@@ -42,7 +42,7 @@ export default function PublicDemoPage() {
     <div className="min-h-screen bg-slate-50">
       <SeoHead
         title="Interactive Laundromat POS & Website Builder Demo | WashBizPro"
-        description="Test WashBizPro's certified scale tare pricing, 7-archetype website builder, CVRPTW route density math, and SBA exit-equity lift instantly — no signup required."
+        description="Test WashBizPro's certified scale tare pricing, 7-archetype website builder, CVRPTW route density math, and SBA exit-equity lift instantly - no signup required."
       />
 
       <header className="bg-[#1d3f63] text-white">
@@ -67,7 +67,7 @@ export default function PublicDemoPage() {
       <main className="max-w-6xl mx-auto px-4 py-8 space-y-6">
         <div>
           <h1 className="text-3xl font-extrabold text-[#1d3f63]">
-            Test-Drive WashBizPro Instantly — No Account Required
+            Test-Drive WashBizPro Instantly - No Account Required
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
             Try the real counter scale math, privacy-safe bag tags, 7 website archetypes, and route-density economics before you sign up.

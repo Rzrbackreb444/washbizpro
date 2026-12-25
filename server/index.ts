@@ -1,4 +1,4 @@
-// WashBizPro server entry — standalone POS + Website Builder + CVRPTW Logistics + Floor Ops.
+// WashBizPro server entry - standalone POS + Website Builder + CVRPTW Logistics + Floor Ops.
 import express from "express";
 import path from "path";
 import fs from "fs";

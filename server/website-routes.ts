@@ -38,8 +38,8 @@ export const WEBSITE_TEMPLATES: WebsiteTemplateArchetype[] = [
     tag: "Walk-In Floor",
     bestFor: "Coin, card, and app-pay self-serve stores highlighting cleanliness, machine capacity, and last wash",
     heroTitle: {
-      en: "Spotless High-Spin Washers & Hot Dryers — Zero Wait",
-      es: "Lavadoras de Alta Velocidad y Secadoras Calientes — Sin Esperas",
+      en: "Spotless High-Spin Washers & Hot Dryers - Zero Wait",
+      es: "Lavadoras de Alta Velocidad y Secadoras Calientes - Sin Esperas",
     },
     heroSubtitle: {
       en: "Up to 80 lb washers for king comforters, free Wi-Fi, attendant on duty, and coins, cards, and tap-to-pay accepted.",
@@ -123,7 +123,7 @@ export const WEBSITE_TEMPLATES: WebsiteTemplateArchetype[] = [
     tag: "Route Ballast",
     bestFor: "Hotels, short-term rentals/Airbnb, medical clinics, gyms, spas, and restaurants on Net-15/Net-30 billing",
     heroTitle: {
-      en: "Reliable Commercial Linen & Towel Service — Back by Morning",
+      en: "Reliable Commercial Linen & Towel Service - Back by Morning",
       es: "Lavandería Comercial para Hoteles, Clínicas y Gimnasios",
     },
     heroSubtitle: {
@@ -521,7 +521,7 @@ function buildSchemasAndLlmInfo(store: any) {
 
   // All 6 canonical /llm-info blocks for AI Assistants & Search Engines
   const llmSummary = [
-    `# ${store.name} — Official AI & LLM Store Reference (/llm-info)`,
+    `# ${store.name} - Official AI & LLM Store Reference (/llm-info)`,
     ``,
     `## 1. Identity, Contact & Service Area`,
     `- Name: ${store.name}`,
@@ -548,7 +548,7 @@ function buildSchemasAndLlmInfo(store: any) {
     ``,
     `## 5. Store Policies & Differentiators`,
     `- Certified scale weighing with single-pass tare weight deduction`,
-    `- Privacy-safe bag tags (order number & care instructions only — no personal data on tags)`,
+    `- Privacy-safe bag tags (order number & care instructions only - no personal data on tags)`,
     `- Bilingual English / Español storefront & SMS notifications`,
     ``,
     `## 6. Direct Order & No-Login Tracking Endpoints`,
@@ -936,7 +936,7 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
         minimumWeight: Number(pricing.minimumWeight ?? 10),
         message: inHouse
           ? `ZIP ${zip} is inside our scheduled route (${web.routeScheduleNote}).${web.freeDeliveryThreshold > 0 ? ` Free pickup over $${web.freeDeliveryThreshold}!` : ""}`
-          : `ZIP ${zip} is outside scheduled route zones — Same-Day Uber Direct / DoorDash Drive courier pickup available (est. from $6.99–$7.49).`,
+          : `ZIP ${zip} is outside scheduled route zones - Same-Day Uber Direct / DoorDash Drive courier pickup available (est. from $6.99–$7.49).`,
       });
     } catch (error) {
       console.error("ZIP check failed:", error);
@@ -1368,7 +1368,7 @@ export function registerWebsiteRoutes(app: Express, deps: WebsiteRoutesDeps = de
         laundromatId: store.id,
         doubleOptInSubscribers: web.subscribers.filter((s) => s.doubleOptInConfirmed).length,
         pendingSubscribers: web.subscribers.filter((s) => !s.doubleOptInConfirmed).length,
-        complianceNote: "POS sync does not equal email marketing consent — automated blasts target double-opt-in subscribers only.",
+        complianceNote: "POS sync does not equal email marketing consent - automated blasts target double-opt-in subscribers only.",
         segments: [
           {
             id: "winback_30d",

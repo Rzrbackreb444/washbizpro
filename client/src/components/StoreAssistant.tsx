@@ -18,8 +18,14 @@ export default function StoreAssistant({ storeId, canSeeMoney }: { storeId: stri
   const endRef = useRef<HTMLDivElement>(null);
   const voice = useVoiceInput({ onFinalTranscript: (text: string) => setInput(text) });
 
-  useEffect(() => setMessages([]), [storeId]);
-  useEffect(() => endRef.current?.scrollIntoView({ block: "end" }), [messages, open]);
+  // Braces matter: newer browsers return a Promise from scrollIntoView, and React
+  // would try to call it as a cleanup function.
+  useEffect(() => {
+    setMessages([]);
+  }, [storeId]);
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "end" });
+  }, [messages, open]);
 
   const ask = useMutation({
     mutationFn: async (message: string): Promise<AssistantAnswer> =>
@@ -37,14 +43,13 @@ export default function StoreAssistant({ storeId, canSeeMoney }: { storeId: stri
   };
 
   if (!open) {
+    // The wrapper does the positioning: the button's own hover styles force position: relative.
     return (
-      <Button
-        onClick={() => setOpen(true)}
-        className="industrial fixed bottom-5 right-5 z-40 h-12 gap-2 rounded-full px-5 shadow-2xl"
-        data-testid="button-open-store-assistant"
-      >
-        <MessageSquareText className="h-5 w-5" /> Ask my store
-      </Button>
+      <div className="industrial fixed bottom-5 right-5 z-40">
+        <Button onClick={() => setOpen(true)} className="h-12 gap-2 rounded-full px-5 shadow-2xl" data-testid="button-open-store-assistant">
+          <MessageSquareText className="h-5 w-5" /> Ask my store
+        </Button>
+      </div>
     );
   }
 

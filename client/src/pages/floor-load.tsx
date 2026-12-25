@@ -15,7 +15,7 @@ import {
 import { Label } from "@/components/ui/label";
 
 /**
- * Floor load — live WDF saturation for one store (GET /api/floor/
+ * Floor load - live WDF saturation for one store (GET /api/floor/
  * load-metrics): stage counts, active pounds, average turnaround, SLA
  * breach risk (>24h standard / >6h same-day) and rolling 7-day peak
  * arrival hours. The same metrics feed the pricing engine, so what the
@@ -102,7 +102,7 @@ export default function FloorLoadPage() {
                     <Timer className="h-4 w-4 text-[#17b3a6]" /> Avg turnaround (7d)
                   </div>
                   <div className="mt-1 text-3xl font-bold tabular-nums text-[#1d3f63]">
-                    {m.avgTurnaroundHours != null ? `${m.avgTurnaroundHours}h` : "—"}
+                    {m.avgTurnaroundHours != null ? `${m.avgTurnaroundHours}h` : "-"}
                   </div>
                   <div className="text-xs text-slate-500">
                     {m.completedLast7Days > 0
@@ -160,7 +160,7 @@ export default function FloorLoadPage() {
                 <p className="mt-3 text-xs text-slate-500">
                   Updated {new Date(m.generatedAt).toLocaleTimeString()} · refreshes every minute. Surge pricing
                   triggers when the queue is heavy and live busyness runs hot; off-peak promos trigger when
-                  Tue–Wed share runs low — see Pricing intelligence.
+                  Tue–Wed share runs low - see Pricing intelligence.
                 </p>
               </CardContent>
             </Card>

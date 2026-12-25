@@ -182,7 +182,7 @@ export default function WebsiteBuilderPage() {
         </div>
 
         <Tabs defaultValue="studio" className="space-y-4">
-          <TabsList>
+          <TabsList className="h-auto flex-wrap">
             <TabsTrigger value="studio">
               <Globe className="h-4 w-4 mr-1.5" />
               Design &amp; 7 Archetypes
@@ -769,7 +769,7 @@ export default function WebsiteBuilderPage() {
               Track Your Laundry &amp; Get 15% Off
             </div>
             <p className="text-xs text-slate-600">
-              Visit our live portal — no app download or password needed:
+              Visit our live portal - no app download or password needed:
             </p>
             <div className="font-mono text-sm font-bold bg-slate-100 py-2 px-3 rounded">
               {window.location.origin}

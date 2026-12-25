@@ -4419,7 +4419,7 @@ Format your response as JSON with these fields:
     }
   });
 
-  // (Duplicate GET /api/pos/customers removed — canonical handler lives at line 758.)
+  // (Duplicate GET /api/pos/customers removed - canonical handler lives at line 758.)
 
 
   // GET /api/pos/transactions/today - Get today's transactions

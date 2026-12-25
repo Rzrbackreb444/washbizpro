@@ -1,13 +1,13 @@
 # WashBizPro
 
-Complete all-in-one Laundromat Operating System for **washbizpro.com** — combining Counter POS, Certified USB Scale Tare Pricing, 7-Column WDF Production Kanban, 7-Archetype Auto-Synced Website Builder (`/site/:slug` + `/llm-info` AI SEO), Zero-Rebill CVRPTW + 2-Opt Route Optimization, Hybrid Gig Overflow, 24/7 Smart Lockers, Service Guy AI Repair Diagnostics, and the **WashBizHub / Grand Stage Exits** SBA 7(a) Exit-Readiness Bridge.
+Complete all-in-one Laundromat Operating System for **washbizpro.com** - combining Counter POS, Certified USB Scale Tare Pricing, 7-Column WDF Production Kanban, 7-Archetype Auto-Synced Website Builder (`/site/:slug` + `/llm-info` AI SEO), Zero-Rebill CVRPTW + 2-Opt Route Optimization, Hybrid Gig Overflow, 24/7 Smart Lockers, Service Guy AI Repair Diagnostics, and the **WashBizHub / Grand Stage Exits** SBA 7(a) Exit-Readiness Bridge.
 
 ## Workspaces & Public Surfaces
 
-- **Register (`POS Suite` — `/pos-suite`)**: Counter register with server-authoritative WDF & itemized pricing, single-pass tare weight deduction, 0% state service-tax support, department tax split (service vs. retail), customer accounts, WDF subscriptions, and blind denomination shift cash-drawer counts.
+- **Register (`POS Suite` - `/pos-suite`)**: Counter register with server-authoritative WDF & itemized pricing, single-pass tare weight deduction, 0% state service-tax support, department tax split (service vs. retail), customer accounts, WDF subscriptions, and blind denomination shift cash-drawer counts.
 - **WDF Production Floor (`/wdf-floor`)**:
   - **7-Column WDF Kanban** (`To Do → Sort → Wash → Dry → Fold → Done → Picked Up`) with automated customer ready-SMS triggers on `Done`.
-  - **Privacy-Safe 4×2 Thermal Bag Tags** (order #, service, weight, care notes, barcode — zero customer PII or dollar amounts on tags).
+  - **Privacy-Safe 4×2 Thermal Bag Tags** (order #, service, weight, care notes, barcode - zero customer PII or dollar amounts on tags).
   - **WebSerial Certified USB Scale Bridge** (`navigator.serial` live weight capture + tare calculator).
   - **Employee Theft & Shift Variance Guard** (machine-start-to-ticket load ratios, unpaid ready/completed flags, shift drawer variance ledger).
   - **FLSA Piece-Rate Overtime & 29 CFR § 531.54 Tip-Pool Validator** (automatic minimum-wage top-ups, `0.5×` regular-rate piece OT bonus, strict manager/supervisor tip-pool exclusion).
@@ -66,3 +66,21 @@ Before you turn things on:
 - **"How it works", "Items we can't take" and "Gift card balance" blocks are off** until you turn them on in the builder, so read the wording first.
 - **Texts** (approval requests, message alerts) need Twilio and `PUBLIC_BASE_URL`. Without them the app says the text was not sent.
 - **Distance fees** need the store's saved latitude and longitude. An address that cannot be located is charged no distance fee and the order is flagged.
+
+## Owner tools
+
+| Page | What it does |
+| --- | --- |
+| `/dashboard` | Drag-and-drop tiles on real orders, machines and staff, CSV export, "Ask my store" |
+| `/deal-simulator` | Acquisition underwriting: capital stack, water bill check, three ways to buy |
+| `/store-planner` | Automation walk, floor plan with saved and shared layouts, property facts, store value, fault codes |
+| `/ops-hub` | Assembly racks, timeclock, plant transfers, demand, live machine board |
+| `/kiosk?store=<id>` | Customer drop-off screen |
+| `/ad-studio` | Posters, posts and flyers |
+
+The website builder adds page blocks, search and link preview settings, an email sign-up prompt and an
+automated store chat (off until the owner turns it on).
+
+After updating, run `npm run db:push`. It creates `time_entries`, `plant_transfers`, `site_images` and any
+tables still missing from earlier releases. Set `PUBLIC_BASE_URL` so link previews use your real address.
+Keep the database time zone on UTC (the Cloud SQL default) so orders land on the right day.

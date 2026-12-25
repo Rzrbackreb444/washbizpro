@@ -103,7 +103,7 @@ export default function WdfFloorPage() {
       totalTipPool: Number(tipPool) || 0,
       staff: [
         {
-          name: "Elena (Lead Folder — Piece Rate)",
+          name: "Elena (Lead Folder - Piece Rate)",
           role: "folder",
           hoursWorked: 44,
           pieceLbsFolded: 2450,
@@ -493,7 +493,7 @@ export default function WdfFloorPage() {
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">
-                  WashBizHub / Grand Stage Exits — Live SBA 7(a) Exit Readiness
+                  WashBizHub / Grand Stage Exits - Live SBA 7(a) Exit Readiness
                 </CardTitle>
                 <CardDescription>
                   Deducts fully loaded WDF/PUD labor (eliminating the 71% M&amp;A labor lie) and benchmarks your real POS run-rate against SBA 1.25× DSCR underwriting rules.

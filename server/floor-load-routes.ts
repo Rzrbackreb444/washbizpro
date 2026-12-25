@@ -1,9 +1,9 @@
 /**
- * Wave 4 — floor load metrics endpoint (Agent 4):
+ * Wave 4 - floor load metrics endpoint (Agent 4):
  *
  *   GET /api/floor/load-metrics?laundromatId=<id>
  *
- * Read-only. Aggregates the store's WDF orders (all statuses — the
+ * Read-only. Aggregates the store's WDF orders (all statuses - the
  * aggregator separates active load from completions) through
  * computeFloorLoadMetrics. The pricing intelligence engine reads the
  * same shape server-side; this route is the staff-facing surface.

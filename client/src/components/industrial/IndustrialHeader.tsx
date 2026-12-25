@@ -34,7 +34,8 @@ export function IndustrialHeader({
       className="relative rounded-sm border-2 overflow-hidden shadow-2xl"
       style={{
         borderColor: COPPER,
-        background: "linear-gradient(135deg, rgba(184,115,51,0.10) 0%, #08090A 55%, #0B0D10 100%)",
+        backgroundColor: INK,
+        backgroundImage: "linear-gradient(135deg, rgba(184,115,51,0.10) 0%, #08090A 55%, #0B0D10 100%)",
       }}
       data-testid={testId}
     >
