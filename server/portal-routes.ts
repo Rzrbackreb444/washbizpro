@@ -206,7 +206,8 @@ export function registerPortalRoutes(app: Express) {
           totalWeight: String(w),
           specialInstructions: instructions,
           // What the order was priced from, so a re-weigh reprices it the same way.
-          wdfDetails: writeTrustDetails(null, {
+          // The top-level keys are what the counter screens read.
+          wdfDetails: writeTrustDetails({ serviceTier, includeDelivery: !!includeDelivery, addOnIds: cleanAddOns }, {
             estimatedWeight: w,
             bagTags: [],
             protection: prepared.value.protection,
