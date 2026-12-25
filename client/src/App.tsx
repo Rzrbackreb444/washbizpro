@@ -23,6 +23,9 @@ import Wdf from "@/pages/wdf";
 import Customers from "@/pages/customers";
 import StoreSettings from "@/pages/settings";
 import TrackOrderPage from "@/pages/track-order";
+import FloorLoadPage from "@/pages/floor-load";
+import PricingIntelligencePage from "@/pages/pricing-intelligence";
+import MyOrderPage from "@/pages/my-order";
 import BagsClaimsPage from "@/pages/bags-claims";
 import StorePlannerPage from "@/pages/store-planner";
 
@@ -39,7 +42,7 @@ export default function App() {
             <Route path="/signup" component={Signup} />
             <Route path="/site/:slugOrId" component={PublicStorefrontPage} />
             <Route path="/laundry-order" component={LaundryOrderPortal} />
-            <Route path="/track/:id" component={TrackOrderPage} />
+            <Route path="/my-order/:id" component={MyOrderPage} />
             <Route path="/bags">
               <RequireAuth>
                 <BagsClaimsPage />
@@ -98,6 +101,18 @@ export default function App() {
                 <Wdf />
               </RequireAuth>
             </Route>
+            <Route path="/floor-load">
+              <RequireAuth>
+                <FloorLoadPage />
+              </RequireAuth>
+            </Route>
+            <Route path="/pricing-intelligence">
+              <RequireAuth>
+                <PricingIntelligencePage />
+              </RequireAuth>
+            </Route>
+            {/* Public customer tracking — token-gated, no login */}
+            <Route path="/track/:token" component={TrackOrderPage} />
             <Route path="/customers">
               <RequireAuth>
                 <Customers />

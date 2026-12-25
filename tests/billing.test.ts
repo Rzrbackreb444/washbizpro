@@ -8,7 +8,12 @@ import {
   handleBillingWebhookEvent,
   type BillingDeps,
 } from "../server/billing";
-import { STRIPE_PRICE_IDS, STRIPE_PAYMENT_LINKS } from "../server/tiers";
+import {
+  STRIPE_PRICE_IDS,
+  STRIPE_PAYMENT_LINKS,
+  STRIPE_TEST_PRICE_IDS,
+  STRIPE_TEST_PAYMENT_LINKS,
+} from "../server/tiers";
 
 /**
  * Money-chain proof (Wave 1, audit §5): signup → Checkout → webhook →
@@ -340,5 +345,71 @@ describe("payment-link claim flow", () => {
     });
     expect(result.ok).toBe(false);
     expect(userStore.get("user-6")!.subscriptionTier).toBe("free");
+  });
+});
+
+describe("Test-mode wiring (test key → test Stripe objects)", () => {
+  function makeTestModeDeps(): BillingDeps {
+    return { ...makeBillingDeps(), stripeLivemode: () => false };
+  }
+
+  it("checkout is created with the TEST price when the key is a test key", async () => {
+    seedUser("user-t1", "testmode@example.com");
+    const { createSubscriptionCheckout } = await import("../server/billing");
+    const before = createdCheckoutParams.length;
+    const result = await createSubscriptionCheckout(
+      makeTestModeDeps(),
+      userStore.get("user-t1"),
+      "standard",
+      "http://localhost"
+    );
+    expect("url" in result).toBe(true);
+    const params = createdCheckoutParams[before];
+    expect(params.line_items[0].price).toBe(STRIPE_TEST_PRICE_IDS.standard);
+    expect(params.line_items[0].price).not.toBe(STRIPE_PRICE_IDS.standard);
+  });
+
+  it("a test-mode subscription's webhook resolves its tier from the TEST price", async () => {
+    seedUser("user-t2", "testhook@example.com");
+    fakeSubscription("sub_test_1", STRIPE_TEST_PRICE_IDS.enterprise, "active", "cus_t2");
+    await handleBillingWebhookEvent(makeTestModeDeps(), {
+      id: "evt_test_1",
+      type: "checkout.session.completed",
+      data: {
+        object: {
+          id: "cs_test_mode_1",
+          mode: "subscription",
+          payment_status: "paid",
+          client_reference_id: "user-t2",
+          customer: "cus_t2",
+          subscription: "sub_test_1",
+        },
+      },
+    });
+    expect(userStore.get("user-t2")!.subscriptionTier).toBe("enterprise");
+    expect(userStore.get("user-t2")!.stripeSubscriptionId).toBe("sub_test_1");
+  });
+
+  it("claim finds purchases made through the TEST payment link in test mode", async () => {
+    seedUser("user-t3", "testclaim@example.com");
+    fakeSubscription("sub_test_2", STRIPE_TEST_PRICE_IDS.standard, "active", "cus_t3");
+    checkoutSessions.set("cs_test_claim_1", {
+      id: "cs_test_claim_1",
+      mode: "subscription",
+      payment_status: "paid",
+      payment_link: STRIPE_TEST_PAYMENT_LINKS.standard.id,
+      customer: "cus_t3",
+      subscription: "sub_test_2",
+      customer_details: { email: "testclaim@example.com" },
+    });
+    const { claimPaymentLinkPurchase } = await import("../server/billing");
+    const result = await claimPaymentLinkPurchase(
+      makeTestModeDeps(),
+      userStore.get("user-t3"),
+      {}
+    );
+    expect(result.ok).toBe(true);
+    expect(result.tier).toBe("standard");
+    expect(userStore.get("user-t3")!.subscriptionTier).toBe("standard");
   });
 });

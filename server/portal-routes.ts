@@ -247,7 +247,7 @@ export function registerPortalRoutes(app: Express) {
           estimatedWeight: w,
           protection: prepared.value.protection,
           tip: breakdown.tip,
-          trackingPath: `/track/${order.id}`,
+          trackingPath: `/my-order/${order.id}`,
         },
       });
     } catch (error) {

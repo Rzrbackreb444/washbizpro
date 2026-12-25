@@ -1,327 +1,174 @@
-import { useCallback, useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useRoute } from "wouter";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { CheckCircle2, Circle, Phone, ShieldCheck } from "lucide-react";
+import { Check, Loader2, PackageCheck } from "lucide-react";
 
 /**
- * The customer's order page: bag-by-bag progress, weight-change approval,
- * messages with the store, and claims. It opens with the order link plus the
- * phone number used at checkout.
+ * Public order tracking — /track/:token, no login. The page renders the
+ * black Next-Gen card identity (black card, white lettering, teal accent
+ * only) and shows exactly what the server's whitelist payload carries:
+ * store name, live status, step timestamps, ETA. There is no price,
+ * payment or personal data on this page because the API never sends it.
  */
 
-interface Tracking {
-  id: string;
-  transactionNumber: string;
-  status: string;
-  paymentStatus: string;
-  total: number;
-  weight: number | null;
-  store: { name: string; phone: string | null } | null;
-  custody: {
-    enabled: boolean;
-    bagTags: string[];
-    stages: Array<{ stage: string; label: string; firstAt: string | null; bagsScanned: number; complete: boolean }>;
-  };
-  protection: { planName: string; perItemLimit: number; perOrderLimit: number } | null;
-  tip: number;
-  weightApproval: {
-    status: "pending" | "approved" | "declined";
-    estimatedWeight: number;
-    actualWeight: number;
-    changePercent: number;
-    previousTotal: number;
-    newTotal: number;
-  } | null;
-  messaging: { enabled: boolean; thread: Array<{ from: "customer" | "store"; body: string; at: string | null }> };
-  claims: {
-    window: { open: boolean; closesAt: string | null; reason: string | null };
-    list: Array<{ id: string; item: string; amountClaimed: number; status: string; amountApproved?: number; resolutionNote?: string }>;
-  };
-}
+const STEPS = [
+  { key: "received", label: "Received" },
+  { key: "washing", label: "Washing" },
+  { key: "drying", label: "Drying" },
+  { key: "folding", label: "Folding" },
+  { key: "ready", label: "Ready" },
+  { key: "out_for_delivery", label: "Out for delivery" },
+  { key: "picked_up", label: "Picked up" },
+  { key: "delivered", label: "Delivered" },
+] as const;
 
-const money = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n);
-const when = (v: string | null) => (v ? new Date(v).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
-
-function storedPhone(orderId: string): string {
-  try {
-    return sessionStorage.getItem(`wbp-phone-${orderId}`) || "";
-  } catch {
-    return "";
-  }
-}
+const fmt = (iso: string | null) =>
+  iso
+    ? new Date(iso).toLocaleString(undefined, {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      })
+    : null;
 
 export default function TrackOrderPage() {
-  const [, params] = useRoute("/track/:id");
-  const orderId = params?.id || "";
-  const [phone, setPhone] = useState(() => storedPhone(orderId));
-  const [submitted, setSubmitted] = useState(() => !!storedPhone(orderId));
-  const [data, setData] = useState<Tracking | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const [claim, setClaim] = useState({ item: "", description: "", amountClaimed: "" });
-  const [claimOpen, setClaimOpen] = useState(false);
+  const [, params] = useRoute("/track/:token");
+  const token = params?.token ?? "";
 
-  const load = useCallback(async () => {
-    const res = await fetch(`/api/portal/orders/${encodeURIComponent(orderId)}/tracking?phone=${encodeURIComponent(phone)}`);
-    const body = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(body?.error || "Could not load the order");
-    setData(body);
-    setError(null);
-    try {
-      sessionStorage.setItem(`wbp-phone-${orderId}`, phone);
-    } catch {
-      /* not remembered between visits */
-    }
-  }, [orderId, phone]);
+  const query = useQuery<any>({
+    queryKey: ["/api/track", token],
+    enabled: !!token,
+    retry: false,
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      const res = await fetch(`/api/track/${encodeURIComponent(token)}`);
+      if (!res.ok) throw new Error(res.status === 404 ? "not-found" : `HTTP ${res.status}`);
+      return res.json();
+    },
+  });
 
-  useEffect(() => {
-    if (!submitted) return;
-    load().catch((e) => setError(e.message));
-    const timer = setInterval(() => load().catch(() => {}), 45_000);
-    return () => clearInterval(timer);
-  }, [submitted, load]);
-
-  const send = async (path: string, payload: Record<string, unknown>) => {
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await fetch(`/api/portal/orders/${encodeURIComponent(orderId)}/${path}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone, ...payload }),
-      });
-      const body = await res.json().catch(() => null);
-      if (!res.ok) {
-        // The order may have moved on; show its current state with the reason.
-        await load().catch(() => {});
-        throw new Error(body?.error || "That did not go through");
-      }
-      setData(body);
-      return true;
-    } catch (e: any) {
-      setError(e.message);
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (!data) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-        <Card className="max-w-sm w-full">
-          <CardHeader>
-            <CardTitle className="text-[#1d3f63]">Your order</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form
-              className="space-y-3"
-              onSubmit={(e) => {
-                e.preventDefault();
-                setError(null);
-                if (submitted) load().catch((err) => setError(err.message));
-                else setSubmitted(true);
-              }}
-            >
-              <Label htmlFor="track-phone">Phone number used at checkout</Label>
-              <Input id="track-phone" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="min-h-[48px]" />
-              <Button type="submit" className="w-full min-h-[48px]" disabled={phone.replace(/\D/g, "").length < 7}>
-                Show my order
-              </Button>
-              {error && (
-                <p className="text-sm text-destructive" role="alert">
-                  {error}
-                </p>
-              )}
-            </form>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
-  const approval = data.weightApproval;
+  const data = query.data;
+  const stepTimes = new Map<string, string>();
+  for (const s of data?.steps ?? []) stepTimes.set(s.status, s.at);
+  const currentIdx = data ? STEPS.findIndex((s) => s.key === data.status) : -1;
+  const cancelled = data?.status === "cancelled";
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="bg-[#1d3f63] text-white">
-        <div className="max-w-xl mx-auto px-4 py-5">
-          <h1 className="text-xl font-bold">{data.store?.name}</h1>
-          <p className="text-sm text-white/85">
-            Order {data.transactionNumber} · <span className="capitalize">{data.status.replace(/_/g, " ")}</span> · {money(data.total)} (
-            {data.paymentStatus})
-          </p>
-          {data.store?.phone && (
-            <a href={`tel:${data.store.phone}`} className="mt-1 inline-flex items-center gap-2 text-sm underline">
-              <Phone className="h-4 w-4" /> {data.store.phone}
-            </a>
-          )}
-        </div>
-      </header>
-
-      <main className="max-w-xl mx-auto px-4 py-5 space-y-4">
-        {error && (
-          <p className="text-sm text-destructive" role="alert">
-            {error}
-          </p>
-        )}
-
-        {approval?.status === "pending" && (
-          <Card className="border-amber-500">
-            <CardHeader>
-              <CardTitle className="text-[#1d3f63]">Approve your new total</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 text-sm">
-              <p>
-                Your laundry weighed <strong>{approval.actualWeight} lb</strong>, {approval.changePercent}% over your{" "}
-                {approval.estimatedWeight} lb estimate.
-              </p>
-              <p>
-                Total goes from {money(approval.previousTotal)} to <strong>{money(approval.newTotal)}</strong>.
-              </p>
-              <div className="flex gap-2">
-                <Button className="flex-1 min-h-[48px]" disabled={busy} onClick={() => send("weight-approval", { decision: "approve" })}>
-                  Approve
-                </Button>
-                <Button
-                  variant="outline"
-                  className="flex-1 min-h-[48px]"
-                  disabled={busy}
-                  onClick={() => send("weight-approval", { decision: "decline" })}
-                >
-                  Decline
-                </Button>
+    <div className="min-h-screen bg-[#05080d] flex items-start sm:items-center justify-center p-4" data-testid="page-track">
+      <div className="w-full max-w-md">
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#05080d] via-[#0b1220] to-[#05080d] text-white shadow-2xl border border-white/10">
+          <div
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                "radial-gradient(420px 180px at 85% -10%, rgba(23,179,166,.35), transparent 60%), radial-gradient(300px 160px at -10% 110%, rgba(23,179,166,.18), transparent 60%)",
+            }}
+          />
+          <div className="relative p-6 space-y-6">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="font-extrabold tracking-[0.14em] text-[15px]">
+                  WASHBIZ<span className="text-[#17b3a6]">PRO</span>
+                </div>
+                <div className="text-[10px] tracking-[0.3em] text-white/55 mt-0.5">LAUNDROMAT OS</div>
               </div>
-            </CardContent>
-          </Card>
-        )}
-        {approval?.status === "declined" && (
-          <p className="text-sm">You declined the new total. The store will contact you about what to do next.</p>
-        )}
+              <span className="inline-block rounded-full border border-white/25 bg-[#0d1b2e] px-3.5 py-1.5 text-xs font-bold tracking-wide">
+                Order Tracking
+              </span>
+            </div>
 
-        {data.custody.enabled && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-[#1d3f63]">Where your laundry is</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {data.custody.stages.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Updates appear here once your bags are tagged.</p>
-              ) : (
-                <ol className="space-y-3">
-                  {data.custody.stages.map((s) => (
-                    <li key={s.stage} className="flex items-start gap-3 text-sm">
-                      {s.complete ? (
-                        <CheckCircle2 className="h-5 w-5 text-[#0e8f84] shrink-0" />
-                      ) : (
-                        <Circle className="h-5 w-5 text-muted-foreground shrink-0" />
-                      )}
-                      <span className="flex-1">
-                        <span className="font-semibold">{s.label}</span>
-                        <span className="block text-xs text-muted-foreground">
-                          {s.bagsScanned} of {data.custody.bagTags.length} bags · {when(s.firstAt)}
-                        </span>
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </CardContent>
-          </Card>
-        )}
+            {query.isLoading && (
+              <div className="flex items-center gap-2 text-white/70 py-8 justify-center">
+                <Loader2 className="h-5 w-5 animate-spin" /> Loading your order…
+              </div>
+            )}
 
-        {data.messaging.enabled && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-[#1d3f63]">Message the store</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <ul className="space-y-2">
-                {data.messaging.thread.map((m, i) => (
-                  <li key={i} className={`text-sm rounded-lg p-3 ${m.from === "customer" ? "bg-[#17b3a6]/10 ml-8" : "bg-white border mr-8"}`}>
-                    <span className="whitespace-pre-wrap break-words">{m.body}</span>
-                    <span className="block text-[11px] text-muted-foreground mt-1">
-                      {m.from === "customer" ? "You" : data.store?.name} · {when(m.at)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <Textarea value={message} maxLength={1000} onChange={(e) => setMessage(e.target.value)} placeholder="Gate code, stain to look at, change of time…" />
-              <Button
-                className="min-h-[48px]"
-                disabled={busy || !message.trim()}
-                onClick={async () => {
-                  if (await send("messages", { body: message })) setMessage("");
-                }}
-              >
-                Send
-              </Button>
-            </CardContent>
-          </Card>
-        )}
-
-        {(data.protection || data.claims.list.length > 0) && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-[#1d3f63] flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-[#17b3a6]" /> Protection
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 text-sm">
-              {data.protection && (
-                <p>
-                  {data.protection.planName}: up to {money(data.protection.perItemLimit)} per item, {money(data.protection.perOrderLimit)} per
-                  order.
+            {query.isError && (
+              <div className="py-8 text-center space-y-2">
+                <div className="text-lg font-semibold">We couldn't find that tracking link</div>
+                <p className="text-sm text-white/60">
+                  The link may have been replaced with a newer one — ask the store to resend it.
                 </p>
-              )}
-              {data.claims.list.map((c) => (
-                <div key={c.id} className="border rounded-lg p-3">
-                  <p className="font-semibold">
-                    {c.item} · {money(c.amountClaimed)} · <span className="capitalize">{c.status}</span>
-                  </p>
-                  {c.amountApproved ? <p>Approved: {money(c.amountApproved)}</p> : null}
-                  {c.resolutionNote && <p className="text-muted-foreground">{c.resolutionNote}</p>}
+              </div>
+            )}
+
+            {data && (
+              <>
+                <div>
+                  <div className="text-[11px] uppercase tracking-[0.22em] text-white/55">Laundromat</div>
+                  <div className="text-2xl font-extrabold leading-tight">{data.storeName}</div>
+                  <div className="text-sm text-white/60 mt-1">
+                    Dropped off {fmt(data.receivedAt)}
+                    {data.promisedTime ? ` · Promised by ${fmt(data.promisedTime)}` : ""}
+                  </div>
                 </div>
-              ))}
-              {!data.claims.window.open ? (
-                <p className="text-muted-foreground">{data.claims.window.reason}</p>
-              ) : !claimOpen ? (
-                <Button variant="outline" className="min-h-[48px]" onClick={() => setClaimOpen(true)}>
-                  File a claim
-                </Button>
-              ) : (
-                <div className="space-y-2">
-                  <Input placeholder="Which item?" value={claim.item} onChange={(e) => setClaim({ ...claim, item: e.target.value })} />
-                  <Textarea placeholder="What happened?" value={claim.description} onChange={(e) => setClaim({ ...claim, description: e.target.value })} />
-                  <Input
-                    placeholder="Amount ($)"
-                    inputMode="decimal"
-                    value={claim.amountClaimed}
-                    onChange={(e) => setClaim({ ...claim, amountClaimed: e.target.value.replace(/[^0-9.]/g, "") })}
-                  />
-                  <Button
-                    className="min-h-[48px]"
-                    disabled={busy}
-                    onClick={async () => {
-                      if (await send("claims", { ...claim, amountClaimed: Number(claim.amountClaimed) })) {
-                        setClaimOpen(false);
-                        setClaim({ item: "", description: "", amountClaimed: "" });
-                      }
-                    }}
-                  >
-                    Submit claim
-                  </Button>
+
+                {data.isReady && (
+                  <div className="flex items-center gap-3 rounded-2xl bg-[#17b3a6] px-4 py-3 text-[#04241f]">
+                    <PackageCheck className="h-6 w-6 shrink-0" />
+                    <div>
+                      <div className="font-bold leading-tight">Your laundry is ready</div>
+                      <div className="text-xs opacity-80">Washed, folded and waiting for pickup.</div>
+                    </div>
+                  </div>
+                )}
+
+                {cancelled ? (
+                  <div className="rounded-2xl border border-white/15 px-4 py-3 text-sm text-white/80">
+                    This order was cancelled. Please contact the store with any questions.
+                  </div>
+                ) : (
+                  <ol className="space-y-0.5">
+                    {STEPS.map((step, i) => {
+                      const at = stepTimes.get(step.key);
+                      const done = at != null || i < currentIdx;
+                      const current = data.status === step.key;
+                      const hiddenTerminal =
+                        (step.key === "picked_up" || step.key === "delivered") &&
+                        !at &&
+                        data.status !== step.key &&
+                        currentIdx >= 4 &&
+                        // Only show the terminal branch the order is heading down is unknowable;
+                        // show both only once one of them happens or the order is ready.
+                        data.status !== "ready" &&
+                        data.status !== "out_for_delivery";
+                      if (hiddenTerminal) return null;
+                      return (
+                        <li key={step.key} className="flex items-center gap-3 py-1.5">
+                          <span
+                            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${
+                              done
+                                ? "bg-[#17b3a6] border-[#17b3a6] text-[#04241f]"
+                                : current
+                                  ? "border-[#17b3a6] text-[#17b3a6]"
+                                  : "border-white/25 text-white/40"
+                            }`}
+                          >
+                            {done ? (
+                              <Check className="h-3.5 w-3.5" />
+                            ) : (
+                              <span className={`h-1.5 w-1.5 rounded-full ${current ? "bg-[#17b3a6]" : "bg-white/30"}`} />
+                            )}
+                          </span>
+                          <span className={`flex-1 text-sm ${done || current ? "text-white font-medium" : "text-white/45"}`}>
+                            {step.label}
+                          </span>
+                          <span className="text-xs text-white/50 tabular-nums">{at ? fmt(at) : current ? "In progress" : ""}</span>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
+
+                <div className="text-[10px] tracking-[0.22em] text-white/40 text-center pt-1">
+                  POWERED BY <span className="text-[#17b3a6]">WASHBIZHUB</span>
                 </div>
-              )}
-            </CardContent>
-          </Card>
-        )}
-      </main>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { calculateWdfPrice, resolvePricingConfig } from "./pricing";
 import { takeAttempt, clientIp } from "./rate-limit";
 import { withStoreLock } from "./store-lock";
 import { sendSms, smsConfigured, publicBaseUrl } from "./notify";
+import { storeIdsFor, MANAGER_ROLES } from "./store-staff-access";
 import { geocodeUsAddress, storedCoordinates, type Geocoder } from "./geocode";
 import {
   EVENT_PREFIX,
@@ -44,7 +45,7 @@ import {
  * number used at checkout, and is rate limited per caller):
  *   tracking page data, weight-change approval, messages, claims.
  *
- * Staff side (signed-in owner of the order's store only):
+ * Staff side (signed-in staff of the order's store only):
  *   bag tagging, handoff scans, actual weight, replies, claim decisions.
  *
  * No new tables: what an order remembers lives in posTransactions.wdfDetails
@@ -58,7 +59,10 @@ export interface TrustDeps {
   /** Reprice the single wash-dry-fold line of an online order. */
   updateWdfItem(transactionId: string, patch: { weight: string; pricePerPound: string; subtotal: string }): Promise<void>;
   getStore(id: string): Promise<any | null>;
-  ownedStoreIds(userId: string): Promise<string[]>;
+  /** Stores the user works at: owned, or an active staff seat of any role. */
+  staffStoreIds(userId: string): Promise<string[]>;
+  /** Stores where the user is owner, admin or manager. */
+  managedStoreIds(userId: string): Promise<string[]>;
   addEvent(e: { transactionId: string; laundromatId: string; status: string; note?: string | null; createdBy?: string | null }): Promise<void>;
   listEvents(transactionId: string): Promise<OrderEventRow[]>;
   recentEvents(storeIds: string[], statuses: string[], limit: number): Promise<Array<OrderEventRow & { transactionId: string }>>;
@@ -97,10 +101,8 @@ function defaultDeps(): TrustDeps {
       const [row] = await db.select().from(laundromats).where(eq(laundromats.id, id));
       return row || null;
     },
-    ownedStoreIds: async (userId) => {
-      const rows = await db.select({ id: laundromats.id }).from(laundromats).where(eq(laundromats.userId, userId));
-      return rows.map((r) => r.id);
-    },
+    staffStoreIds: (userId) => storeIdsFor(userId),
+    managedStoreIds: (userId) => storeIdsFor(userId, MANAGER_ROLES),
     addEvent: async (e) => {
       await db.insert(wdfOrderEvents).values(e as any);
     },
@@ -310,7 +312,7 @@ export async function textTrackingLink(
   if (!order.customerPhone) return { sent: false, reason: "The order has no phone number" };
   if (!channel.smsConfigured()) return { sent: false, reason: "Text messaging is not set up" };
   if (!base) return { sent: false, reason: "PUBLIC_BASE_URL is not set, so there is no link to send" };
-  const sent = await channel.sendSms(order.customerPhone, `${lead} ${base}/track/${order.id}`);
+  const sent = await channel.sendSms(order.customerPhone, `${lead} ${base}/my-order/${order.id}`);
   return { sent, reason: sent ? null : "The text provider did not accept the message" };
 }
 
@@ -373,14 +375,14 @@ export function registerTrustRoutes(app: Express, deps: TrustDeps = defaultDeps(
     return order;
   }
 
-  /** Staff access: the signed-in owner of the store the order belongs to. */
+  /** Staff access: the owner or active staff of the store the order belongs to. */
   async function staffOrder(req: Request, res: Response, id: string): Promise<any | null> {
     const order = await deps.getOrder(id);
     if (!order) {
       res.status(404).json({ error: "Order not found" });
       return null;
     }
-    const owned = await deps.ownedStoreIds(operatorId(req)!);
+    const owned = await deps.staffStoreIds(operatorId(req)!);
     if (!owned.includes(order.laundromatId)) {
       res.status(403).json({ error: "Access denied to this order" });
       return null;
@@ -553,7 +555,7 @@ export function registerTrustRoutes(app: Express, deps: TrustDeps = defaultDeps(
     try {
       const q = String(req.query.q || "").trim().toUpperCase();
       if (q.length < 3) return res.status(400).json({ error: "Scan a bag tag or enter an order number" });
-      const owned = await deps.ownedStoreIds(operatorId(req)!);
+      const owned = await deps.staffStoreIds(operatorId(req)!);
       const order = await deps.findOrderByNumber(owned, orderNumberFromBagTag(q) || q);
       if (!order) return res.status(404).json({ error: "No order with that number in your stores" });
       return res.json(await view(order, "staff"));
@@ -565,7 +567,7 @@ export function registerTrustRoutes(app: Express, deps: TrustDeps = defaultDeps(
 
   app.get("/api/pos/custody/recent", requireOperator, async (req: Request, res: Response) => {
     try {
-      const owned = await deps.ownedStoreIds(operatorId(req)!);
+      const owned = await deps.staffStoreIds(operatorId(req)!);
       const rows = await deps.openOnlineOrders(owned, 30);
       return res.json({
         orders: rows.map((o) => ({
@@ -618,7 +620,7 @@ export function registerTrustRoutes(app: Express, deps: TrustDeps = defaultDeps(
       const number = orderNumberFromBagTag(tag);
       if (!number) return res.status(400).json({ error: "That is not a bag tag" });
       if (!isCustodyStage(stage) || stage === "tagged") return res.status(400).json({ error: "Choose the handoff this scan is for" });
-      const owned = await deps.ownedStoreIds(operatorId(req)!);
+      const owned = await deps.staffStoreIds(operatorId(req)!);
       const order = await deps.findOrderByNumber(owned, number);
       if (!order) return res.status(404).json({ error: "No order with that tag in your stores" });
       const details = readTrustDetails(order.wdfDetails);
@@ -696,6 +698,10 @@ export function registerTrustRoutes(app: Express, deps: TrustDeps = defaultDeps(
     try {
       const first = await staffOrder(req, res, req.params.id);
       if (!first) return;
+      // Paying out money is the owner's or a manager's call, not an attendant's.
+      if (!(await deps.managedStoreIds(operatorId(req)!)).includes(first.laundromatId)) {
+        return res.status(403).json({ error: "Only the owner or a manager can decide a claim" });
+      }
       const status = req.body?.status as ClaimStatus;
       if (!["approved", "denied", "paid"].includes(status)) return res.status(400).json({ error: "Choose approved, denied or paid" });
       const outcome = await onOrder(first.id, async () => {
@@ -738,7 +744,7 @@ export function registerTrustRoutes(app: Express, deps: TrustDeps = defaultDeps(
   // on the customer, and open claims, across the caller's stores.
   app.get("/api/pos/custody/inbox", requireOperator, async (req: Request, res: Response) => {
     try {
-      const owned = await deps.ownedStoreIds(operatorId(req)!);
+      const owned = await deps.staffStoreIds(operatorId(req)!);
       const recent = await deps.recentEvents(
         owned,
         [EVENT_PREFIX.customerMessage, `${EVENT_PREFIX.weight}pending`, `${EVENT_PREFIX.claim}filed`],

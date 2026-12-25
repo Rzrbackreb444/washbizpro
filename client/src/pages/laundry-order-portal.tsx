@@ -337,7 +337,7 @@ export default function LaundryOrderPortal() {
                 </p>
               </div>
               <Button asChild className="w-full min-h-[48px] bg-[#0e8f84] hover:bg-[#0b7a70] text-white">
-                <a href={`/track/${placed.id}`}>Follow my order</a>
+                <a href={`/my-order/${placed.id}`}>Follow my order</a>
               </Button>
             </CardContent>
           </Card>
@@ -704,7 +704,7 @@ export default function LaundryOrderPortal() {
                 <span className="font-semibold">{lookupResult.paymentStatus}</span>.{" "}
                 <a
                   className="underline text-[#0e8f84]"
-                  href={`/track/${lookupResult.id}`}
+                  href={`/my-order/${lookupResult.id}`}
                   onClick={() => {
                     try {
                       sessionStorage.setItem(`wbp-phone-${lookupResult.id}`, lookupPhone);

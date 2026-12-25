@@ -416,7 +416,7 @@ export default function PublicStorefrontPage() {
                       Estimated Total: <strong>{fmt(placedOrder.total)}</strong> ({placedOrder.estimatedWeight} lb). Track live anytime below using your phone number and a 6-digit SMS code.
                     </p>
                     <Button size="sm" asChild className="mr-2">
-                      <a href={`/track/${placedOrder.id}`}>Follow my order</a>
+                      <a href={`/my-order/${placedOrder.id}`}>Follow my order</a>
                     </Button>
                     <Button size="sm" variant="outline" onClick={() => setPlacedOrder(null)}>
                       Place Another Order

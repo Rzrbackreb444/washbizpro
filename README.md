@@ -55,7 +55,7 @@ Run `npm run db:push` once after deploying: counter gift cards add one table (`g
 
 | Where | What |
 |---|---|
-| `/track/:orderId` | Customer order page: bag-by-bag progress, weight-change approval, messages, claims (needs the checkout phone number) |
+| `/my-order/:orderId` | Customer order page: bag-by-bag progress, weight-change approval, messages, claims (needs the checkout phone number) |
 | `/bags` | Staff: print QR bag tags, scan each handoff, weigh, reply, decide claims, sell and redeem gift cards |
 | `/website-builder` (Trust & Fees) | Protection plans, distance fees, free-pickup offer, tips, approval tolerance, policy text, waitlist demand |
 | `/store-planner` | Automation walkthrough and shopping list, floor plan with camera coverage, repair or replace, buying check, fault codes |

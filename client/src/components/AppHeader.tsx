@@ -14,6 +14,8 @@ import {
   WashingMachine,
   Users,
   Settings,
+  Gauge,
+  BrainCircuit,
   PackageCheck,
   DraftingCompass,
 } from "lucide-react";
@@ -30,6 +32,8 @@ export type OperatorSurface =
   | "wdf"
   | "customers"
   | "settings"
+  | "floor-load"
+  | "pricing"
   | "bags"
   | "planner";
 
@@ -104,6 +108,14 @@ export default function AppHeader({ surface }: { surface: OperatorSurface }) {
           <Link title="Command Center" aria-label="Command Center" href="/pos-command-center" className={navLink(surface === "command-center")}>
             <LayoutDashboard className="h-4 w-4 shrink-0" />
             <span className="hidden 2xl:inline">Command Center</span>
+          </Link>
+          <Link title="Floor Load" aria-label="Floor Load" href="/floor-load" className={navLink(surface === "floor-load")}>
+            <Gauge className="h-4 w-4 shrink-0" />
+            <span className="hidden 2xl:inline">Floor Load</span>
+          </Link>
+          <Link title="Pricing Intelligence" aria-label="Pricing Intelligence" href="/pricing-intelligence" className={navLink(surface === "pricing")}>
+            <BrainCircuit className="h-4 w-4 shrink-0" />
+            <span className="hidden 2xl:inline">Pricing AI</span>
           </Link>
           <Link title="Equipment" aria-label="Equipment" href="/equipment" className={navLink(surface === "equipment")}>
             <Wrench className="h-4 w-4 shrink-0" />

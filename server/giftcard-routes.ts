@@ -2,7 +2,8 @@ import crypto from "crypto";
 import type { Express, Request, Response, NextFunction } from "express";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { db } from "./db";
-import { giftCards, laundromats } from "@shared/schema";
+import { giftCards } from "@shared/schema";
+import { storeIdsFor, MANAGER_ROLES } from "./store-staff-access";
 import { takeAttempt, clientIp } from "./rate-limit";
 import { round2 } from "@shared/trust";
 
@@ -23,7 +24,9 @@ export interface GiftCardRow {
 }
 
 export interface GiftCardDeps {
-  ownedStoreIds(userId: string): Promise<string[]>;
+  /** Any active staff may redeem; only owner, admin or manager may sell or list. */
+  staffStoreIds(userId: string): Promise<string[]>;
+  managedStoreIds(userId: string): Promise<string[]>;
   insert(card: Omit<GiftCardRow, "id" | "createdAt"> & { createdBy: string }): Promise<GiftCardRow>;
   findByHash(codeHash: string): Promise<GiftCardRow | null>;
   list(laundromatId: string): Promise<GiftCardRow[]>;
@@ -33,8 +36,8 @@ export interface GiftCardDeps {
 
 function defaultDeps(): GiftCardDeps {
   return {
-    ownedStoreIds: async (userId) =>
-      (await db.select({ id: laundromats.id }).from(laundromats).where(eq(laundromats.userId, userId))).map((r) => r.id),
+    staffStoreIds: (userId) => storeIdsFor(userId),
+    managedStoreIds: (userId) => storeIdsFor(userId, MANAGER_ROLES),
     insert: async (card) => {
       const [row] = await db.insert(giftCards).values(card as any).returning();
       return row as GiftCardRow;
@@ -88,7 +91,7 @@ export function registerGiftCardRoutes(app: Express, deps: GiftCardDeps = defaul
   };
 
   async function ownedStore(req: Request, requested: unknown): Promise<string | null> {
-    const owned = await deps.ownedStoreIds(operatorId(req)!);
+    const owned = await deps.managedStoreIds(operatorId(req)!);
     if (!requested) return owned[0] || null;
     return owned.includes(String(requested)) ? String(requested) : null;
   }
@@ -133,7 +136,7 @@ export function registerGiftCardRoutes(app: Express, deps: GiftCardDeps = defaul
       const amount = round2(Number(req.body?.amount));
       if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ error: "Enter the amount to take off the card" });
       const card = await deps.findByHash(hashGiftCode(req.body?.code || ""));
-      const owned = await deps.ownedStoreIds(operatorId(req)!);
+      const owned = await deps.staffStoreIds(operatorId(req)!);
       if (!card || !owned.includes(card.laundromatId)) return res.status(404).json({ error: "No card with that code" });
       const spent = await deps.spend(card.id, amount.toFixed(2));
       if (!spent) return res.status(409).json({ error: `That card only has $${Number(card.balance).toFixed(2)} left` });

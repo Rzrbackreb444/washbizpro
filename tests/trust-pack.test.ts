@@ -197,10 +197,11 @@ const deps: TrustDeps = {
   },
   updateWdfItem: async () => {},
   getStore: async () => store,
-  ownedStoreIds: async (userId) => (userId === "owner-a" ? ["store-a"] : ["store-b"]),
+  staffStoreIds: async (userId) => (userId === "owner-a" || userId === "attendant-a" ? ["store-a"] : ["store-b"]),
+  managedStoreIds: async (userId) => (userId === "owner-a" ? ["store-a"] : userId === "attendant-a" ? [] : ["store-b"]),
   addEvent: async (e) => {
     // The real column references users.id, so anything else fails the insert.
-    if (e.createdBy && !e.createdBy.startsWith("owner-")) throw new Error(`created_by is not a user: ${e.createdBy}`);
+    if (e.createdBy && !/^(owner|attendant)-/.test(e.createdBy)) throw new Error(`created_by is not a user: ${e.createdBy}`);
     events.push({ ...e, createdAt: new Date("2026-12-24T12:00:00Z") });
   },
   listEvents: async (id) => events.filter((e) => e.transactionId === id),
@@ -216,7 +217,8 @@ const deps: TrustDeps = {
 };
 
 const giftDeps: GiftCardDeps = {
-  ownedStoreIds: deps.ownedStoreIds,
+  staffStoreIds: deps.staffStoreIds,
+  managedStoreIds: deps.managedStoreIds,
   insert: async (card) => {
     const row = { id: `card-${cards.length + 1}`, ...card };
     cards.push(row);
@@ -287,6 +289,19 @@ describe("tracking access", () => {
   });
 });
 
+describe("staff seats", () => {
+  it("lets an attendant work the floor but not pay claims or sell gift cards", async () => {
+    expect((await api("POST", "/api/pos/custody/o1/bags", { count: 1 }, "attendant-a")).status).toBe(201);
+    orders.o1.pickedupTime = new Date("2026-12-23T12:00:00Z");
+    const filed = await api("POST", "/api/portal/orders/o1/claims", { phone, item: "Sock", description: "Did not come back.", amountClaimed: 10 });
+    const id = filed.body.claims.list[0].id;
+    expect((await api("POST", `/api/pos/custody/o1/claims/${id}`, { status: "approved", amountApproved: 10 }, "attendant-a")).status).toBe(403);
+    expect((await api("POST", "/api/pos/gift-cards", { amount: 25 }, "attendant-a")).status).toBe(403);
+    const sold = await api("POST", "/api/pos/gift-cards", { amount: 25 }, "owner-a");
+    expect((await api("POST", "/api/pos/gift-cards/redeem", { code: sold.body.code, amount: 5 }, "attendant-a")).status).toBe(200);
+  });
+});
+
 describe("bag scanning", () => {
   it("refuses a bag from another order and a bag number never issued", async () => {
     await api("POST", "/api/pos/custody/o1/bags", { count: 2 }, "owner-a");
@@ -306,7 +321,7 @@ describe("weight approval", () => {
     const res = await api("POST", "/api/pos/custody/o1/actual-weight", { weight: 30 }, "owner-a");
     expect(res.body.needsApproval).toBe(true);
     expect(orders.o1.total).toBe(before);
-    expect(texts[0].body).toContain("https://wash.example/track/o1");
+    expect(texts[0].body).toContain("https://wash.example/my-order/o1");
     expect((await api("POST", "/api/portal/orders/o1/weight-approval", { phone: "4790000000", decision: "approve" })).status).toBe(404);
     const ok = await api("POST", "/api/portal/orders/o1/weight-approval", { phone, decision: "approve" });
     expect(ok.status).toBe(200);
