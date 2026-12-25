@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
 import AppHeader from "@/components/AppHeader";
+import PreviewNotice from "@/components/PreviewNotice";
+import { authFetch } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,8 +43,8 @@ export default function GrowthHqPage() {
 
   const loadAll = async () => {
     const [gRes, iRes] = await Promise.all([
-      fetch("/api/growth/overview"),
-      fetch("/api/infra/status"),
+      authFetch("/api/growth/overview"),
+      authFetch("/api/infra/status"),
     ]);
     if (gRes.ok) setData(await gRes.json());
     if (iRes.ok) setInfra(await iRes.json());
@@ -53,7 +55,7 @@ export default function GrowthHqPage() {
   }, []);
 
   const toggleCampaign = async (id: string, enabled: boolean) => {
-    await fetch(`/api/growth/campaigns/${id}`, {
+    await authFetch(`/api/growth/campaigns/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ enabled }),
@@ -63,7 +65,7 @@ export default function GrowthHqPage() {
 
   const addAccount = async () => {
     if (!newCompany.trim()) return;
-    await fetch("/api/growth/b2b/accounts", {
+    await authFetch("/api/growth/b2b/accounts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ companyName: newCompany.trim(), industry: "hospitality", contractedRatePerLb: 1.7, netTermsDays: 30, taxExempt: true }),
@@ -73,7 +75,7 @@ export default function GrowthHqPage() {
   };
 
   const createInvoice = async (accountId: string) => {
-    await fetch("/api/growth/b2b/invoices", {
+    await authFetch("/api/growth/b2b/invoices", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ accountId, poundsBilled: 250 }),
@@ -82,7 +84,7 @@ export default function GrowthHqPage() {
   };
 
   const addReferral = async () => {
-    await fetch("/api/growth/referrals", {
+    await authFetch("/api/growth/referrals", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ code: newRefCode }),
@@ -92,7 +94,7 @@ export default function GrowthHqPage() {
   };
 
   const testFirebaseSync = async () => {
-    const res = await fetch("/api/infra/firebase/sync-test", {
+    const res = await authFetch("/api/infra/firebase/sync-test", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ storeId: "default" }),
@@ -111,6 +113,7 @@ export default function GrowthHqPage() {
   return (
     <div className="min-h-screen bg-background">
       <AppHeader />
+      <PreviewNotice />
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
         <div>
           <Badge className="mb-2 bg-purple-600/15 text-purple-700 border-purple-600/30">

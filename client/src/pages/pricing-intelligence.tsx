@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import AppHeader from "@/components/AppHeader";
+import PreviewNotice from "@/components/PreviewNotice";
+import { authFetch } from "@/lib/queryClient";
 import PricingPrecisionControl from "@/components/PricingPrecisionControl";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -83,7 +85,7 @@ export default function PricingIntelligencePage() {
     setLoading(true);
     try {
       const qs = new URLSearchParams({ storeId: "default", zipCode, stateCode, refresh: String(refresh) });
-      const res = await fetch(`/api/pricing-intel/report?${qs.toString()}`);
+      const res = await authFetch(`/api/pricing-intel/report?${qs.toString()}`);
       if (res.ok) {
         const json: IntelPayload = await res.json();
         setPayload(json);
@@ -101,7 +103,7 @@ export default function PricingIntelligencePage() {
   const applyRate = async (reason: string) => {
     setSaving(true);
     try {
-      const res = await fetch("/api/pricing-intel/apply", {
+      const res = await authFetch("/api/pricing-intel/apply", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -124,7 +126,7 @@ export default function PricingIntelligencePage() {
   };
 
   const requestOverride = async (reason: string) => {
-    const res = await fetch("/api/pricing-intel/override-requests", {
+    const res = await authFetch("/api/pricing-intel/override-requests", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ storeId: "default", requestedRatePerLb: draftRate, reason }),
@@ -137,7 +139,7 @@ export default function PricingIntelligencePage() {
 
   const createGrant = async () => {
     if (!grantEmail.trim()) return;
-    const res = await fetch("/api/pricing-intel/grants", {
+    const res = await authFetch("/api/pricing-intel/grants", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -158,7 +160,7 @@ export default function PricingIntelligencePage() {
   };
 
   const resolveRequest = async (id: string, status: "approved" | "rejected") => {
-    const res = await fetch(`/api/pricing-intel/override-requests/${id}/resolve`, {
+    const res = await authFetch(`/api/pricing-intel/override-requests/${id}/resolve`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status }),
@@ -172,6 +174,7 @@ export default function PricingIntelligencePage() {
   return (
     <div className="min-h-screen bg-background">
       <AppHeader surface="pricing-intel" />
+      <PreviewNotice extra="The rate you set here does not change the price at your register; that is set in Settings." />
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
         {/* Hero Header */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">

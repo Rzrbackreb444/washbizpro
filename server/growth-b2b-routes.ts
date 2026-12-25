@@ -2,6 +2,7 @@
 // Referral Engine, and Multi-Store HQ True-Margin / SBA Exit Valuation Rollup.
 import type { Express, Request, Response } from "express";
 import crypto from "crypto";
+import { createAccountState, PREVIEW_NOTICE } from "./preview-state";
 
 export interface B2bAccount {
   id: string;
@@ -39,7 +40,10 @@ export interface CampaignAutomation {
   revenueAttributed: number;
 }
 
-const b2bAccounts: B2bAccount[] = [
+// Sample accounts, invoices, campaigns and referral codes for the preview
+// screen: examples, not any store's customers or results. Each account works
+// on its own copy.
+const SAMPLE_B2B_ACCOUNTS: B2bAccount[] = [
   {
     id: "b2b-1",
     companyName: "Fort Smith Boutique Suites",
@@ -64,7 +68,7 @@ const b2bAccounts: B2bAccount[] = [
   },
 ];
 
-const b2bInvoices: B2bInvoice[] = [
+const SAMPLE_B2B_INVOICES: B2bInvoice[] = [
   {
     id: "inv-101",
     invoiceNumber: "WBP-2026-1041",
@@ -89,7 +93,7 @@ const b2bInvoices: B2bInvoice[] = [
   },
 ];
 
-const campaigns: CampaignAutomation[] = [
+const SAMPLE_CAMPAIGNS: CampaignAutomation[] = [
   {
     id: "cmp-1",
     name: "14-Day Win-Back SMS",
@@ -136,7 +140,7 @@ const campaigns: CampaignAutomation[] = [
   },
 ];
 
-const referrals = [
+const SAMPLE_REFERRALS = [
   { code: "WASH-VANBUREN", clicks: 128, conversions: 22, creditsIssued: 220, revenueGenerated: 1940 },
   { code: "VIP-FORT-SMITH", clicks: 64, conversions: 11, creditsIssued: 110, revenueGenerated: 968 },
 ];
@@ -183,8 +187,17 @@ export function computeTrueMarginAndExitLift(input: {
   };
 }
 
+const growthState = createAccountState(() => ({
+  b2bAccounts: SAMPLE_B2B_ACCOUNTS.map((a) => ({ ...a })),
+  b2bInvoices: SAMPLE_B2B_INVOICES.map((i) => ({ ...i })),
+  campaigns: SAMPLE_CAMPAIGNS.map((c) => ({ ...c })),
+  referrals: SAMPLE_REFERRALS.map((r) => ({ ...r })),
+}));
+const MAX_GROWTH_ROWS = 300;
+
 export function registerGrowthB2bRoutes(app: Express) {
-  app.get("/api/growth/overview", (_req: Request, res: Response) => {
+  app.get("/api/growth/overview", (req: Request, res: Response) => {
+    const { b2bAccounts, b2bInvoices, campaigns, referrals } = growthState(req);
     const arAging = {
       current: Number(
         b2bInvoices.filter((i) => i.status === "open").reduce((s, i) => s + i.totalAmount, 0).toFixed(2),
@@ -221,6 +234,8 @@ export function registerGrowthB2bRoutes(app: Express) {
     });
 
     res.json({
+      sampleData: true,
+      previewNotice: PREVIEW_NOTICE,
       b2bAccounts,
       b2bInvoices,
       arAging,
@@ -237,6 +252,7 @@ export function registerGrowthB2bRoutes(app: Express) {
   });
 
   app.post("/api/growth/b2b/accounts", (req: Request, res: Response) => {
+    const { b2bAccounts } = growthState(req);
     const companyName = String(req.body?.companyName || "").trim();
     if (!companyName) return res.status(400).json({ error: "companyName is required" });
     const acct: B2bAccount = {
@@ -251,10 +267,12 @@ export function registerGrowthB2bRoutes(app: Express) {
       status: "active",
     };
     b2bAccounts.unshift(acct);
+    if (b2bAccounts.length > MAX_GROWTH_ROWS) b2bAccounts.length = MAX_GROWTH_ROWS;
     res.status(201).json(acct);
   });
 
   app.post("/api/growth/b2b/invoices", (req: Request, res: Response) => {
+    const { b2bAccounts, b2bInvoices } = growthState(req);
     const accountId = String(req.body?.accountId || "");
     const poundsBilled = Number(req.body?.poundsBilled || 0);
     const acct = b2bAccounts.find((a) => a.id === accountId);
@@ -276,10 +294,12 @@ export function registerGrowthB2bRoutes(app: Express) {
       daysPastDue: 0,
     };
     b2bInvoices.unshift(inv);
+    if (b2bInvoices.length > MAX_GROWTH_ROWS) b2bInvoices.length = MAX_GROWTH_ROWS;
     res.status(201).json(inv);
   });
 
   app.patch("/api/growth/campaigns/:id", (req: Request, res: Response) => {
+    const { campaigns } = growthState(req);
     const cmp = campaigns.find((c) => c.id === req.params.id);
     if (!cmp) return res.status(404).json({ error: "Campaign not found" });
     cmp.enabled = Boolean(req.body?.enabled);
@@ -287,10 +307,12 @@ export function registerGrowthB2bRoutes(app: Express) {
   });
 
   app.post("/api/growth/referrals", (req: Request, res: Response) => {
-    const raw = String(req.body?.code || "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
+    const { referrals } = growthState(req);
+    const raw = String(req.body?.code || "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 40);
     const code = raw || `WASH-${Math.floor(1000 + Math.random() * 8999)}`;
     const entry = { code, clicks: 0, conversions: 0, creditsIssued: 0, revenueGenerated: 0 };
     referrals.unshift(entry);
+    if (referrals.length > MAX_GROWTH_ROWS) referrals.length = MAX_GROWTH_ROWS;
     res.status(201).json(entry);
   });
 }

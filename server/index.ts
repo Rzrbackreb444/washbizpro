@@ -19,6 +19,7 @@ import { registerEquipmentRoutes } from "./equipment-routes";
 import { registerCrmRoutes } from "./crm-routes";
 import { registerWdfOrderRoutes } from "./wdf-orders-routes";
 import { registerSettingsRoutes } from "./settings-routes";
+import { registerPreviewGuards } from "./preview-state";
 import { registerInfraRoutes } from "./firebase-bridge";
 import { registerAiReceptionistRoutes } from "./ai-receptionist-routes";
 import { registerFleetUtilityRoutes } from "./fleet-utility-routes";
@@ -48,6 +49,9 @@ registerEquipmentRoutes(app);
 registerCrmRoutes(app);
 registerWdfOrderRoutes(app);
 registerSettingsRoutes(app);
+// Waves 3 and 4 are previews on sample data: sign-in required, state kept
+// per account, Twilio webhooks answered neutrally (see preview-state.ts).
+registerPreviewGuards(app);
 registerInfraRoutes(app);
 registerAiReceptionistRoutes(app);
 registerFleetUtilityRoutes(app);

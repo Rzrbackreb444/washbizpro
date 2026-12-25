@@ -16,6 +16,7 @@ import {
   type PricingActor,
 } from "./rbac-pricing";
 import { mirrorToFirestore } from "./firebase-bridge";
+import { operatorId, operatorEmail, previewNamespace, PREVIEW_NOTICE } from "./preview-state";
 
 export type DataSourceStatus = "live" | "cached" | "fallback_benchmark";
 
@@ -128,17 +129,21 @@ export function clearPricingIntelCacheForTests() {
   intelCache.clear();
 }
 
+// The app signs operators in as { claims: { sub, email } } (see attachUser in
+// auth.ts). This used to look for user.id / user.isAdmin, which that shape
+// never has, so every signed-in owner was treated as unauthenticated and
+// nobody could use the screen. An account is the owner of its own stores and
+// there are no separate staff logins yet, so the signed-in operator is the
+// admin of their own preview sandbox.
 function getActorFromRequest(req: Request): PricingActor | null {
-  const user = (req as any).user;
-  if (user && (user.id || user.email)) {
-    return {
-      userId: String(user.id || user.email),
-      email: String(user.email || "unknown"),
-      isAdmin: Boolean(user.isAdmin),
-      role: String(user.role || (user.isAdmin ? "admin" : "staff")),
-    };
-  }
-  return null;
+  const userId = operatorId(req);
+  if (!userId) return null;
+  return {
+    userId,
+    email: operatorEmail(req) || "unknown",
+    isAdmin: true,
+    role: "owner",
+  };
 }
 
 export function getSimulatedOrLiveOrderLoad(storeId: string): OrderLoadMetrics {
@@ -464,18 +469,23 @@ export async function buildPricingIntelReport(input: {
 
 export function registerPricingIntelRoutes(app: Express) {
   app.get("/api/floor/load-metrics", (req: Request, res: Response) => {
-    const storeId = String(req.query.storeId || "default");
+    const storeId = previewNamespace(req);
     res.json(getSimulatedOrLiveOrderLoad(storeId));
   });
 
   app.get("/api/pricing-intel/report", async (req: Request, res: Response) => {
-    const storeId = String(req.query.storeId || "default");
+    const storeId = previewNamespace(req);
     const zipCode = req.query.zipCode ? String(req.query.zipCode) : undefined;
     const stateCode = req.query.stateCode ? String(req.query.stateCode) : undefined;
     const bypassCache = req.query.refresh === "true";
     const report = await buildPricingIntelReport({ storeId, zipCode, stateCode, bypassCache });
     const actor = getActorFromRequest(req);
     res.json({
+      sampleData: true,
+      previewNotice: PREVIEW_NOTICE,
+      // This rate is the preview's own number. It is not the price the
+      // register charges; that is set in Settings and at the POS.
+      affectsRegisterPrice: false,
       report,
       currentUserAccess: {
         authenticated: Boolean(actor),
@@ -490,7 +500,7 @@ export function registerPricingIntelRoutes(app: Express) {
 
   // RBAC-LOCKED WDF pricing mutation — default deny unless Admin or valid grant within cap.
   app.post("/api/pricing-intel/apply", async (req: Request, res: Response) => {
-    const storeId = String(req.body?.storeId || "default");
+    const storeId = previewNamespace(req);
     const newRatePerLb = Number(req.body?.newRatePerLb);
     const reason = String(req.body?.reason || "Updated via precision WDF pricing slider").trim();
     const source = (["manual_slider", "ai_recommendation", "override_request"].includes(req.body?.source)
@@ -550,7 +560,7 @@ export function registerPricingIntelRoutes(app: Express) {
     if (!actor?.isAdmin) {
       return res.status(403).json({ error: "Only admins can grant WDF pricing permissions." });
     }
-    const storeId = String(req.body?.storeId || "default");
+    const storeId = previewNamespace(req);
     const userId = String(req.body?.userId || "").trim();
     const userEmail = String(req.body?.userEmail || "").trim();
     if (!userId || !userEmail) {
@@ -575,14 +585,16 @@ export function registerPricingIntelRoutes(app: Express) {
     if (!actor?.isAdmin) {
       return res.status(403).json({ error: "Only admins can revoke WDF pricing permissions." });
     }
-    const revoked = revokePricingPermission(req.params.id);
+    // Only a grant in the caller's own sandbox can be revoked.
+    const mine = listPricingGrants(previewNamespace(req)).some((g) => g.id === req.params.id);
+    const revoked = mine ? revokePricingPermission(req.params.id) : null;
     if (!revoked) return res.status(404).json({ error: "Grant not found." });
     res.json(revoked);
   });
 
   app.post("/api/pricing-intel/override-requests", (req: Request, res: Response) => {
     const actor = getActorFromRequest(req);
-    const storeId = String(req.body?.storeId || "default");
+    const storeId = previewNamespace(req);
     const requestedRatePerLb = Number(req.body?.requestedRatePerLb);
     if (!Number.isFinite(requestedRatePerLb) || requestedRatePerLb <= 0) {
       return res.status(400).json({ error: "Valid requestedRatePerLb is required." });
@@ -604,7 +616,8 @@ export function registerPricingIntelRoutes(app: Express) {
       return res.status(403).json({ error: "Only admins can approve or reject override requests." });
     }
     const status = req.body?.status === "approved" ? "approved" : "rejected";
-    const resolved = resolveOverrideRequest(req.params.id, status, actor.email);
+    const mine = listOverrideRequests(previewNamespace(req)).some((r) => r.id === req.params.id);
+    const resolved = mine ? resolveOverrideRequest(req.params.id, status, actor.email) : null;
     if (!resolved) return res.status(404).json({ error: "Override request not found." });
     res.json(resolved);
   });

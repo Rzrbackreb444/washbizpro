@@ -73,13 +73,21 @@ const permissionGrants: PricingPermissionGrant[] = [];
 const auditLog: PricingAuditEntry[] = [];
 const overrideRequests: PricingOverrideRequest[] = [];
 const currentStoreRates = new Map<string, number>();
+// In-memory preview state: keep it bounded.
+const MAX_RBAC_ROWS = 5000;
 
 export function getStoreWdfRate(storeId: string): number {
   return currentStoreRates.get(storeId) ?? 1.75;
 }
 
 export function setStoreWdfRateInternal(storeId: string, rate: number) {
+  currentStoreRates.delete(storeId);
   currentStoreRates.set(storeId, Number(rate.toFixed(2)));
+  while (currentStoreRates.size > MAX_RBAC_ROWS) {
+    const oldest = currentStoreRates.keys().next().value as string | undefined;
+    if (oldest === undefined) break;
+    currentStoreRates.delete(oldest);
+  }
 }
 
 export function resetRbacStoresForTests() {
@@ -115,6 +123,7 @@ export function grantPricingPermission(input: {
     createdAt: new Date().toISOString(),
   };
   permissionGrants.unshift(grant);
+  if (permissionGrants.length > MAX_RBAC_ROWS) permissionGrants.length = MAX_RBAC_ROWS;
   return grant;
 }
 
@@ -153,6 +162,7 @@ export function createOverrideRequest(input: {
     createdAt: new Date().toISOString(),
   };
   overrideRequests.unshift(req);
+  if (overrideRequests.length > MAX_RBAC_ROWS) overrideRequests.length = MAX_RBAC_ROWS;
   return req;
 }
 
@@ -211,6 +221,7 @@ export function recordPricingAudit(entry: {
     createdAt: new Date().toISOString(),
   };
   auditLog.unshift(saved);
+  if (auditLog.length > MAX_RBAC_ROWS) auditLog.length = MAX_RBAC_ROWS;
   return saved;
 }
 

@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
 import AppHeader from "@/components/AppHeader";
+import PreviewNotice from "@/components/PreviewNotice";
+import { authFetch } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,7 +40,7 @@ export default function AiReceptionistPage() {
   const [sending, setSending] = useState(false);
 
   const loadLogs = async () => {
-    const res = await fetch("/api/ai-receptionist/logs");
+    const res = await authFetch("/api/ai-receptionist/logs");
     if (res.ok) setData(await res.json());
   };
 
@@ -51,7 +53,7 @@ export default function AiReceptionistPage() {
     if (!bodyText) return;
     setSending(true);
     try {
-      const res = await fetch("/api/ai-receptionist/handle", {
+      const res = await authFetch("/api/ai-receptionist/handle", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -73,6 +75,7 @@ export default function AiReceptionistPage() {
   return (
     <div className="min-h-screen bg-background">
       <AppHeader />
+      <PreviewNotice extra="The phone and text line is switched off: callers hear a short not-available message." />
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>

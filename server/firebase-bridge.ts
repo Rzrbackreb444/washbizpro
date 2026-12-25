@@ -5,6 +5,7 @@
 // inspection and deferred replay.
 import type { Express, Request, Response } from "express";
 import crypto from "crypto";
+import { previewNamespace } from "./preview-state";
 
 export interface SyncEvent {
   id: string;
@@ -43,22 +44,33 @@ function toFirestoreValue(value: unknown): Record<string, unknown> {
   return { stringValue: String(value) };
 }
 
-export function getCloudInfraStatus() {
+/**
+ * `namespace` limits the outbox figures to one account's own events. The
+ * event payloads are never returned: they can hold what an operator typed.
+ */
+export function getCloudInfraStatus(namespace?: string) {
   const projectId = process.env.FIREBASE_PROJECT_ID || "";
   const accessToken = process.env.FIREBASE_ACCESS_TOKEN || "";
   const databaseUrl = process.env.DATABASE_URL || "";
+  // The app itself connects with the SQL_* settings (see server/db.ts).
+  const sqlConfigured = Boolean(databaseUrl || process.env.SQL_HOST);
+  const visible = namespace
+    ? outboxBuffer.filter((e) => e.collection.startsWith(`stores/${namespace}/`))
+    : outboxBuffer;
   const storageBucket = process.env.FIREBASE_STORAGE_BUCKET || (projectId ? `${projectId}.appspot.com` : "");
 
   return {
     sql: {
-      configured: Boolean(databaseUrl),
+      configured: sqlConfigured,
       engine: databaseUrl.includes("neon.tech")
         ? "Neon PostgreSQL"
         : databaseUrl.includes("cloudsql") || databaseUrl.includes("/cloudsql/")
           ? "Google Cloud SQL (PostgreSQL)"
           : databaseUrl
             ? "PostgreSQL"
-            : "Unconfigured (set DATABASE_URL)",
+            : sqlConfigured
+              ? "PostgreSQL (SQL_* settings)"
+              : "Unconfigured (set the SQL_* settings)",
       migrationFile: "sql/migrations/0002_wave3_supabase_cloudsql.sql",
     },
     firebase: {
@@ -69,9 +81,12 @@ export function getCloudInfraStatus() {
       rulesFiles: ["firestore.rules", "storage.rules", "firebase.json"],
     },
     outbox: {
-      totalBuffered: outboxBuffer.length,
-      pendingCount: outboxBuffer.filter((e) => !e.syncedAt).length,
-      recentEvents: outboxBuffer.slice(-10).reverse(),
+      totalBuffered: visible.length,
+      pendingCount: visible.filter((e) => !e.syncedAt).length,
+      recentEvents: visible
+        .slice(-10)
+        .reverse()
+        .map(({ payload: _payload, ...summary }) => summary),
     },
   };
 }
@@ -140,12 +155,14 @@ export function clearFirebaseOutboxForTests() {
 }
 
 export function registerInfraRoutes(app: Express) {
-  app.get("/api/infra/status", (_req: Request, res: Response) => {
-    res.json(getCloudInfraStatus());
+  app.get("/api/infra/status", (req: Request, res: Response) => {
+    res.json(getCloudInfraStatus(previewNamespace(req)));
   });
 
   app.post("/api/infra/firebase/sync-test", async (req: Request, res: Response) => {
-    const storeId = String(req.body?.storeId || "demo-store");
+    // The path is built from the account's own namespace, never from the
+    // request body, which could name any path in the project's Firestore.
+    const storeId = previewNamespace(req);
     const event = await mirrorToFirestore(
       `stores/${storeId}/health`,
       "ping",
@@ -158,8 +175,8 @@ export function registerInfraRoutes(app: Express) {
     );
     res.json({
       ok: !event.error,
-      event,
-      status: getCloudInfraStatus(),
+      event: { ...event, payload: undefined },
+      status: getCloudInfraStatus(storeId),
     });
   });
 }

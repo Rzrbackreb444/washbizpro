@@ -16,6 +16,15 @@ async function buildAuthHeaders(extra?: Record<string, string>): Promise<Record<
   };
 }
 
+/**
+ * Plain fetch with the operator's sign-in attached (Firebase ID token and the
+ * session cookie). For screens that read the Response themselves.
+ */
+export async function authFetch(input: string, init: RequestInit = {}): Promise<Response> {
+  const headers = await buildAuthHeaders((init.headers as Record<string, string> | undefined) || undefined);
+  return fetch(input, { ...init, headers, credentials: "include" });
+}
+
 export async function apiRequest(
   method: string,
   url: string,

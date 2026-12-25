@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
 import AppHeader from "@/components/AppHeader";
+import PreviewNotice from "@/components/PreviewNotice";
+import { authFetch } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,8 +56,8 @@ export default function FleetCommandPage() {
 
   const loadAll = async () => {
     const [fleetRes, utilRes] = await Promise.all([
-      fetch("/api/fleet/overview"),
-      fetch("/api/fleet/utilities"),
+      authFetch("/api/fleet/overview"),
+      authFetch("/api/fleet/utilities"),
     ]);
     if (fleetRes.ok) {
       const json = await fleetRes.json();
@@ -73,7 +75,7 @@ export default function FleetCommandPage() {
   }, []);
 
   const runDiagnosis = async (codeOverride?: string, brandOverride?: string) => {
-    const res = await fetch("/api/fleet/diagnose", {
+    const res = await authFetch("/api/fleet/diagnose", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -85,7 +87,7 @@ export default function FleetCommandPage() {
   };
 
   const logWaterReading = async () => {
-    const res = await fetch("/api/fleet/utilities", {
+    const res = await authFetch("/api/fleet/utilities", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -107,6 +109,7 @@ export default function FleetCommandPage() {
   return (
     <div className="min-h-screen bg-background">
       <AppHeader />
+      <PreviewNotice />
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
         <div>
           <Badge className="mb-2 bg-blue-600/15 text-blue-700 border-blue-600/30">

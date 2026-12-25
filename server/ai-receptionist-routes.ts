@@ -4,6 +4,7 @@ import type { Express, Request, Response } from "express";
 import crypto from "crypto";
 import { calculateWdfPrice, DEFAULT_PRICING_CONFIG } from "./pricing";
 import { mirrorToFirestore } from "./firebase-bridge";
+import { createAccountState, previewNamespace, PREVIEW_NOTICE } from "./preview-state";
 
 export type ReceptionistIntent =
   | "schedule_pickup"
@@ -28,7 +29,9 @@ export interface ReceptionistLogEntry {
   createdAt: string;
 }
 
-const callLogs: ReceptionistLogEntry[] = [
+// Sample conversations for the preview screen. They are examples, not calls
+// any store received, and each account works on its own copy.
+const SAMPLE_CALL_LOGS: ReceptionistLogEntry[] = [
   {
     id: "seed-call-1",
     storeId: "default",
@@ -60,6 +63,11 @@ const callLogs: ReceptionistLogEntry[] = [
     createdAt: new Date(Date.now() - 1000 * 60 * 110).toISOString(),
   },
 ];
+
+const receptionistState = createAccountState(() => ({
+  callLogs: SAMPLE_CALL_LOGS.map((entry) => ({ ...entry })),
+}));
+const MAX_CALL_LOGS = 200;
 
 function extractNumberAfter(text: string, regex: RegExp): number | null {
   const match = text.match(regex);
@@ -171,17 +179,9 @@ export function classifyAndRespond(input: {
   };
 }
 
-function escapeXml(str: string): string {
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&apos;");
-}
-
 export function registerAiReceptionistRoutes(app: Express) {
-  app.get("/api/ai-receptionist/logs", (_req: Request, res: Response) => {
+  app.get("/api/ai-receptionist/logs", (req: Request, res: Response) => {
+    const { callLogs } = receptionistState(req);
     const bookedCount = callLogs.filter((c) => Boolean(c.bookedOrderRef)).length;
     const revenueRecovered = Number(
       callLogs
@@ -199,6 +199,8 @@ export function registerAiReceptionistRoutes(app: Express) {
         monthlySavingsVsCentsAssist: 99,
       },
       logs: callLogs.slice(0, 50),
+      sampleData: true,
+      previewNotice: PREVIEW_NOTICE,
     });
   });
 
@@ -211,7 +213,9 @@ export function registerAiReceptionistRoutes(app: Express) {
       | "sms"
       | "voice"
       | "web";
-    const storeId = String(req.body?.storeId || "default");
+    const { callLogs } = receptionistState(req);
+    // The account's own preview namespace, never a store id from the request.
+    const storeId = previewNamespace(req);
     const result = classifyAndRespond({
       message,
       storeName: req.body?.storeName ? String(req.body.storeName) : undefined,
@@ -234,47 +238,14 @@ export function registerAiReceptionistRoutes(app: Express) {
       createdAt: new Date().toISOString(),
     };
     callLogs.unshift(entry);
+    if (callLogs.length > MAX_CALL_LOGS) callLogs.length = MAX_CALL_LOGS;
     await mirrorToFirestore(`stores/${storeId}/ai_calls`, entry.id, entry as unknown as Record<string, unknown>);
     res.json(entry);
   });
 
-  // Twilio Voice webhook returning valid TwiML
-  app.post("/api/ai-receptionist/twilio-voice", (req: Request, res: Response) => {
-    const speech = String(req.body?.SpeechResult || "I want to know your wash dry fold prices");
-    const reply = classifyAndRespond({ message: speech });
-    const twiml = `<?xml version="1.0" encoding="UTF-8"?>
-<Response>
-  <Say voice="Polly.Joanna-Neural">${escapeXml(reply.aiReply)}</Say>
-  <Gather input="speech" timeout="4" action="/api/ai-receptionist/twilio-voice" method="POST">
-    <Say voice="Polly.Joanna-Neural">Is there anything else I can help you schedule?</Say>
-  </Gather>
-</Response>`;
-    res.type("text/xml").send(twiml);
-  });
-
-  // Twilio SMS webhook returning valid TwiML
-  app.post("/api/ai-receptionist/twilio-sms", (req: Request, res: Response) => {
-    const body = String(req.body?.Body || "");
-    const from = String(req.body?.From || "Unknown");
-    const reply = classifyAndRespond({ message: body });
-    callLogs.unshift({
-      id: crypto.randomUUID(),
-      storeId: "default",
-      channel: "sms",
-      callerPhone: from,
-      callerName: "SMS Caller",
-      intent: reply.intent,
-      inboundMessage: body,
-      aiReply: reply.aiReply,
-      quotedAmount: reply.quotedAmount,
-      bookedOrderRef: reply.bookedOrderRef,
-      handoffRequired: reply.handoffRequired,
-      createdAt: new Date().toISOString(),
-    });
-    const twiml = `<?xml version="1.0" encoding="UTF-8"?>
-<Response>
-  <Message>${escapeXml(reply.aiReply)}</Message>
-</Response>`;
-    res.type("text/xml").send(twiml);
-  });
+  // The Twilio voice and SMS webhooks are answered in preview-state.ts with a
+  // neutral message. This responder quotes default prices and fixed hours
+  // and words a pickup as booked without creating one, so it must not talk
+  // to real callers until it reads the store's own settings and writes a
+  // real order.
 }

@@ -2,6 +2,7 @@
 import type { Express, Request, Response } from "express";
 import crypto from "crypto";
 import { mirrorToFirestore } from "./firebase-bridge";
+import { createAccountState, previewNamespace, PREVIEW_NOTICE } from "./preview-state";
 
 export interface ErrorCodeDiagnosis {
   brand: string;
@@ -193,7 +194,9 @@ export interface UtilityReading {
   note?: string;
 }
 
-const fleetMachines: FleetMachine[] = [
+// Sample machines and meter readings for the preview screen: examples, not
+// any store's equipment. Each account works on its own copy.
+const SAMPLE_FLEET_MACHINES: FleetMachine[] = [
   { id: "W-01", label: "Washer #1 (20lb)", kind: "washer", brand: "Dexter", capacityLb: 20, status: "running", cyclesToday: 11, vendPrice: 4.5, lastErrorCode: null },
   { id: "W-02", label: "Washer #2 (40lb)", kind: "washer", brand: "Dexter", capacityLb: 40, status: "running", cyclesToday: 9, vendPrice: 7.25, lastErrorCode: null },
   { id: "W-03", label: "Washer #3 (60lb)", kind: "washer", brand: "Dexter", capacityLb: 60, status: "fault", cyclesToday: 4, vendPrice: 10.5, lastErrorCode: "E2" },
@@ -202,7 +205,7 @@ const fleetMachines: FleetMachine[] = [
   { id: "D-02", label: "Dryer #2 (50lb)", kind: "dryer", brand: "Wascomat", capacityLb: 50, status: "maintenance", cyclesToday: 2, vendPrice: 2.25, lastErrorCode: "d1", temperatureF: 184 },
 ];
 
-const utilityReadings: UtilityReading[] = [
+const SAMPLE_UTILITY_READINGS: UtilityReading[] = [
   { id: "u1", date: "2026-12-18", waterGallons: 1920, gasCcf: 42, electricKwh: 185, waterCost: 34.56, gasCost: 48.3, electricCost: 22.2, anomalyScore: 0.4, leakAlert: false },
   { id: "u2", date: "2026-12-19", waterGallons: 2050, gasCcf: 45, electricKwh: 194, waterCost: 36.9, gasCost: 51.75, electricCost: 23.28, anomalyScore: 0.6, leakAlert: false },
   { id: "u3", date: "2026-12-20", waterGallons: 2110, gasCcf: 46, electricKwh: 198, waterCost: 37.98, gasCost: 52.9, electricCost: 23.76, anomalyScore: 0.8, leakAlert: false },
@@ -231,8 +234,15 @@ export function evaluateUtilityAnomaly(waterGallons: number, baselineHistory: nu
   };
 }
 
+const fleetState = createAccountState(() => ({
+  fleetMachines: SAMPLE_FLEET_MACHINES.map((m) => ({ ...m })),
+  utilityReadings: SAMPLE_UTILITY_READINGS.map((r) => ({ ...r })),
+}));
+const MAX_UTILITY_READINGS = 400;
+
 export function registerFleetUtilityRoutes(app: Express) {
-  app.get("/api/fleet/overview", (_req: Request, res: Response) => {
+  app.get("/api/fleet/overview", (req: Request, res: Response) => {
+    const { fleetMachines, utilityReadings } = fleetState(req);
     const vendRevenueToday = Number(
       fleetMachines.reduce((s, m) => s + m.cyclesToday * m.vendPrice, 0).toFixed(2),
     );
@@ -245,6 +255,8 @@ export function registerFleetUtilityRoutes(app: Express) {
         activeLeakAlerts: utilityReadings.filter((u) => u.leakAlert).length,
       },
       machines: fleetMachines,
+      sampleData: true,
+      previewNotice: PREVIEW_NOTICE,
       knownErrorCodes: Object.values(COMMERCIAL_ERROR_DB).map((e) => ({
         brand: e.brand,
         code: e.code,
@@ -256,6 +268,7 @@ export function registerFleetUtilityRoutes(app: Express) {
 
   // 915 MHz MIB / pulse-tap / IoT telemetry webhook
   app.post("/api/fleet/telemetry", async (req: Request, res: Response) => {
+    const { fleetMachines } = fleetState(req);
     const machineId = String(req.body?.machineId || "").trim();
     const target = fleetMachines.find((m) => m.id === machineId);
     if (!target) return res.status(404).json({ error: `Machine ${machineId} not found` });
@@ -269,7 +282,7 @@ export function registerFleetUtilityRoutes(app: Express) {
     if (req.body?.errorCode !== undefined) {
       target.lastErrorCode = req.body.errorCode ? String(req.body.errorCode) : null;
     }
-    await mirrorToFirestore(`stores/default/machines`, target.id, target as unknown as Record<string, unknown>);
+    await mirrorToFirestore(`stores/${previewNamespace(req)}/machines`, target.id, target as unknown as Record<string, unknown>);
     res.json({ ok: true, machine: target });
   });
 
@@ -281,7 +294,8 @@ export function registerFleetUtilityRoutes(app: Express) {
     res.json(diagnosis);
   });
 
-  app.get("/api/fleet/utilities", (_req: Request, res: Response) => {
+  app.get("/api/fleet/utilities", (req: Request, res: Response) => {
+    const { utilityReadings } = fleetState(req);
     const totalCost = Number(
       utilityReadings.reduce((s, r) => s + r.waterCost + r.gasCost + r.electricCost, 0).toFixed(2),
     );
@@ -291,10 +305,12 @@ export function registerFleetUtilityRoutes(app: Express) {
       totalWaterGallons: totalWater,
       leakAlerts: utilityReadings.filter((u) => u.leakAlert).length,
       readings: utilityReadings,
+      sampleData: true,
     });
   });
 
   app.post("/api/fleet/utilities", (req: Request, res: Response) => {
+    const { utilityReadings } = fleetState(req);
     const waterGallons = Number(req.body?.waterGallons || 0);
     const gasCcf = Number(req.body?.gasCcf || 0);
     const electricKwh = Number(req.body?.electricKwh || 0);
@@ -318,6 +334,7 @@ export function registerFleetUtilityRoutes(app: Express) {
         : undefined,
     };
     utilityReadings.push(reading);
+    if (utilityReadings.length > MAX_UTILITY_READINGS) utilityReadings.splice(0, utilityReadings.length - MAX_UTILITY_READINGS);
     res.json({ reading, check });
   });
 }
