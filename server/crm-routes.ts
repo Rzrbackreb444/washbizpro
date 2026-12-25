@@ -27,6 +27,7 @@ import {
   type HouseholdAccount,
   type CustomerBalanceEntry,
 } from "@shared/schema";
+import { createDefaultMembershipDeps, getMembershipSummary } from "./membership";
 
 // ============================================================================
 // Store (persistence)
@@ -112,10 +113,19 @@ function defaultStore(): CrmStore {
 
 export interface CrmDeps {
   store: CrmStore;
+  /**
+   * Optional (Wave P1): membership summary for the customer detail.
+   * Absent in older tests → the detail response simply omits it.
+   */
+  getMembershipSummary?: (laundromatId: string, householdAccountId: string) => Promise<any | null>;
 }
 
 function defaultDeps(): CrmDeps {
-  return { store: defaultStore() };
+  return {
+    store: defaultStore(),
+    getMembershipSummary: (laundromatId, householdAccountId) =>
+      getMembershipSummary(createDefaultMembershipDeps(), laundromatId, householdAccountId),
+  };
 }
 
 export function createDefaultCrmDeps(): CrmDeps {
@@ -326,7 +336,11 @@ export function registerCrmRoutes(app: Express, deps: CrmDeps = defaultDeps()) {
       const balanceEntries = await store.listBalanceEntries(customer.id);
       const totalSpent = orders.reduce((s, o) => s + money(o.total), 0);
       const lastOrderAt = orders.length > 0 ? orders[0].createdAt : null;
+      const membership = deps.getMembershipSummary
+        ? await deps.getMembershipSummary(customer.laundromatId, customer.id).catch(() => null)
+        : null;
       return res.json({
+        membership,
         customer: serializeCustomer(customer, { orderCount: orders.length, totalSpent }),
         orders: orders.map((o) => ({
           ...o,

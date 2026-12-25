@@ -16,7 +16,7 @@ import {
   writeTrustDetails,
   readTrustDetails,
 } from "../shared/trust";
-import { calculateWdfPrice, DEFAULT_PRICING_CONFIG } from "../server/pricing";
+import { calculateWdfPrice, applyMembershipBenefit, DEFAULT_PRICING_CONFIG } from "../server/pricing";
 import { registerTrustRoutes, preparePortalExtras, planOnlineWeight, type TrustDeps } from "../server/trust-routes";
 import { registerGiftCardRoutes, hashGiftCode, type GiftCardDeps, type GiftCardRow } from "../server/giftcard-routes";
 import { resetRateLimits } from "../server/rate-limit";
@@ -375,6 +375,22 @@ describe("gift cards", () => {
     expect((await api("POST", "/api/pos/gift-cards/redeem", { code: sold.body.code, amount: 30 }, "owner-a")).status).toBe(409);
     await api("POST", "/api/pos/gift-cards/redeem", { code: sold.body.code.toLowerCase(), amount: 10 }, "owner-a");
     expect((await api("POST", "/api/public/gift-cards/balance", { code: sold.body.code })).body.balance).toBe(15);
+  });
+});
+
+describe("memberships and online orders", () => {
+  it("keeps the tip and the protection fee when a member discount applies", () => {
+    const price = calculateWdfPrice({
+      weight: 20,
+      serviceTier: "standard",
+      includeDelivery: false,
+      extras: { protectionFee: 3.99, tip: 5 },
+      pricingConfig: store.wdfPricingConfig,
+    });
+    const plan: any = { id: "p", name: "All included", includedPounds: 500, memberDiscountPercent: 0 };
+    const { price: member } = applyMembershipBenefit(price, plan, { poundsRemaining: 500, creditRemaining: 0 });
+    // Laundry is covered; 10% tax on the protection fee plus the untouched tip remain.
+    expect(member.total).toBe(9.39);
   });
 });
 

@@ -22,6 +22,7 @@ import { registerFloorLoadRoutes } from "./floor-load-routes";
 import { registerPricingIntelRoutes } from "./pricing-intel-routes";
 import { registerTrustRoutes } from "./trust-routes";
 import { registerGiftCardRoutes } from "./giftcard-routes";
+import { registerMembershipRoutes } from "./membership";
 
 const app = express();
 
@@ -52,6 +53,7 @@ registerTeamRoutes(app);
 registerTrackingRoutes(app);
 registerFloorLoadRoutes(app);
 registerPricingIntelRoutes(app);
+registerMembershipRoutes(app);
 
 app.get("/api/health", (_req, res) => {
   res.json({

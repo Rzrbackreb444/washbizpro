@@ -203,6 +203,116 @@ export function calculateWdfPrice(config: {
   };
 }
 
+/**
+ * Wave P1 — membership plans. Definitions live in the pricing config
+ * (`membershipPlans`) so plan changes ride the Wave 4 RBAC + audit path
+ * like every other price. A plan is EITHER pounds-based (includedPounds
+ * per period) OR credit-based (includedCredit $ per period);
+ * memberDiscountPercent applies to the WDF base that remains after the
+ * included benefit is consumed (the "overage").
+ */
+export interface MembershipPlan {
+  id: string;
+  name: string;
+  monthlyPrice: number;
+  includedPounds?: number | null;
+  includedCredit?: number | null;
+  memberDiscountPercent: number;
+  rollover: boolean;
+  rolloverCapPounds?: number | null;
+  active?: boolean;
+}
+
+export interface MembershipBenefit {
+  planId: string;
+  planName: string;
+  /** Pounds of this order covered by the included allowance/bank. */
+  includedPoundsApplied: number;
+  /** Dollars of this order's base covered by included credit. */
+  includedCreditApplied: number;
+  memberDiscountPercent: number;
+  /** $ discount from the member % on the overage base. */
+  memberDiscountAmount: number;
+  /** Total $ the member saved on this order (included value + discount). */
+  benefitTotal: number;
+}
+
+/**
+ * Apply a membership to an engine breakdown. Pure: the caller supplies
+ * the member's REMAINING allowance (pounds incl. rollover bank, credit)
+ * and gets back an adjusted breakdown plus exactly what was consumed, so
+ * consumption can be recorded/reversed against the real counters.
+ *
+ * Rules:
+ *  - Benefit applies to the WDF base price only (never add-ons/delivery).
+ *  - Included pounds/credit are consumed first; the member % discount
+ *    then applies to the remaining base (overage).
+ *  - The benefit rides the breakdown's discount line (stacked after any
+ *    promo), so tax is recomputed on the reduced amount — the same
+ *    treatment promo discounts get.
+ *  - Benefit never exceeds the pre-membership discountable base.
+ */
+export function applyMembershipBenefit(
+  price: WdfPriceBreakdown,
+  plan: MembershipPlan,
+  allowance: { poundsRemaining: number; creditRemaining: number }
+): { price: WdfPriceBreakdown & { membership: MembershipBenefit | null }; benefit: MembershipBenefit | null } {
+  const discountPct = Math.min(Math.max(Number(plan.memberDiscountPercent) || 0, 0), 100);
+  const base = price.basePrice;
+  let includedPoundsApplied = 0;
+  let includedCreditApplied = 0;
+  let coveredValue = 0;
+
+  if (plan.includedPounds != null && Number(plan.includedPounds) > 0) {
+    includedPoundsApplied = Math.min(price.effectiveWeight, Math.max(0, allowance.poundsRemaining));
+    coveredValue = includedPoundsApplied * price.pricePerPound;
+  } else if (plan.includedCredit != null && Number(plan.includedCredit) > 0) {
+    includedCreditApplied = Math.min(Math.max(0, allowance.creditRemaining), base);
+    coveredValue = includedCreditApplied;
+  }
+
+  const overageBase = Math.max(0, base - coveredValue);
+  let memberDiscountAmount = Math.round(overageBase * (discountPct / 100) * 100) / 100;
+  let benefitTotal = Math.round((coveredValue + memberDiscountAmount) * 100) / 100;
+
+  // Never discount below zero: cap at what is left after the promo.
+  // The order protection fee is not laundry, so membership never covers it.
+  const maxBenefit = Math.max(0, price.subtotal - price.discount - (price.protectionFee || 0));
+  if (benefitTotal > maxBenefit) {
+    benefitTotal = maxBenefit;
+    // Keep the parts summing to the capped total (discount absorbs the cap).
+    memberDiscountAmount = Math.max(0, Math.round((benefitTotal - coveredValue) * 100) / 100);
+  }
+  if (benefitTotal <= 0) return { price: { ...price, membership: null }, benefit: null };
+
+  const discount = Math.round((price.discount + benefitTotal) * 100) / 100;
+  const taxable = Math.round((price.subtotal - discount) * 100) / 100;
+  const taxAmount = Math.round(taxable * (price.taxRate / 100) * 100) / 100;
+  // The tip sits outside tax and outside any member discount.
+  const total = Math.round((taxable + taxAmount + (price.tip || 0)) * 100) / 100;
+
+  const benefit: MembershipBenefit = {
+    planId: plan.id,
+    planName: plan.name,
+    includedPoundsApplied: Math.round(includedPoundsApplied * 100) / 100,
+    includedCreditApplied: Math.round(includedCreditApplied * 100) / 100,
+    memberDiscountPercent: discountPct,
+    memberDiscountAmount,
+    benefitTotal,
+  };
+  return { price: { ...price, discount, taxAmount, total, membership: benefit }, benefit };
+}
+
+/** Read the membership plans out of a (resolved) pricing config. */
+export function getMembershipPlans(pricingConfig: any): MembershipPlan[] {
+  const plans = pricingConfig?.membershipPlans;
+  if (!Array.isArray(plans)) return [];
+  return plans.filter(
+    (p): p is MembershipPlan =>
+      !!p && typeof p.id === "string" && typeof p.name === "string" && Number.isFinite(Number(p.monthlyPrice))
+  );
+}
+
 /** The store pricing configuration shape stored on laundromats.wdfPricingConfig. */
 export const DEFAULT_PRICING_CONFIG = {
   standardPricePerPound: 1.5,
@@ -231,6 +341,7 @@ export const DEFAULT_PRICING_CONFIG = {
     minSubtotal?: number;
     active?: boolean;
   }>,
+  membershipPlans: [] as MembershipPlan[],
   taxRate: 8.25,
 };
 

@@ -210,6 +210,11 @@ export const posTransactions = pgTable("pos_transactions", {
   paymentMethod: text("payment_method"), // "cash", "card", "account", "online"
   paymentStatus: text("payment_status").default("unpaid"), // "unpaid", "paid", "refunded", "partially_refunded"
   stripePaymentIntentId: text("stripe_payment_intent_id"),
+  // Wave P1: dollars actually collected so far. A weigh-after pre-auth
+  // capture that settles less than the final total (final > hold) records
+  // the captured part here; paymentStatus stays "unpaid" until the full
+  // server total is collected. Defaults to 0 — pre-P1 rows are unaffected.
+  paidAmount: decimal("paid_amount", { precision: 10, scale: 2 }).default("0.00"),
   
   // Processing
   assignedTo: varchar("assigned_to").references(() => users.id), // Attendant
@@ -380,6 +385,18 @@ export const householdAccounts = pgTable("household_accounts", {
 
   // Wave A CRM: free-form labels ("VIP", "commercial", "route-1", ...)
   tags: text("tags").array(),
+
+  // Wave P1: card on file (SetupIntent). The card itself lives at Stripe;
+  // we keep only the customer/payment-method ids + display facts. Consent
+  // is recorded explicitly (timestamp + staff user who took it) BEFORE a
+  // SetupIntent is created — no consent on file, no card is ever saved.
+  stripeCustomerId: text("stripe_customer_id"),
+  stripePaymentMethodId: text("stripe_payment_method_id"),
+  cardBrand: text("card_brand"),
+  cardLast4: varchar("card_last4", { length: 4 }),
+  cardConsentAt: timestamp("card_consent_at"),
+  cardConsentBy: varchar("card_consent_by"),
+  pendingSetupIntentId: text("pending_setup_intent_id"),
 
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
@@ -1015,6 +1032,84 @@ export const customerBalanceEntries = pgTable("customer_balance_entries", {
 }));
 
 // ============================================================================
+// Wave P1 — customer memberships. Plan DEFINITIONS live in the store's
+// pricing config (laundromats.wdfPricingConfig.membershipPlans) so plan
+// changes ride the Wave 4 RBAC + audit path like all pricing. This table
+// is the ENROLLMENT: one customer's membership at one store, with the
+// plan terms snapshotted at enrollment (a later plan edit never silently
+// rewrites an existing member's terms) and the Stripe subscription that
+// bills it. Deliberately separate from users.stripeSubscriptionId — that
+// is the STORE's own WashBizPro tier subscription; this is a customer's
+// membership subscription at a store. The two kinds never share a row.
+// ============================================================================
+
+export const customerMemberships = pgTable("customer_memberships", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  laundromatId: varchar("laundromat_id").references(() => laundromats.id).notNull(),
+  householdAccountId: varchar("household_account_id").references(() => householdAccounts.id).notNull(),
+
+  // Plan snapshot (copied from the pricing-config plan at enrollment)
+  planId: text("plan_id").notNull(),
+  planName: text("plan_name").notNull(),
+  monthlyPrice: decimal("monthly_price", { precision: 10, scale: 2 }).notNull(),
+  includedPounds: decimal("included_pounds", { precision: 10, scale: 2 }), // per period; null when the plan is credit-based
+  includedCredit: decimal("included_credit", { precision: 10, scale: 2 }), // $ per period; null when the plan is pounds-based
+  memberDiscountPercent: decimal("member_discount_percent", { precision: 5, scale: 2 }).default("0").notNull(), // % off the non-included (overage) WDF base
+  rolloverEnabled: boolean("rollover_enabled").default(false).notNull(),
+  rolloverCapPounds: decimal("rollover_cap_pounds", { precision: 10, scale: 2 }), // null = no rollover
+
+  // Stripe billing (the customer's membership subscription)
+  stripeCustomerId: text("stripe_customer_id"),
+  stripeSubscriptionId: text("stripe_subscription_id"),
+
+  // Status mirrors the Stripe subscription, synced by webhook:
+  // "active", "paused", "cancelled", "past_due", "incomplete"
+  status: text("status").default("incomplete").notNull(),
+
+  // Current benefit period (mirrors the subscription's period)
+  currentPeriodStart: timestamp("current_period_start"),
+  currentPeriodEnd: timestamp("current_period_end"),
+
+  // Benefit consumption within the current period
+  includedPoundsUsed: decimal("included_pounds_used", { precision: 10, scale: 2 }).default("0").notNull(),
+  includedCreditUsed: decimal("included_credit_used", { precision: 10, scale: 2 }).default("0").notNull(),
+  rolloverPounds: decimal("rollover_pounds", { precision: 10, scale: 2 }).default("0").notNull(), // banked, available now
+
+  pausedAt: timestamp("paused_at"),
+  cancelledAt: timestamp("cancelled_at"),
+
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  laundromatIdx: index("customer_memberships_laundromat_idx").on(table.laundromatId),
+  customerIdx: index("customer_memberships_customer_idx").on(table.householdAccountId),
+  stripeSubscriptionIdx: index("customer_memberships_stripe_sub_idx").on(table.stripeSubscriptionId),
+  statusIdx: index("customer_memberships_status_idx").on(table.status),
+}));
+
+// One row per order that consumed membership benefit — the auditable
+// record behind the counters on customer_memberships. Unique per
+// transaction: repricing an order reverses (deletes) its row and writes
+// a fresh one, so benefit can never stack or double-consume.
+export const membershipUsage = pgTable("membership_usage", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  membershipId: varchar("membership_id").references(() => customerMemberships.id).notNull(),
+  transactionId: varchar("transaction_id").references(() => posTransactions.id).notNull(),
+  laundromatId: varchar("laundromat_id").references(() => laundromats.id).notNull(),
+
+  poundsFromRollover: decimal("pounds_from_rollover", { precision: 10, scale: 2 }).default("0").notNull(),
+  poundsFromAllowance: decimal("pounds_from_allowance", { precision: 10, scale: 2 }).default("0").notNull(),
+  creditUsed: decimal("credit_used", { precision: 10, scale: 2 }).default("0").notNull(),
+  discountAmount: decimal("discount_amount", { precision: 10, scale: 2 }).default("0").notNull(), // member % discount on overage
+  benefitTotal: decimal("benefit_total", { precision: 10, scale: 2 }).default("0").notNull(), // included value + discount
+
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  membershipIdx: index("membership_usage_membership_idx").on(table.membershipId),
+  transactionIdx: uniqueIndex("membership_usage_transaction_uidx").on(table.transactionId),
+}));
+
+// ============================================================================
 // Wave A — WDF order timeline. One row per status transition (plus intake),
 // so an order's history is a real record, not a derived guess.
 // ============================================================================
@@ -1266,6 +1361,8 @@ export const insertPricingOverrideRequestSchema = createInsertSchema(pricingOver
 export const insertOrderTrackingTokenSchema = createInsertSchema(orderTrackingTokens).omit({ id: true });
 export const insertPricingIntelligenceCacheSchema = createInsertSchema(pricingIntelligenceCache).omit({ id: true });
 export const insertCompetitorPriceSchema = createInsertSchema(competitorPrices).omit({ id: true });
+export const insertCustomerMembershipSchema = createInsertSchema(customerMemberships).omit({ id: true });
+export const insertMembershipUsageSchema = createInsertSchema(membershipUsage).omit({ id: true });
 
 export type StoreStaff = typeof storeStaff.$inferSelect;
 export type WdfPricingPermissionGrant = typeof wdfPricingPermissionGrants.$inferSelect;
@@ -1273,6 +1370,8 @@ export type WdfPricingAuditLogEntry = typeof wdfPricingAuditLog.$inferSelect;
 export type PricingOverrideRequest = typeof pricingOverrideRequests.$inferSelect;
 export type OrderTrackingToken = typeof orderTrackingTokens.$inferSelect;
 export type CompetitorPrice = typeof competitorPrices.$inferSelect;
+export type CustomerMembership = typeof customerMemberships.$inferSelect;
+export type MembershipUsage = typeof membershipUsage.$inferSelect;
 
 export const insertLaundromatSchema = createInsertSchema(laundromats).omit({
   id: true,

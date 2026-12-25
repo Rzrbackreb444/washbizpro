@@ -3,11 +3,12 @@ import type { Express, Request, Response, NextFunction } from "express";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "./db";
 import { laundromats, posTransactions, posItems, wdfOrderEvents } from "@shared/schema";
-import { calculateWdfPrice, resolvePricingConfig } from "./pricing";
+import { calculateWdfPrice, resolvePricingConfig, type MembershipBenefit, type WdfPriceBreakdown } from "./pricing";
 import { takeAttempt, clientIp } from "./rate-limit";
 import { withStoreLock } from "./store-lock";
 import { sendSms, smsConfigured, publicBaseUrl } from "./notify";
 import { storeIdsFor, MANAGER_ROLES } from "./store-staff-access";
+import { createDefaultMembershipDeps, createWdfMembershipHook } from "./membership";
 import { geocodeUsAddress, storedCoordinates, type Geocoder } from "./geocode";
 import {
   EVENT_PREFIX,
@@ -72,6 +73,40 @@ export interface TrustDeps {
   smsConfigured(): boolean;
   baseUrl(): string | null;
   now(): Date;
+  /** Member pricing, so a re-weigh keeps the customer's plan benefits. */
+  memberships?: MemberPricing;
+}
+
+/** The slice of the membership hook used here; the live hook and test doubles both fit it. */
+export interface MemberPricing {
+  applyToPrice(input: {
+    laundromatId: string;
+    householdAccountId: string;
+    price: WdfPriceBreakdown;
+  }): Promise<{ price: WdfPriceBreakdown; benefit: MembershipBenefit | null; membershipId: string | null }>;
+  commit(input: { membershipId: string; transactionId: string; laundromatId: string; benefit: MembershipBenefit }): Promise<unknown>;
+  reverse(transactionId: string): Promise<unknown>;
+}
+
+/** The price after the customer's membership. Reading it uses up no allowance. */
+export async function memberPrice(order: any, price: ReturnType<typeof calculateWdfPrice>, hook?: MemberPricing) {
+  if (!hook || !order.customerId) return { price, benefit: null, membershipId: null as string | null };
+  const applied = await hook.applyToPrice({
+    laundromatId: order.laundromatId,
+    householdAccountId: order.customerId,
+    price,
+  });
+  return { price: applied.price, benefit: applied.benefit, membershipId: applied.membershipId };
+}
+
+/** A weight plan with the totals the customer will actually be charged. */
+export async function planForMember(plan: OnlineWeightPlan, order: any, hook?: MemberPricing): Promise<OnlineWeightPlan> {
+  const { price } = await memberPrice(order, plan.price, hook);
+  return {
+    ...plan,
+    price,
+    weightApproval: plan.weightApproval?.status === "pending" ? { ...plan.weightApproval, newTotal: price.total } : plan.weightApproval,
+  };
 }
 
 function defaultDeps(): TrustDeps {
@@ -136,6 +171,7 @@ function defaultDeps(): TrustDeps {
     smsConfigured,
     baseUrl: publicBaseUrl,
     now: () => new Date(),
+    memberships: createWdfMembershipHook(createDefaultMembershipDeps()),
   };
 }
 
@@ -465,10 +501,11 @@ export function registerTrustRoutes(app: Express, deps: TrustDeps = defaultDeps(
         const store = await deps.getStore(order.laundromatId);
         const plan = planOnlineWeight(order, store, pending.actualWeight, deps.now());
         if (!plan) return { status: 409 as const };
-        // Charge the total the customer was shown, not one repriced since.
-        if (Math.abs(plan.price.total - pending.newTotal) > 0.005) {
+        // Never charge more than the total the customer was shown.
+        const preview = await memberPrice(order, plan.price, deps.memberships);
+        if (preview.price.total > pending.newTotal + 0.005) {
           await deps.updateOrder(order.id, {
-            wdfDetails: writeTrustDetails(order.wdfDetails, { weightApproval: { ...pending, newTotal: plan.price.total } }),
+            wdfDetails: writeTrustDetails(order.wdfDetails, { weightApproval: { ...pending, newTotal: preview.price.total } }),
           });
           return { status: 412 as const };
         }
@@ -534,19 +571,28 @@ export function registerTrustRoutes(app: Express, deps: TrustDeps = defaultDeps(
 
   // ------------------------------ staff -----------------------------------
 
-  async function applyWeight(order: any, priced: ReturnType<typeof calculateWdfPrice>, weight: number, trustPatch: OrderTrustDetails) {
+  async function applyWeight(order: any, base: ReturnType<typeof calculateWdfPrice>, weight: number, trustPatch: OrderTrustDetails) {
+    // Give back anything this order already used before applying the plan again.
+    await deps.memberships?.reverse(order.id).catch(() => undefined);
+    const { price, benefit, membershipId } = await memberPrice(order, base, deps.memberships);
+    const details = deps.memberships ? { ...(order.wdfDetails || {}), membership: benefit } : order.wdfDetails;
     await deps.updateOrder(order.id, {
       totalWeight: String(weight),
-      subtotal: priced.subtotal.toFixed(2),
-      tax: priced.taxAmount.toFixed(2),
-      total: priced.total.toFixed(2),
-      wdfDetails: writeTrustDetails(order.wdfDetails, trustPatch),
+      pricePerPound: price.pricePerPound.toFixed(2),
+      subtotal: price.subtotal.toFixed(2),
+      tax: price.taxAmount.toFixed(2),
+      discount: price.discount.toFixed(2),
+      total: price.total.toFixed(2),
+      wdfDetails: writeTrustDetails(details, trustPatch),
     });
     await deps.updateWdfItem(order.id, {
       weight: String(weight),
-      pricePerPound: priced.pricePerPound.toFixed(2),
-      subtotal: priced.basePrice.toFixed(2),
+      pricePerPound: price.pricePerPound.toFixed(2),
+      subtotal: price.basePrice.toFixed(2),
     });
+    if (deps.memberships && membershipId && benefit) {
+      await deps.memberships.commit({ membershipId, transactionId: order.id, laundromatId: order.laundromatId, benefit });
+    }
   }
 
   const notifyCustomer = (order: any, lead: string) => textTrackingLink(order, lead, deps);
@@ -661,11 +707,12 @@ export function registerTrustRoutes(app: Express, deps: TrustDeps = defaultDeps(
           return { status: 200 as const, needsApproval: false, change, notice: null as null | { sent: boolean; reason: string | null } };
         }
         // Over the tolerance: the total does NOT change until the customer says yes.
+        const shown = await planForMember(plan, order, deps.memberships);
         await deps.updateOrder(order.id, {
-          wdfDetails: writeTrustDetails(order.wdfDetails, { weightApproval: plan.weightApproval }),
+          wdfDetails: writeTrustDetails(order.wdfDetails, { weightApproval: shown.weightApproval }),
         });
         await deps.addEvent({ transactionId: order.id, laundromatId: order.laundromatId, status: `${EVENT_PREFIX.weight}pending`, note: `${weight} lb`, createdBy: operatorId(req) });
-        const notice = await notifyCustomer(order, weightApprovalText(store?.name, plan));
+        const notice = await notifyCustomer(order, weightApprovalText(store?.name, shown));
         return { status: 200 as const, needsApproval: true, change, notice };
       });
       if (outcome.status === 409) return res.status(409).json({ error: outcome.error });

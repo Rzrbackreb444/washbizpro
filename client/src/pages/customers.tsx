@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -22,7 +22,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Users, Search, Plus, Archive, Wallet } from "lucide-react";
+import { Users, Search, Plus, Archive, Wallet, CreditCard } from "lucide-react";
+import CardOnFileForm from "@/components/customers/CardOnFileForm";
 
 interface CrmCustomer {
   id: string;
@@ -60,6 +61,23 @@ interface CustomerDetail {
     createdAt: string;
   }>;
   stats: { totalOrders: number; totalSpent: number; avgOrderValue: number; lastOrderAt: string | null };
+  membership?: MembershipSummary | null;
+}
+
+interface MembershipSummary {
+  id: string;
+  status: string;
+  planId: string;
+  planName: string;
+  monthlyPrice: number;
+  memberDiscountPercent: number;
+  currentPeriodStart: string | null;
+  currentPeriodEnd: string | null;
+  pounds: { included: number; used: number; rollover: number; remaining: number } | null;
+  credit: { included: number; used: number; remaining: number } | null;
+  cardOnFile: boolean;
+  cardBrand: string | null;
+  cardLast4: string | null;
 }
 
 const money = (n: number) => `$${Number(n || 0).toFixed(2)}`;
@@ -80,6 +98,9 @@ export default function CustomersPage() {
     notes: "",
   });
   const [adjust, setAdjust] = useState({ amount: "", reason: "" });
+  const [cardFormOpen, setCardFormOpen] = useState(false);
+  const [savedCard, setSavedCard] = useState<{ brand: string | null; last4: string | null } | null>(null);
+  const [enrollPlanId, setEnrollPlanId] = useState("");
 
   const storesQuery = useQuery<any[]>({ queryKey: ["/api/stores"] });
 
@@ -107,6 +128,24 @@ export default function CustomersPage() {
       return res.json();
     },
   });
+
+  const plansQuery = useQuery<any>({
+    queryKey: ["/api/stores", detailQuery.data?.customer.laundromatId, "settings", "membership-panel"],
+    enabled: !!detailQuery.data?.customer.laundromatId,
+    queryFn: async () => {
+      const res = await apiRequest("GET", `/api/stores/${detailQuery.data!.customer.laundromatId}/settings`);
+      return res.json();
+    },
+  });
+  const availablePlans = (plansQuery.data?.pricingConfig?.membershipPlans ?? []).filter(
+    (p: any) => p.active !== false
+  );
+
+  useEffect(() => {
+    setCardFormOpen(false);
+    setSavedCard(null);
+    setEnrollPlanId("");
+  }, [selectedId]);
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: [listUrl] });
@@ -151,6 +190,40 @@ export default function CustomersPage() {
     onError: (e: any) => toast({ title: "Adjustment failed", description: e.message, variant: "destructive" }),
   });
 
+  const enrollMutation = useMutation({
+    mutationFn: async (planId: string) => {
+      const res = await apiRequest("POST", `/api/customers/${selectedId}/memberships`, { planId });
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Membership started", description: "Billing runs through the card on file." });
+      invalidate();
+    },
+    onError: (e: any) => toast({ title: "Enrollment failed", description: e.message, variant: "destructive" }),
+  });
+
+  const lifecycleMutation = useMutation({
+    mutationFn: async (action: "pause" | "resume" | "cancel") => {
+      const res = await apiRequest("POST", `/api/memberships/${detailQuery.data?.membership?.id}/${action}`);
+      return res.json();
+    },
+    onSuccess: (_data, action) => {
+      toast({ title: action === "cancel" ? "Membership cancelled" : action === "pause" ? "Membership paused" : "Membership resumed" });
+      invalidate();
+    },
+    onError: (e: any) => toast({ title: "Membership update failed", description: e.message, variant: "destructive" }),
+  });
+
+  const removeCardMutation = useMutation({
+    mutationFn: async () => apiRequest("DELETE", `/api/customers/${selectedId}/card`),
+    onSuccess: () => {
+      toast({ title: "Card removed" });
+      setSavedCard(null);
+      invalidate();
+    },
+    onError: (e: any) => toast({ title: "Could not remove card", description: e.message, variant: "destructive" }),
+  });
+
   const archiveMutation = useMutation({
     mutationFn: async () => apiRequest("DELETE", `/api/crm/customers/${selectedId}`),
     onSuccess: () => {
@@ -162,6 +235,13 @@ export default function CustomersPage() {
 
   const customers = listQuery.data?.customers ?? [];
   const detail = detailQuery.data;
+  const membership = detail?.membership ?? null;
+  const cardOnFileKnown = !!membership?.cardOnFile || !!savedCard;
+  const cardLabel = membership?.cardOnFile
+    ? `${membership.cardBrand ?? "Card"} ····${membership.cardLast4 ?? ""}`
+    : savedCard
+      ? `${savedCard.brand ?? "Card"} ····${savedCard.last4 ?? ""}`
+      : null;
 
   return (
     <div className="min-h-screen bg-[#f6f8fa]" data-testid="page-customers">
@@ -282,6 +362,148 @@ export default function CustomersPage() {
                       <div className="text-lg font-bold text-[#1d3f63]">{money(detail.customer.currentBalance)}</div>
                       <div className="text-[11px] text-slate-500">Balance owed</div>
                     </div>
+                  </div>
+
+                  <div className="rounded-lg border border-slate-200 p-3 space-y-2" data-testid="membership-panel">
+                    <div className="text-sm font-medium text-[#1d3f63] flex items-center gap-2">
+                      <CreditCard className="h-4 w-4 text-[#17b3a6]" /> Membership
+                      {membership && (
+                        <Badge
+                          variant="secondary"
+                          className={
+                            membership.status === "active"
+                              ? "bg-[#17b3a6]/15 text-[#0e8f84]"
+                              : membership.status === "past_due"
+                                ? "bg-red-100 text-red-700"
+                                : ""
+                          }
+                        >
+                          {membership.status.replace(/_/g, " ")}
+                        </Badge>
+                      )}
+                    </div>
+                    {membership ? (
+                      <div className="space-y-2">
+                        <div className="text-sm text-slate-700">
+                          {membership.planName} · {money(membership.monthlyPrice)}/mo
+                          {membership.memberDiscountPercent > 0
+                            ? ` · ${membership.memberDiscountPercent}% off overage`
+                            : ""}
+                        </div>
+                        {membership.pounds && (
+                          <div className="text-xs text-slate-600">
+                            {membership.pounds.remaining} lb remaining this period ({membership.pounds.used} of{" "}
+                            {membership.pounds.included} lb used
+                            {membership.pounds.rollover > 0 ? `, +${membership.pounds.rollover} lb rollover bank` : ""})
+                          </div>
+                        )}
+                        {membership.credit && (
+                          <div className="text-xs text-slate-600">
+                            {money(membership.credit.remaining)} credit remaining this period ({money(membership.credit.used)}{" "}
+                            of {money(membership.credit.included)} used)
+                          </div>
+                        )}
+                        {membership.currentPeriodEnd && membership.status !== "cancelled" && (
+                          <div className="text-xs text-slate-500">
+                            Current period ends {new Date(membership.currentPeriodEnd).toLocaleDateString()}
+                          </div>
+                        )}
+                        <div className="text-xs text-slate-600">
+                          {cardLabel ? `Card on file: ${cardLabel}` : "No card on file"}
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {membership.status === "active" && (
+                            <Button size="sm" variant="outline" disabled={lifecycleMutation.isPending} onClick={() => lifecycleMutation.mutate("pause")} data-testid="button-membership-pause">
+                              Pause
+                            </Button>
+                          )}
+                          {membership.status === "paused" && (
+                            <Button size="sm" variant="outline" disabled={lifecycleMutation.isPending} onClick={() => lifecycleMutation.mutate("resume")} data-testid="button-membership-resume">
+                              Resume
+                            </Button>
+                          )}
+                          {membership.status !== "cancelled" && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="text-red-600"
+                              disabled={lifecycleMutation.isPending}
+                              onClick={() => {
+                                if (window.confirm("Cancel this membership? Billing stops immediately.")) lifecycleMutation.mutate("cancel");
+                              }}
+                              data-testid="button-membership-cancel"
+                            >
+                              Cancel membership
+                            </Button>
+                          )}
+                          {cardLabel && (
+                            <Button size="sm" variant="ghost" className="text-slate-500" disabled={removeCardMutation.isPending} onClick={() => removeCardMutation.mutate()} data-testid="button-card-remove">
+                              Remove card
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <div className="text-xs text-slate-600">
+                          {cardLabel ? `Card on file: ${cardLabel}` : "No card on file yet."}
+                        </div>
+                        {cardFormOpen ? (
+                          <CardOnFileForm
+                            customerId={detail.customer.id}
+                            onSaved={(card) => {
+                              setSavedCard(card);
+                              setCardFormOpen(false);
+                              toast({ title: "Card saved on file" });
+                            }}
+                            onCancel={() => setCardFormOpen(false)}
+                          />
+                        ) : (
+                          <div className="flex flex-wrap gap-2">
+                            {!cardOnFileKnown && (
+                              <Button size="sm" variant="outline" onClick={() => setCardFormOpen(true)} data-testid="button-card-add">
+                                Save card on file
+                              </Button>
+                            )}
+                            {cardLabel && (
+                              <Button size="sm" variant="ghost" className="text-slate-500" disabled={removeCardMutation.isPending} onClick={() => removeCardMutation.mutate()} data-testid="button-card-remove">
+                                Remove card
+                              </Button>
+                            )}
+                          </div>
+                        )}
+                        {availablePlans.length === 0 ? (
+                          <p className="text-xs text-slate-500">
+                            No membership plans are defined for this store yet — add one under Settings → Pricing.
+                          </p>
+                        ) : (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Select value={enrollPlanId || availablePlans[0]?.id} onValueChange={setEnrollPlanId}>
+                              <SelectTrigger className="w-52" data-testid="select-membership-plan"><SelectValue /></SelectTrigger>
+                              <SelectContent>
+                                {availablePlans.map((p: any) => (
+                                  <SelectItem key={p.id} value={p.id}>
+                                    {p.name} — {money(p.monthlyPrice)}/mo
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <Button
+                              size="sm"
+                              className="bg-[#1d3f63] hover:bg-[#17b3a6] text-white"
+                              disabled={!cardOnFileKnown || enrollMutation.isPending}
+                              onClick={() => enrollMutation.mutate(enrollPlanId || availablePlans[0]?.id)}
+                              data-testid="button-membership-enroll"
+                            >
+                              Enroll
+                            </Button>
+                            {!cardOnFileKnown && (
+                              <span className="text-[11px] text-slate-500">Save a card first — memberships bill the card on file.</span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <div>
