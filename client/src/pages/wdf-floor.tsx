@@ -190,7 +190,7 @@ export default function WdfFloorPage() {
   const orders = kanbanData?.orders || [];
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-slate-50">
       <Helmet>
         <title>WDF Production Floor, Theft Guard &amp; Exit Equity | WashBizPro</title>
       </Helmet>
@@ -199,7 +199,7 @@ export default function WdfFloorPage() {
       <div className="max-w-[1600px] mx-auto px-4 py-6 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-foreground">
+            <h1 className="text-2xl font-bold text-[#1d3f63]">
               WDF Production Floor, Theft Guard &amp; Exit Readiness
             </h1>
             <p className="text-sm text-muted-foreground">
@@ -250,10 +250,10 @@ export default function WdfFloorPage() {
                 return (
                   <div
                     key={stageKey}
-                    className="w-60 shrink-0 bg-muted border border-border rounded-xl p-3 flex flex-col gap-2.5"
+                    className="w-60 shrink-0 bg-slate-100 border border-slate-200 rounded-xl p-3 flex flex-col gap-2.5"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-foreground">
+                      <span className="text-xs font-bold text-slate-900">
                         {STAGE_LABELS[stageKey]}
                       </span>
                       <Badge variant="secondary" className="text-[11px] font-mono">
@@ -268,10 +268,10 @@ export default function WdfFloorPage() {
                       colOrders.map((o) => (
                         <div
                           key={o.id}
-                          className="bg-card border rounded-lg p-3 shadow-sm space-y-2 text-xs"
+                          className="bg-white border rounded-lg p-3 shadow-sm space-y-2 text-xs"
                         >
                           <div className="flex items-center justify-between">
-                            <span className="font-mono font-bold text-foreground">
+                            <span className="font-mono font-bold text-slate-900">
                               {o.transactionNumber}
                             </span>
                             <Badge
@@ -281,7 +281,7 @@ export default function WdfFloorPage() {
                               {o.paymentStatus}
                             </Badge>
                           </div>
-                          <div className="font-medium text-foreground">{o.customerName}</div>
+                          <div className="font-medium text-slate-800">{o.customerName}</div>
                           <div className="flex justify-between font-mono text-[11px] text-muted-foreground">
                             <span>{o.totalWeight} lb</span>
                             <span>{fmt(o.total)}</span>
@@ -299,7 +299,7 @@ export default function WdfFloorPage() {
                             {nextStage && (
                               <Button
                                 size="sm"
-                                className="h-7 px-2 text-[11px] flex-1 bg-secondary hover:bg-accent/90 text-white"
+                                className="h-7 px-2 text-[11px] flex-1 bg-[#1d3f63] hover:bg-[#0e8f84] text-white"
                                 onClick={() =>
                                   advanceMutation.mutate({ id: o.id, stage: nextStage })
                                 }
@@ -329,14 +329,14 @@ export default function WdfFloorPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="bg-secondary text-white rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
+                <div className="bg-slate-900 text-white rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
                   <div>
                     <div className="text-xs text-slate-400 font-mono">NET BILLABLE WEIGHT</div>
                     <div className="text-4xl font-mono font-bold text-emerald-400">
                       {netLbs.toFixed(2)} lb
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-3 text-foreground">
+                  <div className="grid grid-cols-2 gap-3 text-slate-900">
                     <div>
                       <Label className="text-xs text-slate-300">Gross Scale (lb)</Label>
                       <Input
@@ -344,7 +344,7 @@ export default function WdfFloorPage() {
                         step="0.01"
                         value={grossWeight}
                         onChange={(e) => setGrossWeight(e.target.value)}
-                        className="bg-card font-mono w-28"
+                        className="bg-white font-mono w-28"
                       />
                     </div>
                     <div>
@@ -354,7 +354,7 @@ export default function WdfFloorPage() {
                         step="0.01"
                         value={tareWeight}
                         onChange={(e) => setTareWeight(e.target.value)}
-                        className="bg-card font-mono w-28"
+                        className="bg-white font-mono w-28"
                       />
                     </div>
                   </div>
@@ -373,7 +373,7 @@ export default function WdfFloorPage() {
                     {theftData?.summary?.startToTicketLoadRatio ?? 1.0}×
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="text-xs text-emerald-300 flex items-center gap-1">
+                <CardContent className="text-xs text-emerald-700 flex items-center gap-1">
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   {theftData?.summary?.ratioStatus === "healthy"
                     ? "Healthy (≤ 1.15×)"
@@ -449,7 +449,7 @@ export default function WdfFloorPage() {
                   </div>
                   <Button
                     onClick={runPayrollCalc}
-                    className="bg-accent hover:bg-accent/90 text-accent-foreground"
+                    className="bg-[#0e8f84] hover:bg-[#0b7a70] text-white"
                   >
                     Run FLSA Compliance Check
                   </Button>
@@ -457,18 +457,18 @@ export default function WdfFloorPage() {
 
                 {payrollRes && (
                   <div className="space-y-3 pt-2">
-                    <div className="bg-amber-500/10 border border-amber-500/30 text-amber-300 rounded-lg p-3 text-xs flex items-center gap-2">
+                    <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-lg p-3 text-xs flex items-center gap-2">
                       <AlertTriangle className="h-4 w-4 shrink-0" />
                       {payrollRes.flsaComplianceWarning}
                     </div>
-                    <div className="divide-y border rounded-lg bg-card">
+                    <div className="divide-y border rounded-lg bg-white">
                       {payrollRes.payrollRows.map((r: any, i: number) => (
                         <div
                           key={i}
                           className="p-3 flex flex-wrap items-center justify-between gap-2 text-xs"
                         >
                           <div>
-                            <span className="font-semibold text-foreground">{r.name}</span>{" "}
+                            <span className="font-semibold text-slate-900">{r.name}</span>{" "}
                             <Badge variant="outline" className="ml-1">
                               {r.hoursWorked} hrs
                             </Badge>
@@ -477,7 +477,7 @@ export default function WdfFloorPage() {
                             <span>Base: {fmt(r.basePay)}</span>
                             <span>OT: {fmt(r.overtimeBonus)}</span>
                             <span>Tips: {fmt(r.tipShare)}</span>
-                            <strong className="text-foreground">Total: {fmt(r.totalPay)}</strong>
+                            <strong className="text-slate-900">Total: {fmt(r.totalPay)}</strong>
                           </div>
                         </div>
                       ))}
@@ -530,7 +530,7 @@ export default function WdfFloorPage() {
                   </div>
                   <Button
                     onClick={() => refetchExit()}
-                    className="bg-secondary text-white"
+                    className="bg-[#1d3f63] text-white"
                   >
                     Recalculate Valuation
                   </Button>
@@ -538,44 +538,44 @@ export default function WdfFloorPage() {
 
                 {exitData && (
                   <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
-                    <div className="border rounded-xl p-4 bg-card">
+                    <div className="border rounded-xl p-4 bg-white">
                       <div className="text-xs text-muted-foreground">Bankable As-Is Value</div>
-                      <div className="text-2xl font-extrabold font-mono text-emerald-300 mt-1">
+                      <div className="text-2xl font-extrabold font-mono text-emerald-700 mt-1">
                         {fmt(exitData.asIsValuation)}
                       </div>
                       <div className="text-[11px] text-muted-foreground mt-1">
                         Range: {fmt(exitData.valuationRangeLow)} – {fmt(exitData.valuationRangeHigh)}
                       </div>
                     </div>
-                    <div className="border rounded-xl p-4 bg-card">
+                    <div className="border rounded-xl p-4 bg-white">
                       <div className="text-xs text-muted-foreground">Recast Annual SDE</div>
-                      <div className="text-2xl font-extrabold font-mono text-foreground mt-1">
+                      <div className="text-2xl font-extrabold font-mono text-slate-900 mt-1">
                         {fmt(exitData.annualRecastBankableSde)}
                       </div>
                       <div className="text-[11px] text-muted-foreground mt-1">
                         At {exitData.impliedMultiple}× SDE (after loaded labor)
                       </div>
                     </div>
-                    <div className="border rounded-xl p-4 bg-card">
+                    <div className="border rounded-xl p-4 bg-white">
                       <div className="text-xs text-muted-foreground">SBA 7(a) DSCR (90% LTV)</div>
-                      <div className="text-2xl font-extrabold font-mono text-foreground mt-1">
+                      <div className="text-2xl font-extrabold font-mono text-[#1d3f63] mt-1">
                         {exitData.sba7aDscr}×
                       </div>
                       <div className="text-[11px] mt-1">
                         {exitData.sbaBankable ? (
-                          <span className="text-emerald-300 font-semibold">
+                          <span className="text-emerald-700 font-semibold">
                             Clears 1.25× SBA Bankable Gate
                           </span>
                         ) : (
-                          <span className="text-amber-300 font-semibold">
+                          <span className="text-amber-700 font-semibold">
                             Below 1.25× or Rent &gt; 25%
                           </span>
                         )}
                       </div>
                     </div>
-                    <div className="border rounded-xl p-4 bg-card">
+                    <div className="border rounded-xl p-4 bg-white">
                       <div className="text-xs text-muted-foreground">+$1,000/mo Net Lift Impact</div>
-                      <div className="text-2xl font-extrabold font-mono text-accent mt-1">
+                      <div className="text-2xl font-extrabold font-mono text-[#0e8f84] mt-1">
                         +{fmt(exitData.valueLevers?.[0]?.estimatedExitImpact || 49000)}
                       </div>
                       <div className="text-[11px] text-muted-foreground mt-1">
@@ -600,21 +600,21 @@ export default function WdfFloorPage() {
             </DialogDescription>
           </DialogHeader>
           {printTag && (
-            <div className="border-2 border-dashed border-border rounded-lg p-5 text-center space-y-2 bg-card">
-              <div className="font-mono text-3xl font-extrabold tracking-wider text-foreground">
+            <div className="border-2 border-dashed border-slate-500 rounded-lg p-5 text-center space-y-2 bg-white">
+              <div className="font-mono text-3xl font-extrabold tracking-wider text-slate-900">
                 {printTag.ticketCode}
               </div>
-              <div className="text-xs font-bold uppercase text-muted-foreground">
+              <div className="text-xs font-bold uppercase text-slate-700">
                 {printTag.serviceCode} · {printTag.weightLbs} LB
               </div>
-              <div className="text-[11px] text-muted-foreground">{printTag.careNotes}</div>
-              <div className="font-mono text-xs tracking-[0.25em] text-foreground pt-2">
+              <div className="text-[11px] text-slate-600">{printTag.careNotes}</div>
+              <div className="font-mono text-xs tracking-[0.25em] text-slate-800 pt-2">
                 |||| ||| ||||| |||| ||| |||||
               </div>
               <Button
                 size="sm"
                 onClick={() => window.print()}
-                className="w-full mt-3 bg-secondary text-white"
+                className="w-full mt-3 bg-[#1d3f63] text-white"
               >
                 <Printer className="h-4 w-4 mr-1.5" />
                 Print 4×2 Thermal Tag
