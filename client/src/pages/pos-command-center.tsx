@@ -2538,7 +2538,10 @@ export default function POSCommandCenter() {
                                 borderRadius: "8px",
                                 fontSize: "12px",
                               }}
-                              formatter={(value: number) => [`$${value.toLocaleString()}`, 'Revenue']}
+                              formatter={(value: number) =>
+                                // Without the revenue breakdown this chart holds each service's share of orders.
+                                ((revenueTrends as any)?.byServiceType || []).length > 0 ? [`$${value.toLocaleString()}`, 'Revenue'] : [`${value}%`, 'Share of orders']
+                              }
                             />
                           </RechartsPie>
                         </ResponsiveContainer>
@@ -2556,7 +2559,9 @@ export default function POSCommandCenter() {
                               <span className="text-xs text-muted-foreground">{type.name}</span>
                             </div>
                             <div className="text-right">
-                              <span className="text-xs font-bold text-foreground">${(type.value || 0).toLocaleString()}</span>
+                              <span className="text-xs font-bold text-foreground">
+                                {((revenueTrends as any)?.byServiceType || []).length > 0 ? `$${(type.value || 0).toLocaleString()}` : `${type.value || 0}%`}
+                              </span>
                               {type.count > 0 && (
                                 <span className="text-xs text-muted-foreground ml-1">({type.count})</span>
                               )}

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import AppHeader from "@/components/AppHeader";
-import { IndustrialHeader } from "@/components/industrial/IndustrialHeader";
 import { HazardBorder } from "@/components/industrial/HazardBorder";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -27,7 +26,7 @@ import {
   type BuyInput,
 } from "@shared/store-planner";
 import { useVoiceInput } from "@/hooks/use-voice-input";
-import { Mic, MicOff } from "lucide-react";
+import { AlertTriangle, Banknote, Building2, DraftingCompass, LayoutGrid, ListChecks, Mic, MicOff, TrendingUp, Wrench } from "lucide-react";
 import { DETAILED_ERROR_CODES } from "@shared/fault-codes";
 import FloorPlanSymbol from "@/components/FloorPlanSymbol";
 import { PropertyFacts, SavedLayouts, StoreValue } from "@/components/PlannerStudio";
@@ -76,51 +75,87 @@ function Walkthrough() {
   const [answers, setAnswers] = useSaved<Record<string, Answer>>("wbp-walk-answers", {});
   const plan = useMemo(() => buildAutomationPlan(profile, answers), [profile, answers]);
 
-  return (
-    <div className="grid lg:grid-cols-2 gap-4">
-      <Card className="print:hidden">
-        <CardHeader>
-          <CardTitle className="text-base">
-            Walk your store: {plan.answered} of {plan.total}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-3 gap-2">
-            <NumberField label="Washer rows" value={profile.washerRows} onChange={(n) => setProfile({ ...profile, washerRows: n })} />
-            <NumberField label="Entrances" value={profile.entrances} onChange={(n) => setProfile({ ...profile, entrances: n })} />
-            <NumberField label="Water heaters" value={profile.waterHeaters} onChange={(n) => setProfile({ ...profile, waterHeaters: n })} />
-          </div>
-          <div className="flex items-center justify-between text-sm">
-            <span>I'm touring a store that is for sale</span>
-            <Switch checked={profile.buying} onCheckedChange={(v) => setProfile({ ...profile, buying: v })} />
-          </div>
-          {WALK_QUESTIONS.map((question) => (
-            <div key={question.id} className="border-t pt-3 space-y-2">
-              <p className="text-xs text-muted-foreground">{question.area}</p>
-              <p className="text-sm font-medium">{question.question}</p>
-              <div className="flex gap-2">
-                {(["yes", "no", "unsure"] as Answer[]).map((a) => (
-                  <Button
-                    key={a}
-                    size="sm"
-                    variant={answers[question.id] === a ? "default" : "outline"}
-                    className="capitalize"
-                    onClick={() => setAnswers({ ...answers, [question.id]: a })}
-                  >
-                    {a}
-                  </Button>
-                ))}
-              </div>
-              {answers[question.id] && <p className="text-xs text-emerald-300">{adviceFor(question, answers[question.id], profile.buying)}</p>}
-            </div>
-          ))}
-          <Button variant="ghost" size="sm" onClick={() => setAnswers({})}>
-            Start over
-          </Button>
-        </CardContent>
-      </Card>
+  const areas = [...new Set(WALK_QUESTIONS.map((q) => q.area))];
+  const done = plan.total ? Math.round((plan.answered / plan.total) * 100) : 0;
 
-      <div className="space-y-4">
+  return (
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="space-y-4 print:hidden">
+        <Card>
+          <CardContent className="space-y-3 pt-4">
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="min-w-48 flex-1">
+                <p className="text-base font-semibold">
+                  Walk your store: {plan.answered} of {plan.total}
+                </p>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Questions answered" aria-valuenow={done} aria-valuemin={0} aria-valuemax={100}>
+                  <div className="h-full bg-primary transition-all" style={{ width: `${done}%` }} />
+                </div>
+              </div>
+              <div className="w-28">
+                <NumberField label="Washer rows" value={profile.washerRows} onChange={(n) => setProfile({ ...profile, washerRows: n })} />
+              </div>
+              <div className="w-28">
+                <NumberField label="Entrances" value={profile.entrances} onChange={(n) => setProfile({ ...profile, entrances: n })} />
+              </div>
+              <div className="w-28">
+                <NumberField label="Water heaters" value={profile.waterHeaters} onChange={(n) => setProfile({ ...profile, waterHeaters: n })} />
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+              <label className="flex items-center gap-2">
+                <Switch checked={profile.buying} onCheckedChange={(v) => setProfile({ ...profile, buying: v })} />
+                I'm touring a store that is for sale
+              </label>
+              <Button variant="ghost" size="sm" onClick={() => setAnswers({})}>
+                Start over
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        <div className="grid items-start gap-4 xl:grid-cols-2">
+          {areas.map((area) => {
+            const questions = WALK_QUESTIONS.filter((q) => q.area === area);
+            const answered = questions.filter((q) => answers[q.id]).length;
+            return (
+              <Card key={area}>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 border-b py-3">
+                  <CardTitle className="text-base">{area}</CardTitle>
+                  <span className={`text-xs font-semibold ${answered === questions.length ? "text-emerald-400" : "text-muted-foreground"}`}>
+                    {answered} of {questions.length}
+                  </span>
+                </CardHeader>
+                <CardContent className="divide-y pt-0">
+                  {questions.map((question) => (
+                    <div key={question.id} className="py-3">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <p className="min-w-40 flex-1 text-sm">{question.question}</p>
+                        <div className="flex overflow-hidden rounded-md border" role="group" aria-label={question.question}>
+                          {(["yes", "no", "unsure"] as Answer[]).map((a) => (
+                            <button
+                              key={a}
+                              type="button"
+                              aria-pressed={answers[question.id] === a}
+                              className={`px-3 py-1.5 text-xs font-semibold capitalize ${answers[question.id] === a ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+                              onClick={() => setAnswers({ ...answers, [question.id]: a })}
+                            >
+                              {a}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      {answers[question.id] && <p className="mt-1 text-xs text-emerald-300">{adviceFor(question, answers[question.id], profile.buying)}</p>}
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="space-y-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto print:static print:max-h-none">
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Shopping list</CardTitle>
@@ -149,21 +184,23 @@ function Walkthrough() {
             </Button>
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">What to do, in order</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            {plan.actions.map((a) => (
-              <div key={a.id} className="border-b pb-2">
-                <p className="font-medium">
-                  {a.priority === 1 ? "Now" : a.priority === 2 ? "Next" : "Later"}: {a.question}
-                </p>
-                <p className="text-xs text-muted-foreground">{a.advice}</p>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
+        {plan.actions.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">What to do, in order</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2 text-sm">
+              {plan.actions.map((a) => (
+                <div key={a.id} className="border-b pb-2">
+                  <p className="font-medium">
+                    {a.priority === 1 ? "Now" : a.priority === 2 ? "Next" : "Later"}: {a.question}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{a.advice}</p>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        )}
       </div>
     </div>
   );
@@ -173,7 +210,7 @@ function Walkthrough() {
 
 const COLORS: Record<PlanKind, string> = {
   washer20: "#38bdf8", washer40: "#0ea5e9", washer60: "#0369a1", dryer: "#f97316", table: "#a3a3a3", kiosk: "#16a34a",
-  counter: "#7c3aed", entrance: "#facc15", heater: "#dc2626", camera: "#111827", leak: "#2563eb", humidity: "#0d9488",
+  counter: "#7c3aed", entrance: "#facc15", heater: "#dc2626", camera: "#e5e7eb", leak: "#2563eb", humidity: "#0d9488",
 };
 
 const SYMBOLS: Partial<Record<PlanKind, { type: string; capacity?: string }>> = {
@@ -220,25 +257,31 @@ function FloorPlan() {
   const nudge = (dx: number, dy: number) => current && update(current.id, { x: current.x + dx, y: current.y + dy });
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap gap-2 items-end print:hidden">
-        <div className="w-28">
-          <NumberField label="Width (ft)" value={room.width} onChange={(n) => setRoom({ ...room, width: Math.min(300, n) })} />
-        </div>
-        <div className="w-28">
-          <NumberField label="Depth (ft)" value={room.depth} onChange={(n) => setRoom({ ...room, depth: Math.min(300, n) })} />
-        </div>
-        {(Object.keys(PLAN_ITEMS) as PlanKind[]).map((kind) => (
-          <Button key={kind} size="sm" variant="outline" onClick={() => add(kind)}>
-            <span className="h-3 w-3 rounded-sm mr-1.5" style={{ backgroundColor: COLORS[kind] }} />
-            {PLAN_ITEMS[kind].label}
-          </Button>
-        ))}
-      </div>
+    <div className="grid items-start gap-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
+      <Card className="print:hidden">
+        <CardHeader className="py-3">
+          <CardTitle className="text-base">Add to the room</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="grid grid-cols-2 gap-2">
+            <NumberField label="Width (ft)" value={room.width} onChange={(n) => setRoom({ ...room, width: Math.min(300, n) })} />
+            <NumberField label="Depth (ft)" value={room.depth} onChange={(n) => setRoom({ ...room, depth: Math.min(300, n) })} />
+          </div>
+          <div className="flex flex-wrap gap-2 lg:flex-col">
+            {(Object.keys(PLAN_ITEMS) as PlanKind[]).map((kind) => (
+              <Button key={kind} size="sm" variant="outline" className="justify-start" onClick={() => add(kind)}>
+                <span className="h-3 w-3 rounded-sm mr-2" style={{ backgroundColor: COLORS[kind] }} />
+                {PLAN_ITEMS[kind].label}
+              </Button>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+      <div className="min-w-0 space-y-3">
       <svg
         ref={svg}
         viewBox={`-1 -1 ${Math.max(10, room.width) + 2} ${Math.max(10, room.depth) + 2}`}
-        className="paper w-full max-h-[70vh] bg-card border rounded-lg touch-none select-none"
+        className="w-full max-h-[70vh] bg-card border rounded-lg touch-none select-none"
         onPointerMove={(e) => {
           if (!drag.current) return;
           const p = point(e);
@@ -252,7 +295,7 @@ function FloorPlan() {
             <rect x={0} y={0} width={room.width} height={room.depth} />
           </clipPath>
           <pattern id="feet" width="5" height="5" patternUnits="userSpaceOnUse">
-            <path d="M5 0H0V5" fill="none" stroke="#e5e7eb" strokeWidth="0.08" />
+            <path d="M5 0H0V5" fill="none" stroke="#2b313a" strokeWidth="0.08" />
           </pattern>
         </defs>
         <rect x={0} y={0} width={room.width} height={room.depth} fill="url(#feet)" stroke="#8B95A1" strokeWidth={0.3} />
@@ -295,7 +338,7 @@ function FloorPlan() {
                 height={f.h}
                 rx={item.kind === "camera" ? 0.5 : 0.2}
                 fill={COLORS[item.kind]}
-                stroke={selected === item.id ? "#000" : "#fff"}
+                stroke={selected === item.id ? "#e08a3c" : "#0b0d10"}
                 strokeWidth={selected === item.id ? 0.25 : 0.1}
               />
               <title>{PLAN_ITEMS[item.kind].label}</title>
@@ -357,6 +400,7 @@ function FloorPlan() {
           </Button>
         </CardContent>
       </Card>
+      </div>
     </div>
   );
 }
@@ -371,8 +415,9 @@ function RepairReplace() {
   const r = repairOrReplace(v);
   const field = (key: keyof RepairInput, label: string) => <NumberField label={label} value={v[key]} onChange={(n) => setV({ ...v, [key]: n })} />;
   return (
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
     <Card>
-      <CardContent className="pt-4 space-y-3">
+      <CardContent className="pt-4">
         <div className="grid sm:grid-cols-2 gap-3">
           {field("repairCost", "This repair ($)")}
           {field("yearsLeftIfRepaired", "Years it will likely last if repaired")}
@@ -383,7 +428,11 @@ function RepairReplace() {
           {field("yearlyUtilitySavings", "Utility savings per year with new ($)")}
           {field("yearlyExtraRevenue", "Extra revenue per year with new ($)")}
         </div>
-        <p className="text-lg font-bold">{r.verdict === "repair" ? "Repair it" : "Replace it"}</p>
+      </CardContent>
+    </Card>
+    <Card className="border-primary">
+      <CardContent className="space-y-3 pt-4">
+        <p className="text-3xl font-bold">{r.verdict === "repair" ? "Repair it" : "Replace it"}</p>
         <p className="text-sm">
           Keeping it costs about {money(r.keepPerYear)} a year. Replacing costs about {money(r.replacePerYear)} a year. A repair above{" "}
           {money(r.breakEvenRepair)} tips it toward replacing.
@@ -391,6 +440,7 @@ function RepairReplace() {
         <p className="text-xs text-muted-foreground">Simple yearly comparison. It leaves out financing, tax treatment and downtime.</p>
       </CardContent>
     </Card>
+    </div>
   );
 }
 
@@ -486,6 +536,7 @@ function FaultCodes() {
         </p>
       </HazardBorder>
       {hits.length === 0 && <p className="text-sm text-muted-foreground">No match in the library.</p>}
+      <div className="grid items-start gap-3 xl:grid-cols-2">
       {hits.map((c) => (
         <details key={`${c.manufacturer}-${c.code}-${c.machineType}`} className="bg-card border rounded-lg p-3 text-sm">
           <summary className="cursor-pointer font-medium">
@@ -503,6 +554,7 @@ function FaultCodes() {
           )}
         </details>
       ))}
+      </div>
     </div>
   );
 }
@@ -513,19 +565,35 @@ export default function StorePlannerPage() {
       <div className="print:hidden">
         <AppHeader surface="planner" />
       </div>
-      <main className="max-w-[1100px] mx-auto px-4 py-5">
-        <div className="mb-4 print:hidden">
-          <IndustrialHeader eyebrow="Plan, fix and buy" title="Store Planner" />
+      <Tabs defaultValue={new URLSearchParams(window.location.search).has("layout") ? "floor" : "walk"}>
+        <div className="border-b bg-card print:hidden">
+          <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-4">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-secondary">
+              <DraftingCompass className="h-5 w-5 text-accent" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold text-foreground" data-testid="text-page-title">Store Planner</h1>
+              <p className="text-sm text-muted-foreground">Plan, fix and buy</p>
+            </div>
+          </div>
         </div>
-        <Tabs defaultValue={new URLSearchParams(window.location.search).has("layout") ? "floor" : "walk"} className="space-y-4">
+        <main className="mx-auto max-w-7xl space-y-4 px-4 py-5">
           <TabsList className="flex-wrap h-auto print:hidden">
-            <TabsTrigger value="walk">Automation</TabsTrigger>
-            <TabsTrigger value="floor">Floor plan</TabsTrigger>
-            <TabsTrigger value="repair">Repair or replace</TabsTrigger>
-            <TabsTrigger value="buy">Buying a store</TabsTrigger>
-            <TabsTrigger value="property">Property</TabsTrigger>
-            <TabsTrigger value="value">Store value</TabsTrigger>
-            <TabsTrigger value="codes">Fault codes</TabsTrigger>
+            {(
+              [
+                ["walk", "Automation", ListChecks],
+                ["floor", "Floor plan", LayoutGrid],
+                ["repair", "Repair or replace", Wrench],
+                ["buy", "Buying a store", Banknote],
+                ["property", "Property", Building2],
+                ["value", "Store value", TrendingUp],
+                ["codes", "Fault codes", AlertTriangle],
+              ] as const
+            ).map(([value, label, Icon]) => (
+              <TabsTrigger key={value} value={value} className="gap-2 px-4 py-2">
+                <Icon className="h-4 w-4" /> {label}
+              </TabsTrigger>
+            ))}
           </TabsList>
           <TabsContent value="walk"><Walkthrough /></TabsContent>
           <TabsContent value="floor"><FloorPlan /></TabsContent>
@@ -534,8 +602,8 @@ export default function StorePlannerPage() {
           <TabsContent value="property"><PropertyFacts /></TabsContent>
           <TabsContent value="value"><StoreValue /></TabsContent>
           <TabsContent value="codes"><FaultCodes /></TabsContent>
-        </Tabs>
-      </main>
+        </main>
+      </Tabs>
     </div>
   );
 }

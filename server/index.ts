@@ -27,6 +27,7 @@ import { registerGiftCardRoutes } from "./giftcard-routes";
 import { registerOpsRoutes } from "./ops-routes";
 import { registerInsightsRoutes } from "./insights-routes";
 import { registerContentRoutes } from "./content-routes";
+import { databaseState } from "./schema-check";
 import { registerRankRoutes, startRankSchedule } from "./rank-routes";
 import { registerMembershipRoutes } from "./membership";
 
@@ -66,9 +67,13 @@ registerFloorLoadRoutes(app);
 registerPricingIntelRoutes(app);
 registerMembershipRoutes(app);
 
-app.get("/api/health", (_req, res) => {
+// Says once at start-up when the database still needs `npm run db:push`.
+void databaseState();
+
+app.get("/api/health", async (_req, res) => {
   res.json({
     ok: true,
+    database: await databaseState(),
     service: "washbizpro",
     modules: ["pos", "payments", "wdf", "portal", "website-builder", "floor-ops", "cvrptw-logistics"],
   });
