@@ -1675,5 +1675,64 @@ export type InsertOrderNotification = z.infer<typeof insertOrderNotificationSche
 export type WeightEstimate = typeof weightEstimates.$inferSelect;
 export type InsertWeightEstimate = z.infer<typeof insertWeightEstimateSchema>;
 
+// ==================== COUNTER GIFT CARDS ====================
+// Sold and redeemed at the counter. Only a hash of the code is stored, and
+// cards do not expire.
+export const giftCards = pgTable("gift_cards", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  laundromatId: varchar("laundromat_id").notNull(),
+  codeHash: text("code_hash").notNull(),
+  last4: varchar("last4", { length: 4 }).notNull(),
+  initialAmount: decimal("initial_amount", { precision: 10, scale: 2 }).notNull(),
+  balance: decimal("balance", { precision: 10, scale: 2 }).notNull(),
+  createdBy: varchar("created_by"),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  codeIdx: uniqueIndex("gift_cards_code_idx").on(table.codeHash),
+  laundromatIdx: index("gift_cards_laundromat_idx").on(table.laundromatId),
+}));
+
+// ==================== TIMECLOCK ====================
+export const timeEntries = pgTable("time_entries", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  laundromatId: varchar("laundromat_id").notNull(),
+  staffName: text("staff_name").notNull(),
+  role: text("role").notNull().default("attendant"),
+  clockIn: timestamp("clock_in").notNull().defaultNow(),
+  clockOut: timestamp("clock_out"),
+  /** Set by the owner or a manager, never by the person clocking in. */
+  hourlyRate: decimal("hourly_rate", { precision: 8, scale: 2 }),
+  piecePay: decimal("piece_pay", { precision: 10, scale: 2 }).notNull().default("0.00"),
+  createdBy: varchar("created_by"),
+}, (table) => ({
+  storeIdx: index("time_entries_store_idx").on(table.laundromatId, table.clockIn),
+}));
+
+// ==================== PLANT TRANSFERS ====================
+export const plantTransfers = pgTable("plant_transfers", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  code: text("code").notNull(),
+  laundromatId: varchar("laundromat_id").notNull(),
+  plantLaundromatId: varchar("plant_laundromat_id").notNull(),
+  orderIds: jsonb("order_ids").notNull(),
+  bags: integer("bags").notNull().default(0),
+  weightLbs: decimal("weight_lbs", { precision: 10, scale: 2 }).notNull().default("0.00"),
+  status: text("status").notNull().default("queued"),
+  history: jsonb("history").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => ({
+  originIdx: index("plant_transfers_origin_idx").on(table.laundromatId),
+  plantIdx: index("plant_transfers_plant_idx").on(table.plantLaundromatId),
+}));
+
 // ==================== MACHINE BOOKING/RESERVATIONS ====================
 
+
+/** Pictures an owner uploads for their public page. Resized in the browser before upload. */
+export const siteImages = pgTable("site_images", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  laundromatId: varchar("laundromat_id").notNull(),
+  mime: text("mime").notNull(),
+  data: text("data").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});

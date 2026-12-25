@@ -41,7 +41,8 @@ import {
   wdfPricingPermissionGrants,
   type Laundromat,
 } from "@shared/schema";
-import { calculateWdfPrice, resolvePricingConfig, getRegisterServices } from "./pricing";
+import { calculateWdfPrice, resolvePricingConfig, splitStoredPricingJson, getRegisterServices } from "./pricing";
+import { withStoreLock } from "./store-lock";
 import { resolveNotificationTemplates, NOTIFICATION_TEMPLATE_KEYS } from "./notifications";
 import {
   resolveStoreAccess,
@@ -427,12 +428,21 @@ export function registerSettingsRoutes(app: Express, deps: SettingsDeps = defaul
             });
           }
         }
-        patch.wdfPricingConfig = validatedPricing;
       }
 
       if (data.profile) {
         for (const key of ["name", "address", "city", "state", "zipCode", "phone"] as const) {
           if (data.profile[key] !== undefined) patch[key] = data.profile[key];
+        }
+        // The saved map position is where routes start from. If the street
+        // address changes it no longer describes the store, so drop it and
+        // let the route optimizer look the new address up.
+        const moved = (["address", "city", "state", "zipCode"] as const).some(
+          (key) => data.profile![key] !== undefined && data.profile![key] !== (row as any)[key]
+        );
+        if (moved) {
+          patch.latitude = null;
+          patch.longitude = null;
         }
       }
       if (data.hours !== undefined) patch.hours = data.hours;
@@ -451,7 +461,20 @@ export function registerSettingsRoutes(app: Express, deps: SettingsDeps = defaul
         patch.settings = settings;
       }
 
-      const updated = await store.updateStore(row.id, patch);
+      // The pricing column also carries the website config (leads,
+      // subscribers) and the smart locker bank. Saving pricing keeps
+      // whatever the row holds for those right now, and runs under the store
+      // lock so a lead, sign-up or locker change landing at the same moment
+      // is not overwritten.
+      const updated = await withStoreLock(row.id, async () => {
+        if (validatedPricing) {
+          const fresh = (await store.getOwnedStore(loaded.userId, row.id)) || row;
+          const { extras } = splitStoredPricingJson(fresh.wdfPricingConfig);
+          const { pricing } = splitStoredPricingJson(validatedPricing);
+          patch.wdfPricingConfig = { ...pricing, ...extras };
+        }
+        return store.updateStore(row.id, patch);
+      });
       if (!updated) return res.status(404).json({ error: "Store not found" });
 
       if (pricingChanges.length > 0) {

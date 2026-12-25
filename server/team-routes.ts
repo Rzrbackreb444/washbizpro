@@ -38,6 +38,7 @@ import {
   type PricingOverrideRequest,
 } from "@shared/schema";
 import { resolvePricingConfig, getRegisterServices } from "./pricing";
+import { savePricingKeepingExtras } from "./save-pricing";
 import { pricingConfigSchema } from "./settings-routes";
 import {
   resolveStoreAccess,
@@ -714,9 +715,7 @@ export function registerTeamRoutes(app: Express, deps: TeamDeps = defaultDeps())
           withCatalog(resolvePricingConfig(loaded.row)),
           withCatalog(validated.data)
         );
-        const updatedStore = await store.updateStore(loaded.row.id, {
-          wdfPricingConfig: validated.data,
-        });
+        const updatedStore = await savePricingKeepingExtras(store, loaded.row.id, validated.data);
         if (!updatedStore) return res.status(404).json({ error: "Store not found" });
         if (changes.length > 0) {
           await audit.writeChangeSet({

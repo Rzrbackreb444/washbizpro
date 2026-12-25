@@ -1,4 +1,4 @@
-// WashBizPro server entry — standalone POS (extracted from washbizhub3).
+// WashBizPro server entry - standalone POS + Website Builder + CVRPTW Logistics + Floor Ops.
 import express from "express";
 import path from "path";
 import fs from "fs";
@@ -8,6 +8,11 @@ import { registerPaymentRoutes } from "./payments";
 import { registerWdfRoutes } from "./wdf-routes";
 import { registerPortalRoutes } from "./portal-routes";
 import { registerBillingRoutes } from "./billing";
+import { injectMeta } from "@shared/storefront-extras";
+import { publicBaseUrl } from "./notify";
+import { registerWebsiteRoutes, storefrontMeta } from "./website-routes";
+import { registerFloorOpsRoutes } from "./floor-ops-routes";
+import { registerLogisticsRoutes } from "./logistics-routes";
 import { registerSquareRoutes } from "./square";
 import { registerEquipmentRoutes } from "./equipment-routes";
 import { registerCrmRoutes } from "./crm-routes";
@@ -15,8 +20,12 @@ import { registerWdfOrderRoutes } from "./wdf-orders-routes";
 import { registerSettingsRoutes } from "./settings-routes";
 import { registerTeamRoutes } from "./team-routes";
 import { registerTrackingRoutes } from "./tracking-routes";
-import { registerFloorOpsRoutes } from "./floor-ops-routes";
+import { registerFloorLoadRoutes } from "./floor-load-routes";
 import { registerPricingIntelRoutes } from "./pricing-intel-routes";
+import { registerTrustRoutes } from "./trust-routes";
+import { registerGiftCardRoutes } from "./giftcard-routes";
+import { registerOpsRoutes } from "./ops-routes";
+import { registerInsightsRoutes } from "./insights-routes";
 import { registerMembershipRoutes } from "./membership";
 
 const app = express();
@@ -33,7 +42,14 @@ registerPosRoutes(app);
 registerPaymentRoutes(app);
 registerWdfRoutes(app);
 registerPortalRoutes(app);
+registerTrustRoutes(app);
+registerGiftCardRoutes(app);
+registerOpsRoutes(app);
+registerInsightsRoutes(app);
 registerBillingRoutes(app);
+registerWebsiteRoutes(app);
+registerFloorOpsRoutes(app);
+registerLogisticsRoutes(app);
 registerSquareRoutes(app);
 registerEquipmentRoutes(app);
 registerCrmRoutes(app);
@@ -41,19 +57,19 @@ registerWdfOrderRoutes(app);
 registerSettingsRoutes(app);
 registerTeamRoutes(app);
 registerTrackingRoutes(app);
-registerFloorOpsRoutes(app);
+registerFloorLoadRoutes(app);
 registerPricingIntelRoutes(app);
 registerMembershipRoutes(app);
 
 app.get("/api/health", (_req, res) => {
-  res.json({ ok: true, service: "washbizpro" });
+  res.json({
+    ok: true,
+    service: "washbizpro",
+    modules: ["pos", "payments", "wdf", "portal", "website-builder", "floor-ops", "cvrptw-logistics"],
+  });
 });
 
 if (process.env.NODE_ENV === "development") {
-  // Development (npm run dev, Google AI Studio preview): there is no built
-  // client on disk, so serve it through Vite in middleware mode — otherwise
-  // GET / falls through to Express's "Cannot GET /". Vite is loaded lazily
-  // via dynamic import so the bundled production server never pulls it in.
   const { createServer: createViteServer } = await import("vite");
   const clientDir = path.resolve(import.meta.dirname, "../client");
   const vite = await createViteServer({
@@ -73,10 +89,21 @@ if (process.env.NODE_ENV === "development") {
     }
   });
 } else {
-  // Production: serve the built client.
   const publicDir = path.resolve(import.meta.dirname, "public");
   if (fs.existsSync(publicDir)) {
     app.use(express.static(publicDir));
+    // Link previews and crawlers read the HTML as sent, so a store's own title,
+    // description and picture are written into it here.
+    app.get("/site/:slugOrId", async (req, res, next) => {
+      try {
+        const meta = await storefrontMeta(req.params.slugOrId, publicBaseUrl() || `${req.protocol}://${req.get("host")}`);
+        if (!meta) return next();
+        res.type("html").send(injectMeta(fs.readFileSync(path.join(publicDir, "index.html"), "utf-8"), meta));
+      } catch (error) {
+        console.error("Storefront meta failed:", error);
+        next();
+      }
+    });
     app.get("*", (_req, res) => {
       res.sendFile(path.join(publicDir, "index.html"));
     });

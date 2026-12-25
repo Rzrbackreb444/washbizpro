@@ -71,6 +71,8 @@ import {
 } from "./pricing";
 import { createDefaultMembershipDeps, createWdfMembershipHook } from "./membership";
 import { cancelPaymentIntentQuietly } from "./payments";
+import { planOnlineWeight, planForMember, textTrackingLink, weightApprovalText } from "./trust-routes";
+import { EVENT_PREFIX, writeTrustDetails } from "@shared/trust";
 import {
   getGeminiApiKey,
   estimateWeightFromPhoto,
@@ -1060,6 +1062,34 @@ export function registerWdfOrderRoutes(app: Express, deps: WdfDeps = defaultDeps
       const details = (order.wdfDetails as any) || {};
       const serviceTier = (details.serviceTier || "standard") as ServiceTier;
       const pricingConfig = resolvePricingConfig(laundromat);
+      // Online orders keep their protection fee, tip and distance fee, and a
+      // big increase waits for the customer's approval.
+      const online = order.paymentStatus === "paid" ? null : planOnlineWeight(order, laundromat, actualWeight);
+      if (online?.needsApproval) {
+        const shown = await planForMember(online, order, deps.memberships);
+        const updated = await store.updateTransaction(order.id, {
+          wdfDetails: writeTrustDetails(order.wdfDetails, { weightApproval: shown.weightApproval }),
+        } as any);
+        await store.createOrderEvent({
+          transactionId: order.id,
+          laundromatId: order.laundromatId,
+          status: `${EVENT_PREFIX.weight}pending`,
+          note: `${actualWeight} lb`,
+          createdBy: userId,
+        });
+        const notice = await textTrackingLink(order, weightApprovalText(laundromat.name, shown));
+        return res.json({
+          order: serializeOrder(updated || order),
+          repriced: false,
+          needsCustomerApproval: true,
+          customerNotified: notice,
+          price: shown.price,
+          note: notice.sent
+            ? `The load is ${online.change.changePercent}% over the estimate. The customer was texted to approve the new total.`
+            : `The load is ${online.change.changePercent}% over the estimate and needs the customer's approval. Not texted: ${notice.reason}. Please call them.`,
+          estimate,
+        });
+      }
 
       // Reprice ONLY while unpaid — a paid order's totals are history.
       if (order.paymentStatus === "paid") {
@@ -1074,14 +1104,16 @@ export function registerWdfOrderRoutes(app: Express, deps: WdfDeps = defaultDeps
         });
       }
 
-      let price: WdfPriceBreakdown = calculateWdfPrice({
-        weight: actualWeight,
-        serviceTier,
-        includeDelivery: !!details.includeDelivery,
-        addOns: details.addOnIds || [],
-        promoCode: details.promoCode || null,
-        pricingConfig,
-      });
+      let price: WdfPriceBreakdown =
+        online?.price ??
+        calculateWdfPrice({
+          weight: actualWeight,
+          serviceTier,
+          includeDelivery: !!details.includeDelivery,
+          addOns: details.addOnIds || [],
+          promoCode: details.promoCode || null,
+          pricingConfig,
+        });
 
       // Wave P1: reprice the membership benefit against the real weight —
       // reverse the intake consumption first so allowance is never
@@ -1109,7 +1141,9 @@ export function registerWdfOrderRoutes(app: Express, deps: WdfDeps = defaultDeps
         tax: price.taxAmount.toFixed(2),
         discount: price.discount.toFixed(2),
         total: price.total.toFixed(2),
-        wdfDetails: { ...details, membership: membershipBenefit },
+        wdfDetails: online
+          ? writeTrustDetails({ ...details, membership: membershipBenefit }, { weightApproval: online.weightApproval })
+          : { ...details, membership: membershipBenefit },
       } as any);
 
       if (membershipId && membershipBenefit && deps.memberships) {

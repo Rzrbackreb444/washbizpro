@@ -40,6 +40,7 @@ import {
   type CompetitorPrice,
 } from "@shared/schema";
 import { resolvePricingConfig, getRegisterServices } from "./pricing";
+import { savePricingKeepingExtras } from "./save-pricing";
 import { pricingConfigSchema } from "./settings-routes";
 import {
   resolveStoreAccess,
@@ -554,7 +555,7 @@ export function registerPricingIntelRoutes(app: Express, deps: IntelDeps = defau
           maxDeltaPct: decision.maxDeltaPct,
         });
       }
-      const updated = await store.updateStore(loaded.row.id, { wdfPricingConfig: validated.data });
+      const updated = await savePricingKeepingExtras(store, loaded.row.id, validated.data);
       if (!updated) return res.status(404).json({ error: "Store not found" });
       await deps.audit.writeChangeSet({
         laundromatId: loaded.row.id,

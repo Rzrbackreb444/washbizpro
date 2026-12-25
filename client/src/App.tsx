@@ -9,6 +9,11 @@ import PosLanding from "@/pages/landing/pos-landing";
 import PosSuite from "@/pages/pos-suite";
 import POSCommandCenter from "@/pages/pos-command-center";
 import LaundryOrderPortal from "@/pages/laundry-order-portal";
+import WebsiteBuilderPage from "@/pages/website-builder";
+import PublicStorefrontPage from "@/pages/public-storefront";
+import WdfFloorPage from "@/pages/wdf-floor";
+import DriverDispatchPage from "@/pages/driver-dispatch";
+import PublicDemoPage from "@/pages/public-demo";
 import Login from "@/pages/login";
 import Signup from "@/pages/signup";
 import Onboarding from "@/pages/onboarding";
@@ -18,19 +23,66 @@ import Wdf from "@/pages/wdf";
 import Customers from "@/pages/customers";
 import StoreSettings from "@/pages/settings";
 import TrackOrderPage from "@/pages/track-order";
-import WdfFloorPage from "@/pages/wdf-floor";
+import FloorLoadPage from "@/pages/floor-load";
 import PricingIntelligencePage from "@/pages/pricing-intelligence";
+import MyOrderPage from "@/pages/my-order";
+import BagsClaimsPage from "@/pages/bags-claims";
+import StorePlannerPage from "@/pages/store-planner";
+import OperationsHubPage from "@/pages/operations-hub";
+import KioskPage from "@/pages/kiosk";
+import AdStudioPage from "@/pages/ad-studio";
+import DashboardPage from "@/pages/dashboard";
+import DealSimulatorPage from "@/pages/deal-simulator";
+import { ErrorBoundary } from "@/components/premium/ErrorBoundary";
+import { OfflineIndicator } from "@/components/premium/OfflineIndicator";
 
 export default function App() {
   return (
     <HelmetProvider>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
+          <OfflineIndicator />
+          <ErrorBoundary variant="page">
           <Switch>
             <Route path="/" component={PosLanding} />
             <Route path="/pos-landing" component={PosLanding} />
+            <Route path="/demo" component={PublicDemoPage} />
             <Route path="/login" component={Login} />
             <Route path="/signup" component={Signup} />
+            <Route path="/site/:slugOrId" component={PublicStorefrontPage} />
+            <Route path="/laundry-order" component={LaundryOrderPortal} />
+            <Route path="/my-order/:id" component={MyOrderPage} />
+            <Route path="/bags">
+              <RequireAuth>
+                <BagsClaimsPage />
+              </RequireAuth>
+            </Route>
+            <Route path="/kiosk" component={KioskPage} />
+            <Route path="/ops-hub">
+              <RequireAuth>
+                <OperationsHubPage />
+              </RequireAuth>
+            </Route>
+            <Route path="/dashboard">
+              <RequireAuth>
+                <DashboardPage />
+              </RequireAuth>
+            </Route>
+            <Route path="/deal-simulator">
+              <RequireAuth>
+                <DealSimulatorPage />
+              </RequireAuth>
+            </Route>
+            <Route path="/ad-studio">
+              <RequireAuth>
+                <AdStudioPage />
+              </RequireAuth>
+            </Route>
+            <Route path="/store-planner">
+              <RequireAuth>
+                <StorePlannerPage />
+              </RequireAuth>
+            </Route>
             <Route path="/onboarding">
               <RequireAuth>
                 <Onboarding />
@@ -49,6 +101,21 @@ export default function App() {
             <Route path="/pos">
               <Redirect to="/pos-suite" />
             </Route>
+            <Route path="/wdf-floor">
+              <RequireAuth>
+                <WdfFloorPage />
+              </RequireAuth>
+            </Route>
+            <Route path="/driver-dispatch">
+              <RequireAuth>
+                <DriverDispatchPage />
+              </RequireAuth>
+            </Route>
+            <Route path="/website-builder">
+              <RequireAuth>
+                <WebsiteBuilderPage />
+              </RequireAuth>
+            </Route>
             <Route path="/pos-command-center">
               <RequireAuth>
                 <POSCommandCenter />
@@ -64,9 +131,9 @@ export default function App() {
                 <Wdf />
               </RequireAuth>
             </Route>
-            <Route path="/wdf-floor">
+            <Route path="/floor-load">
               <RequireAuth>
-                <WdfFloorPage />
+                <FloorLoadPage />
               </RequireAuth>
             </Route>
             <Route path="/pricing-intelligence">
@@ -86,11 +153,11 @@ export default function App() {
                 <StoreSettings />
               </RequireAuth>
             </Route>
-            <Route path="/laundry-order" component={LaundryOrderPortal} />
             <Route>
               <Redirect to="/" />
             </Route>
           </Switch>
+          </ErrorBoundary>
           <Toaster />
         </TooltipProvider>
       </QueryClientProvider>

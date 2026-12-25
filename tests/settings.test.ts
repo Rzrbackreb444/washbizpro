@@ -182,6 +182,34 @@ describe("settings — writes", () => {
     expect(cfg.promoRules[0].code).toBe("FIRST10");
   });
 
+  it("keeps the website config and locker bank that share the pricing column", async () => {
+    const websiteConfig = { slug: "sunny-wash", b2bLeads: [{ id: "l1", email: "lead@example.com" }], subscribers: [] };
+    const smartLockers = [{ doorNumber: 1, status: "occupied_ready", pinCode: "482913" }];
+    stores[0].wdfPricingConfig = { standardPricePerPound: 1.6, websiteConfig, smartLockers };
+
+    const res = await put({ reason: "seasonal price update", pricingConfig: { standardPricePerPound: 2.1, websiteConfig: { slug: "hijack" } } });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.pricingConfig.standardPricePerPound).toBe(2.1);
+    // Pricing responses never carry the other modules' data...
+    expect(body.pricingConfig.websiteConfig).toBeUndefined();
+    expect(body.pricingConfig.smartLockers).toBeUndefined();
+    // ...the row still does, untouched, and it cannot be set through pricing.
+    expect(stores[0].wdfPricingConfig.websiteConfig).toEqual(websiteConfig);
+    expect(stores[0].wdfPricingConfig.smartLockers).toEqual(smartLockers);
+    expect(stores[0].wdfPricingConfig.standardPricePerPound).toBe(2.1);
+  });
+
+  it("forgets the saved map position when the store's address changes", async () => {
+    stores[0].latitude = "30.2672000";
+    stores[0].longitude = "-97.7431000";
+    expect((await put({ profile: { phone: "555-2000" } })).status).toBe(200);
+    expect(stores[0].latitude).toBe("30.2672000");
+    expect((await put({ profile: { address: "500 Congress Ave" } })).status).toBe(200);
+    expect(stores[0].latitude).toBeNull();
+    expect(stores[0].longitude).toBeNull();
+  });
+
   it("overrides one notification template and keeps defaults for the rest", async () => {
     const res = await put({
       notificationTemplates: { order_ready: { sms: "Hey {customerName} — order {orderNumber} is ready at {storeName}!" } },
