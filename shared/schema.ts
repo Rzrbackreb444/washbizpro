@@ -115,6 +115,7 @@ export const laundromats = pgTable("laundromats", {
   featured: boolean("featured").default(false).notNull(),
   verified: boolean("verified").default(false).notNull(),
   wdfPricingConfig: jsonb("wdf_pricing_config"), // WDF per-pound pricing configuration
+  settings: jsonb("settings"), // Wave A store settings: turnaround targets, notification templates
 });
 
 export const machines = pgTable("machines", {
@@ -223,7 +224,15 @@ export const posTransactions = pgTable("pos_transactions", {
   // Notes
   specialInstructions: text("special_instructions"),
   internalNotes: text("internal_notes"),
-  
+
+  // Wave A: per-order photos (WDF intake / scan-to-weight evidence)
+  photoUrls: text("photo_urls").array(),
+
+  // Wave A: WDF pricing inputs snapshot { serviceTier, includeDelivery,
+  // addOnIds, promoCode } so a confirmed scale weight can reprice the
+  // order from the exact inputs it was created with.
+  wdfDetails: jsonb("wdf_details"),
+
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => ({
@@ -365,10 +374,13 @@ export const householdAccounts = pgTable("household_accounts", {
   
   // Status
   status: text("status").default("active"), // "active", "suspended", "closed"
-  
+
   // Notes
   notes: text("notes"),
-  
+
+  // Wave A CRM: free-form labels ("VIP", "commercial", "route-1", ...)
+  tags: text("tags").array(),
+
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => ({
@@ -982,6 +994,99 @@ export const squareDailyRevenue = pgTable("square_daily_revenue", {
   connectionDateUnique: uniqueIndex("square_daily_revenue_connection_date_unique").on(table.connectionId, table.date),
 }));
 
+// ============================================================================
+// Wave A — CRM balance ledger. Every change to a customer's currentBalance
+// goes through here so the balance is always explainable.
+// ============================================================================
+export const customerBalanceEntries = pgTable("customer_balance_entries", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  customerId: varchar("customer_id").references(() => householdAccounts.id).notNull(),
+  laundromatId: varchar("laundromat_id").references(() => laundromats.id).notNull(),
+
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(), // signed: + charge, − payment/credit
+  balanceAfter: decimal("balance_after", { precision: 10, scale: 2 }).notNull(),
+  reason: text("reason").notNull(),
+  createdBy: varchar("created_by").references(() => users.id),
+
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  customerIdx: index("customer_balance_entries_customer_idx").on(table.customerId),
+  laundromatIdx: index("customer_balance_entries_laundromat_idx").on(table.laundromatId),
+}));
+
+// ============================================================================
+// Wave A — WDF order timeline. One row per status transition (plus intake),
+// so an order's history is a real record, not a derived guess.
+// ============================================================================
+export const wdfOrderEvents = pgTable("wdf_order_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  transactionId: varchar("transaction_id").references(() => posTransactions.id).notNull(),
+  laundromatId: varchar("laundromat_id").references(() => laundromats.id).notNull(),
+
+  status: text("status").notNull(), // the status the order moved INTO
+  note: text("note"),
+  createdBy: varchar("created_by").references(() => users.id),
+
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  transactionIdx: index("wdf_order_events_transaction_idx").on(table.transactionId),
+  laundromatIdx: index("wdf_order_events_laundromat_idx").on(table.laundromatId),
+}));
+
+// ============================================================================
+// Wave A — customer notification log. A row exists for every notification
+// the system attempted. status is honest: "sent" only when a provider
+// accepted the message, "not_configured" when no provider is set up,
+// "failed" with the provider error otherwise.
+// ============================================================================
+export const orderNotifications = pgTable("order_notifications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  transactionId: varchar("transaction_id").references(() => posTransactions.id).notNull(),
+  laundromatId: varchar("laundromat_id").references(() => laundromats.id).notNull(),
+
+  channel: text("channel").notNull(), // "sms" | "email"
+  templateKey: text("template_key").notNull(), // "order_received", "order_ready", ...
+  recipient: text("recipient"), // phone or email the message was addressed to
+  body: text("body").notNull(), // rendered message text
+  status: text("status").notNull(), // "sent" | "not_configured" | "failed" | "skipped"
+  provider: text("provider"), // "twilio" | "resend" | null
+  error: text("error"),
+
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  transactionIdx: index("order_notifications_transaction_idx").on(table.transactionId),
+  laundromatIdx: index("order_notifications_laundromat_idx").on(table.laundromatId),
+}));
+
+// ============================================================================
+// Wave A — Gemini scan-to-weight estimates + calibration pairs.
+// rawEstimate is what the model said; calibratedEstimate is raw × the
+// store's rolling correction factor at that moment. actualWeight is filled
+// in when staff confirm on a real scale — that pair feeds the factor.
+// ============================================================================
+export const weightEstimates = pgTable("weight_estimates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  laundromatId: varchar("laundromat_id").references(() => laundromats.id).notNull(),
+  transactionId: varchar("transaction_id").references(() => posTransactions.id),
+
+  rawEstimate: decimal("raw_estimate", { precision: 10, scale: 2 }).notNull(), // pounds, model output
+  calibratedEstimate: decimal("calibrated_estimate", { precision: 10, scale: 2 }).notNull(), // pounds, after factor
+  correctionFactorApplied: decimal("correction_factor_applied", { precision: 8, scale: 4 }).notNull(),
+  confidenceNote: text("confidence_note"),
+  photoUrl: text("photo_url"),
+
+  actualWeight: decimal("actual_weight", { precision: 10, scale: 2 }), // staff-confirmed scale weight
+  createdBy: varchar("created_by").references(() => users.id),
+  confirmedBy: varchar("confirmed_by").references(() => users.id),
+  confirmedAt: timestamp("confirmed_at"),
+
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  laundromatIdx: index("weight_estimates_laundromat_idx").on(table.laundromatId),
+  transactionIdx: index("weight_estimates_transaction_idx").on(table.transactionId),
+  createdAtIdx: index("weight_estimates_created_at_idx").on(table.createdAt),
+}));
+
 export const insertLaundromatSchema = createInsertSchema(laundromats).omit({
   id: true,
 });
@@ -1123,6 +1228,26 @@ export const insertLoyaltyLedgerSchema = createInsertSchema(loyaltyLedger).omit(
   createdAt: true,
 });
 
+export const insertCustomerBalanceEntrySchema = createInsertSchema(customerBalanceEntries).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertWdfOrderEventSchema = createInsertSchema(wdfOrderEvents).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertOrderNotificationSchema = createInsertSchema(orderNotifications).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertWeightEstimateSchema = createInsertSchema(weightEstimates).omit({
+  id: true,
+  createdAt: true,
+});
+
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
 
@@ -1247,6 +1372,22 @@ export type InsertLoyaltyBalance = z.infer<typeof insertLoyaltyBalanceSchema>;
 // Loyalty transaction ledger
 export type LoyaltyLedger = typeof loyaltyLedger.$inferSelect;
 export type InsertLoyaltyLedger = z.infer<typeof insertLoyaltyLedgerSchema>;
+
+// Wave A — CRM balance ledger entries
+export type CustomerBalanceEntry = typeof customerBalanceEntries.$inferSelect;
+export type InsertCustomerBalanceEntry = z.infer<typeof insertCustomerBalanceEntrySchema>;
+
+// Wave A — WDF order timeline events
+export type WdfOrderEvent = typeof wdfOrderEvents.$inferSelect;
+export type InsertWdfOrderEvent = z.infer<typeof insertWdfOrderEventSchema>;
+
+// Wave A — customer notification log rows
+export type OrderNotification = typeof orderNotifications.$inferSelect;
+export type InsertOrderNotification = z.infer<typeof insertOrderNotificationSchema>;
+
+// Wave A — scan-to-weight estimates / calibration pairs
+export type WeightEstimate = typeof weightEstimates.$inferSelect;
+export type InsertWeightEstimate = z.infer<typeof insertWeightEstimateSchema>;
 
 // ==================== MACHINE BOOKING/RESERVATIONS ====================
 

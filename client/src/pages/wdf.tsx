@@ -1,0 +1,534 @@
+import { useMemo, useRef, useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { getFirebaseIdToken } from "@/lib/firebase";
+import { useToast } from "@/hooks/use-toast";
+import AppHeader from "@/components/AppHeader";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { WashingMachine, Camera, Scale, ArrowRight, Sparkles } from "lucide-react";
+
+const ACTIVE_COLUMNS = [
+  { key: "received", label: "Received" },
+  { key: "washing", label: "Washing" },
+  { key: "drying", label: "Drying" },
+  { key: "folding", label: "Folding" },
+  { key: "ready", label: "Ready" },
+  { key: "out_for_delivery", label: "Out for delivery" },
+] as const;
+
+const NEXT_ACTIONS: Record<string, Array<{ to: string; label: string }>> = {
+  received: [{ to: "washing", label: "Start wash" }, { to: "cancelled", label: "Cancel" }],
+  washing: [{ to: "drying", label: "Move to drying" }, { to: "cancelled", label: "Cancel" }],
+  drying: [{ to: "folding", label: "Move to folding" }, { to: "cancelled", label: "Cancel" }],
+  folding: [{ to: "ready", label: "Mark ready" }, { to: "cancelled", label: "Cancel" }],
+  ready: [
+    { to: "picked_up", label: "Picked up" },
+    { to: "out_for_delivery", label: "Out for delivery" },
+    { to: "cancelled", label: "Cancel" },
+  ],
+  out_for_delivery: [{ to: "delivered", label: "Delivered" }, { to: "cancelled", label: "Cancel" }],
+};
+
+interface WdfOrder {
+  id: string;
+  orderNumber: string;
+  customerId: string | null;
+  customerName: string | null;
+  customerPhone: string | null;
+  status: string;
+  subtotal: number;
+  tax: number;
+  discount: number;
+  total: number;
+  totalWeight: number | null;
+  paymentStatus: string;
+  promisedTime: string | null;
+  photoUrls: string[];
+  createdAt: string;
+}
+
+const money = (n: number) => `$${Number(n || 0).toFixed(2)}`;
+
+export default function WdfPage() {
+  const { toast } = useToast();
+  const [storeId, setStoreId] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [intake, setIntake] = useState({
+    customerName: "",
+    customerPhone: "",
+    customerEmail: "",
+    serviceTier: "standard",
+    weight: "",
+    includeDelivery: false,
+    promoCode: "",
+    notes: "",
+  });
+  const [confirmWeight, setConfirmWeight] = useState("");
+  const [photoUrl, setPhotoUrl] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const storesQuery = useQuery<any[]>({ queryKey: ["/api/stores"] });
+  const effectiveStoreId = storeId || storesQuery.data?.[0]?.id || "";
+
+  const boardQuery = useQuery<{ orders: WdfOrder[]; count: number }>({
+    queryKey: ["/api/wdf/orders", effectiveStoreId],
+    enabled: !!effectiveStoreId,
+    queryFn: async () => {
+      const res = await apiRequest("GET", `/api/wdf/orders?laundromatId=${effectiveStoreId}`);
+      return res.json();
+    },
+  });
+
+  const detailQuery = useQuery<any>({
+    queryKey: ["/api/wdf/orders", selectedId],
+    enabled: !!selectedId,
+    queryFn: async () => {
+      const res = await apiRequest("GET", `/api/wdf/orders/${selectedId}`);
+      return res.json();
+    },
+  });
+
+  const calibrationQuery = useQuery<any>({
+    queryKey: ["/api/wdf/stores", effectiveStoreId, "weight-calibration"],
+    enabled: !!effectiveStoreId,
+    queryFn: async () => {
+      const res = await apiRequest("GET", `/api/wdf/stores/${effectiveStoreId}/weight-calibration`);
+      return res.json();
+    },
+  });
+
+  // Live price preview from the same server-side engine that prices intake.
+  const previewQuery = useQuery<any>({
+    queryKey: ["wdf-preview", effectiveStoreId, intake.weight, intake.serviceTier, intake.includeDelivery],
+    enabled: !!effectiveStoreId && Number(intake.weight) > 0,
+    queryFn: async () => {
+      const res = await apiRequest("POST", "/api/pos/orders/calculate-price", {
+        laundromatId: effectiveStoreId,
+        items: [
+          {
+            type: "wdf",
+            name: "Wash & Fold",
+            quantity: 1,
+            weight: Number(intake.weight),
+            serviceTier: intake.serviceTier,
+            includeDelivery: intake.includeDelivery,
+          },
+        ],
+      });
+      return res.json();
+    },
+  });
+
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ["/api/wdf/orders", effectiveStoreId] });
+    if (selectedId) queryClient.invalidateQueries({ queryKey: ["/api/wdf/orders", selectedId] });
+    queryClient.invalidateQueries({ queryKey: ["/api/wdf/stores", effectiveStoreId, "weight-calibration"] });
+  };
+
+  const intakeMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/wdf/orders", {
+        laundromatId: effectiveStoreId,
+        customerName: intake.customerName || undefined,
+        customerPhone: intake.customerPhone || undefined,
+        customerEmail: intake.customerEmail || undefined,
+        serviceTier: intake.serviceTier,
+        weight: intake.weight ? Number(intake.weight) : undefined,
+        includeDelivery: intake.includeDelivery,
+        promoCode: intake.promoCode || undefined,
+        notes: intake.notes || undefined,
+      });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      toast({
+        title: `Order #${data.order.orderNumber} received`,
+        description: `Server-priced total: ${money(data.order.total)}${data.order.totalWeight == null ? " (minimums — confirm the scale weight to finalize)" : ""}`,
+      });
+      setIntake({ customerName: "", customerPhone: "", customerEmail: "", serviceTier: "standard", weight: "", includeDelivery: false, promoCode: "", notes: "" });
+      setSelectedId(data.order.id);
+      invalidate();
+    },
+    onError: (e: any) => toast({ title: "Intake failed", description: e.message, variant: "destructive" }),
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: async (to: string) => {
+      const res = await apiRequest("POST", `/api/wdf/orders/${selectedId}/status`, { status: to });
+      return res.json();
+    },
+    onSuccess: () => invalidate(),
+    onError: (e: any) => toast({ title: "Transition rejected", description: e.message, variant: "destructive" }),
+  });
+
+  const confirmMutation = useMutation({
+    mutationFn: async (estimateId?: string) => {
+      const res = await apiRequest("POST", `/api/wdf/orders/${selectedId}/confirm-weight`, {
+        actualWeight: Number(confirmWeight),
+        estimateId,
+      });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "Scale weight confirmed",
+        description: data.repriced
+          ? `Order repriced to ${money(data.order.total)} at ${data.order.totalWeight} lb.`
+          : data.note || "Weight recorded.",
+      });
+      setConfirmWeight("");
+      invalidate();
+    },
+    onError: (e: any) => toast({ title: "Confirm failed", description: e.message, variant: "destructive" }),
+  });
+
+  const photosMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", `/api/wdf/orders/${selectedId}/photos`, { photoUrls: [photoUrl] });
+      return res.json();
+    },
+    onSuccess: () => {
+      setPhotoUrl("");
+      invalidate();
+    },
+    onError: (e: any) => toast({ title: "Could not add photo", description: e.message, variant: "destructive" }),
+  });
+
+  const [scanResult, setScanResult] = useState<any>(null);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const scanMutation = useMutation({
+    mutationFn: async (file: File) => {
+      const form = new FormData();
+      form.append("image", file);
+      const token = await getFirebaseIdToken();
+      const res = await fetch(`/api/wdf/orders/${selectedId}/scan-weight`, {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: form,
+        credentials: "include",
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw Object.assign(new Error(body.error || `Scan failed (${res.status})`), { body });
+      return body;
+    },
+    onSuccess: (data) => {
+      setScanError(null);
+      setScanResult(data.estimate);
+      toast({
+        title: "Weight estimated",
+        description: `Raw ${data.estimate.rawEstimateLb} lb · calibrated ${data.estimate.calibratedEstimateLb} lb. Confirm the scale weight to set the price.`,
+      });
+      invalidate();
+    },
+    onError: (e: any) => {
+      setScanResult(null);
+      setScanError(e.message);
+    },
+  });
+
+  const orders = boardQuery.data?.orders ?? [];
+  const byStatus = useMemo(() => {
+    const map = new Map<string, WdfOrder[]>();
+    for (const o of orders) {
+      const list = map.get(o.status) ?? [];
+      list.push(o);
+      map.set(o.status, list);
+    }
+    return map;
+  }, [orders]);
+  const done = orders.filter((o) => ["picked_up", "delivered", "cancelled"].includes(o.status));
+  const detail = detailQuery.data;
+  const calibration = calibrationQuery.data?.calibration;
+
+  return (
+    <div className="min-h-screen bg-[#f6f8fa]" data-testid="page-wdf">
+      <AppHeader surface="wdf" />
+      <main className="mx-auto max-w-7xl px-4 py-6 space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold text-[#1d3f63] flex items-center gap-2">
+              <WashingMachine className="h-6 w-6 text-[#17b3a6]" /> Wash · Dry · Fold
+            </h1>
+            <p className="text-sm text-slate-600">
+              Pipeline, server-side pricing, and scan-to-weight with a per-store calibration loop.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Label className="text-sm">Store</Label>
+            <Select value={effectiveStoreId} onValueChange={setStoreId}>
+              <SelectTrigger className="w-56" data-testid="select-wdf-store"><SelectValue placeholder="Choose a store" /></SelectTrigger>
+              <SelectContent>
+                {(storesQuery.data ?? []).map((s: any) => (
+                  <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        {calibration && (
+          <Card data-testid="calibration-card">
+            <CardContent className="py-3 flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
+              <span className="flex items-center gap-1 font-medium text-[#1d3f63]">
+                <Scale className="h-4 w-4 text-[#17b3a6]" /> Scan-to-weight calibration
+              </span>
+              <span>Confirmed pairs: <strong>{calibration.pairCount}</strong></span>
+              <span>Correction factor: <strong>×{calibration.factor}</strong></span>
+              <span>
+                {calibration.calibrated
+                  ? `Calibrated (avg. miss ${calibration.meanAbsoluteErrorLb} lb before correction)`
+                  : `Not calibrated yet — ${Math.max(0, 3 - calibration.pairCount)} more confirmed weights needed`}
+              </span>
+              <span className="text-slate-500">
+                {calibrationQuery.data?.geminiConfigured ? "Gemini connected." : "Gemini not configured — scans will say so honestly."}
+              </span>
+            </CardContent>
+          </Card>
+        )}
+
+        <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
+          <Card>
+            <CardHeader><CardTitle className="text-[#1d3f63]">New order intake</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              <div className="space-y-1">
+                <Label>Customer name</Label>
+                <Input value={intake.customerName} onChange={(e) => setIntake({ ...intake, customerName: e.target.value })} data-testid="input-wdf-name" />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <Label>Phone</Label>
+                  <Input value={intake.customerPhone} onChange={(e) => setIntake({ ...intake, customerPhone: e.target.value })} data-testid="input-wdf-phone" />
+                </div>
+                <div className="space-y-1">
+                  <Label>Email</Label>
+                  <Input value={intake.customerEmail} onChange={(e) => setIntake({ ...intake, customerEmail: e.target.value })} data-testid="input-wdf-email" />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <Label>Service tier</Label>
+                  <Select value={intake.serviceTier} onValueChange={(v) => setIntake({ ...intake, serviceTier: v })}>
+                    <SelectTrigger data-testid="select-wdf-tier"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="standard">Standard</SelectItem>
+                      <SelectItem value="express">Express / rush</SelectItem>
+                      <SelectItem value="premium">Premium</SelectItem>
+                      <SelectItem value="delivery">Delivery</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label>Weight (lb, optional)</Label>
+                  <Input type="number" step="0.1" value={intake.weight} onChange={(e) => setIntake({ ...intake, weight: e.target.value })} placeholder="Weigh later" data-testid="input-wdf-weight" />
+                </div>
+              </div>
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox checked={intake.includeDelivery} onCheckedChange={(v) => setIntake({ ...intake, includeDelivery: !!v })} data-testid="checkbox-wdf-delivery" />
+                Include delivery
+              </label>
+              <div className="space-y-1">
+                <Label>Promo code (optional)</Label>
+                <Input value={intake.promoCode} onChange={(e) => setIntake({ ...intake, promoCode: e.target.value })} data-testid="input-wdf-promo" />
+              </div>
+              {previewQuery.data && (
+                <div className="rounded-lg bg-slate-50 p-2 text-sm" data-testid="wdf-price-preview">
+                  Estimated total: <strong>{money(previewQuery.data.total)}</strong>
+                  <span className="text-slate-500"> (server engine; promo applied at intake, final price set when weight is confirmed)</span>
+                </div>
+              )}
+              <Button
+                className="w-full bg-[#17b3a6] hover:bg-[#0e8f84] text-white"
+                disabled={!effectiveStoreId || (!intake.customerName && !intake.customerPhone) || intakeMutation.isPending}
+                onClick={() => intakeMutation.mutate()}
+                data-testid="button-wdf-intake"
+              >
+                Receive order
+              </Button>
+            </CardContent>
+          </Card>
+
+          <div className="space-y-4">
+            <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6" data-testid="wdf-board">
+              {ACTIVE_COLUMNS.map((col) => (
+                <div key={col.key} className="rounded-xl border border-slate-200 bg-white p-2 min-h-[120px]">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-[#1d3f63] px-1 pb-2">
+                    {col.label} <span className="text-slate-400">({(byStatus.get(col.key) ?? []).length})</span>
+                  </div>
+                  <div className="space-y-2">
+                    {(byStatus.get(col.key) ?? []).map((o) => (
+                      <button
+                        key={o.id}
+                        onClick={() => { setSelectedId(o.id); setScanResult(null); setScanError(null); }}
+                        className={`w-full text-left rounded-lg border p-2 text-xs transition hover:border-[#17b3a6] ${selectedId === o.id ? "border-[#17b3a6] bg-[#17b3a6]/5" : "border-slate-200"}`}
+                        data-testid={`wdf-order-${o.id}`}
+                      >
+                        <div className="font-semibold text-[#1d3f63]">#{o.orderNumber}</div>
+                        <div>{o.customerName || o.customerPhone || "Walk-in"}</div>
+                        <div className="text-slate-500">
+                          {o.totalWeight != null ? `${o.totalWeight} lb · ` : "unweighed · "}{money(o.total)}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+            {done.length > 0 && (
+              <div className="text-xs text-slate-500">
+                Completed: {done.map((o) => `#${o.orderNumber} (${o.status.replace("_", " ")})`).join(" · ")}
+              </div>
+            )}
+
+            {selectedId && detail && (
+              <Card data-testid="wdf-order-detail">
+                <CardHeader>
+                  <CardTitle className="text-[#1d3f63] flex items-center gap-2">
+                    Order #{detail.order.orderNumber}
+                    <Badge className="bg-[#17b3a6] text-white">{detail.order.status.replace(/_/g, " ")}</Badge>
+                    <Badge variant="outline">{detail.order.paymentStatus}</Badge>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="text-sm text-slate-600">
+                    {detail.order.customerName || "Walk-in"}
+                    {detail.order.customerPhone ? ` · ${detail.order.customerPhone}` : ""} · Subtotal {money(detail.order.subtotal)}
+                    {detail.order.discount > 0 ? ` · Discount −${money(detail.order.discount)}` : ""} · Tax {money(detail.order.tax)} ·{" "}
+                    <strong className="text-[#1d3f63]">Total {money(detail.order.total)}</strong>
+                    {detail.order.totalWeight != null ? ` · ${detail.order.totalWeight} lb` : " · not weighed yet"}
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {(NEXT_ACTIONS[detail.order.status] ?? []).map((a) => (
+                      <Button
+                        key={a.to}
+                        size="sm"
+                        variant={a.to === "cancelled" ? "outline" : "default"}
+                        className={a.to === "cancelled" ? "" : "bg-[#1d3f63] hover:bg-[#17b3a6] text-white"}
+                        onClick={() => statusMutation.mutate(a.to)}
+                        data-testid={`button-wdf-to-${a.to}`}
+                      >
+                        {a.label} <ArrowRight className="h-3 w-3 ml-1" />
+                      </Button>
+                    ))}
+                  </div>
+
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <div>
+                      <div className="text-sm font-medium text-[#1d3f63] mb-1">Timeline</div>
+                      <div className="space-y-1">
+                        {detail.timeline.map((e: any) => (
+                          <div key={e.id} className="text-xs text-slate-600">
+                            <span className="font-medium">{e.status.replace(/_/g, " ")}</span> · {new Date(e.createdAt).toLocaleString()}
+                            {e.note ? ` — ${e.note}` : ""}
+                          </div>
+                        ))}
+                      </div>
+                      <div className="text-sm font-medium text-[#1d3f63] mt-3 mb-1">Notifications</div>
+                      <div className="space-y-1">
+                        {detail.notifications.length === 0 && <p className="text-xs text-slate-500">None recorded.</p>}
+                        {detail.notifications.map((n: any) => (
+                          <div key={n.id} className="text-xs text-slate-600">
+                            {n.channel} · {n.templateKey.replace(/_/g, " ")} ·{" "}
+                            <span className={n.status === "sent" ? "text-[#0e8f84] font-medium" : ""}>{n.status.replace(/_/g, " ")}</span>
+                            {n.error ? ` — ${n.error}` : ""}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-3">
+                      <div>
+                        <div className="text-sm font-medium text-[#1d3f63] mb-1 flex items-center gap-1">
+                          <Camera className="h-4 w-4 text-[#17b3a6]" /> Scan-to-weight
+                        </div>
+                        <input
+                          ref={fileRef}
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) scanMutation.mutate(f);
+                            e.target.value = "";
+                          }}
+                        />
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => fileRef.current?.click()}
+                          disabled={scanMutation.isPending}
+                          data-testid="button-wdf-scan"
+                        >
+                          <Sparkles className="h-4 w-4 mr-1" /> {scanMutation.isPending ? "Estimating…" : "Scan order photo"}
+                        </Button>
+                        {scanError && <p className="mt-1 text-xs text-amber-700" data-testid="wdf-scan-error">{scanError}</p>}
+                        {scanResult && (
+                          <div className="mt-1 text-xs text-slate-600" data-testid="wdf-scan-result">
+                            Raw estimate: <strong>{scanResult.rawEstimateLb} lb</strong> · Calibrated:{" "}
+                            <strong>{scanResult.calibratedEstimateLb} lb</strong> (×{scanResult.correctionFactorApplied})
+                            <br />{scanResult.confidenceNote}
+                          </div>
+                        )}
+                        <p className="mt-1 text-[11px] text-slate-500">
+                          The estimate never sets the price — the confirmed scale weight does.
+                        </p>
+                      </div>
+                      <div>
+                        <div className="text-sm font-medium text-[#1d3f63] mb-1 flex items-center gap-1">
+                          <Scale className="h-4 w-4 text-[#17b3a6]" /> Confirm scale weight (lb)
+                        </div>
+                        <div className="flex gap-2">
+                          <Input
+                            type="number"
+                            step="0.1"
+                            value={confirmWeight}
+                            onChange={(e) => setConfirmWeight(e.target.value)}
+                            placeholder="e.g. 23.5"
+                            data-testid="input-wdf-confirm-weight"
+                          />
+                          <Button
+                            size="sm"
+                            className="bg-[#17b3a6] hover:bg-[#0e8f84] text-white"
+                            disabled={!confirmWeight || confirmMutation.isPending}
+                            onClick={() => confirmMutation.mutate(scanResult?.id)}
+                            data-testid="button-wdf-confirm-weight"
+                          >
+                            Confirm{detail.order.paymentStatus === "paid" ? " (record only)" : " & reprice"}
+                          </Button>
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-sm font-medium text-[#1d3f63] mb-1">Add photo URL</div>
+                        <div className="flex gap-2">
+                          <Input value={photoUrl} onChange={(e) => setPhotoUrl(e.target.value)} placeholder="https://…" data-testid="input-wdf-photo-url" />
+                          <Button size="sm" variant="outline" disabled={!photoUrl} onClick={() => photosMutation.mutate()} data-testid="button-wdf-photo-add">
+                            Add
+                          </Button>
+                        </div>
+                        {(detail.order.photoUrls ?? []).length > 0 && (
+                          <div className="mt-1 text-xs text-slate-500">{detail.order.photoUrls.length} photo(s) attached</div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
