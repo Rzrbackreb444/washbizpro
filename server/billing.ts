@@ -226,6 +226,16 @@ export async function applySubscriptionDeleted(
 
 /** Webhook delegation entry point (called from the payments webhook). */
 export async function handleBillingWebhookEvent(deps: BillingDeps, event: any): Promise<void> {
+  // Wave P1: membership subscriptions (metadata.kind === "membership")
+  // belong to store customers, never to a WashBizPro user — the webhook
+  // router already keeps them apart; this guard is defense in depth so a
+  // membership event can never write a store's tier.
+  if (
+    (event?.type === "customer.subscription.updated" || event?.type === "customer.subscription.deleted") &&
+    event.data?.object?.metadata?.kind === "membership"
+  ) {
+    return;
+  }
   switch (event?.type) {
     case "checkout.session.completed":
       await applyCheckoutSessionCompleted(deps, event.data.object);

@@ -195,6 +195,29 @@ export const pricingConfigSchema = z.object({
     )
     .max(100)
     .optional(),
+  // Wave P1: membership plan definitions. A plan is pounds-based OR
+  // credit-based — validation enforces exactly one included benefit.
+  membershipPlans: z
+    .array(
+      z
+        .object({
+          id: z.string().min(1).max(60),
+          name: z.string().min(1).max(80),
+          monthlyPrice: z.number().min(0).max(100000),
+          includedPounds: z.number().min(0).max(100000).optional().nullable(),
+          includedCredit: z.number().min(0).max(100000).optional().nullable(),
+          memberDiscountPercent: z.number().min(0).max(100),
+          rollover: z.boolean(),
+          rolloverCapPounds: z.number().min(0).max(100000).optional().nullable(),
+          active: z.boolean().optional(),
+        })
+        .refine(
+          (p) => (p.includedPounds != null && p.includedPounds > 0) !== (p.includedCredit != null && p.includedCredit > 0),
+          { message: "A membership plan must include pounds OR credit, not both" }
+        )
+    )
+    .max(25)
+    .optional(),
 });
 
 const templateSchema = z.object({
