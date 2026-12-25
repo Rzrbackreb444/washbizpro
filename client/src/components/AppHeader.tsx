@@ -14,6 +14,10 @@ import {
   WashingMachine,
   Users,
   Settings,
+  PhoneCall,
+  Activity,
+  Building2,
+  SlidersHorizontal,
 } from "lucide-react";
 import { apiRequest, getQueryFn, queryClient } from "@/lib/queryClient";
 import { logOut } from "@/lib/firebase";
@@ -27,16 +31,19 @@ export type OperatorSurface =
   | "equipment"
   | "wdf"
   | "customers"
-  | "settings";
+  | "settings"
+  | "ai-receptionist"
+  | "fleet-command"
+  | "pricing-intel"
+  | "growth-hq";
 
 /**
- * Shared chrome across the WashBizPro operator workspaces: Register, WDF
- * Floor, Dispatch & Lockers, Website Builder, Command Center, Equipment, WDF,
- * Customers and Settings. With nine tabs the labels show from the lg width
- * up; below that each tab is its icon with a tooltip.
+ * Shared chrome across the WashBizPro operator workspaces. There are
+ * thirteen of them now, so the bar scrolls sideways and the labels show from
+ * the xl width up; below that each tab is its icon with a tooltip.
  */
-export default function AppHeader({ surface }: { surface: OperatorSurface }) {
-  const [, navigate] = useLocation();
+export default function AppHeader({ surface }: { surface?: OperatorSurface }) {
+  const [location, navigate] = useLocation();
 
   const { data: meData } = useQuery<{ user: any } | null>({
     queryKey: ["/api/auth/me"],
@@ -60,8 +67,11 @@ export default function AppHeader({ surface }: { surface: OperatorSurface }) {
     navigate("/login");
   }
 
+  const isActive = (target: OperatorSurface, path: string) =>
+    surface === target || (!surface && (location === path || location.startsWith(`${path}/`)));
+
   const navLink = (active: boolean) =>
-    `flex items-center gap-1.5 px-2.5 h-9 rounded-md text-xs sm:text-sm font-medium whitespace-nowrap transition-colors ${
+    `flex items-center gap-1.5 px-2.5 h-9 rounded-md text-xs font-medium whitespace-nowrap transition-colors ${
       active ? "bg-[#17b3a6] text-white" : "text-white/75 hover:bg-white/10 hover:text-white"
     }`;
 
@@ -75,47 +85,63 @@ export default function AppHeader({ surface }: { surface: OperatorSurface }) {
           <span className="font-semibold hidden sm:inline">WashBizPro</span>
         </Link>
         {storeName && (
-          <span className="text-sm text-white/70 truncate hidden xl:inline max-w-[180px]">
+          <span className="text-sm text-white/70 truncate hidden 2xl:inline max-w-[160px]">
             · {storeName}
           </span>
         )}
 
         <nav className="flex items-center gap-1 ml-1">
-          <Link title="Register" aria-label="Register" href="/pos-suite" className={navLink(surface === "register")}>
+          <Link title="Register" aria-label="Register" href="/pos-suite" className={navLink(isActive("register", "/pos-suite"))}>
             <ShoppingCart className="h-4 w-4 shrink-0" />
-            <span className="hidden lg:inline">Register</span>
+            <span className="hidden xl:inline">Register</span>
           </Link>
-          <Link title="WDF Floor" aria-label="WDF Floor" href="/wdf-floor" className={navLink(surface === "wdf-floor")}>
+          <Link title="WDF Floor" aria-label="WDF Floor" href="/wdf-floor" className={navLink(isActive("wdf-floor", "/wdf-floor"))}>
             <Columns3 className="h-4 w-4 shrink-0" />
-            <span className="hidden lg:inline">WDF Floor</span>
+            <span className="hidden xl:inline">WDF Floor</span>
           </Link>
-          <Link title="Dispatch & Lockers" aria-label="Dispatch & Lockers" href="/driver-dispatch" className={navLink(surface === "driver-dispatch")}>
-            <Truck className="h-4 w-4 shrink-0" />
-            <span className="hidden lg:inline">Dispatch &amp; Lockers</span>
-          </Link>
-          <Link title="Website Builder" aria-label="Website Builder" href="/website-builder" className={navLink(surface === "website-builder")}>
-            <Globe className="h-4 w-4 shrink-0" />
-            <span className="hidden lg:inline">Website Builder</span>
-          </Link>
-          <Link title="Command Center" aria-label="Command Center" href="/pos-command-center" className={navLink(surface === "command-center")}>
-            <LayoutDashboard className="h-4 w-4 shrink-0" />
-            <span className="hidden lg:inline">Command Center</span>
-          </Link>
-          <Link title="Equipment" aria-label="Equipment" href="/equipment" className={navLink(surface === "equipment")}>
-            <Wrench className="h-4 w-4 shrink-0" />
-            <span className="hidden lg:inline">Equipment</span>
-          </Link>
-          <Link title="WDF" aria-label="WDF" href="/wdf" className={navLink(surface === "wdf")}>
+          <Link title="WDF Orders" aria-label="WDF Orders" href="/wdf" className={navLink(isActive("wdf", "/wdf"))}>
             <WashingMachine className="h-4 w-4 shrink-0" />
-            <span className="hidden lg:inline">WDF</span>
+            <span className="hidden xl:inline">WDF Orders</span>
           </Link>
-          <Link title="Customers" aria-label="Customers" href="/customers" className={navLink(surface === "customers")}>
+          <Link title="Dispatch" aria-label="Dispatch" href="/driver-dispatch" className={navLink(isActive("driver-dispatch", "/driver-dispatch"))}>
+            <Truck className="h-4 w-4 shrink-0" />
+            <span className="hidden xl:inline">Dispatch</span>
+          </Link>
+          <Link title="Customers" aria-label="Customers" href="/customers" className={navLink(isActive("customers", "/customers"))}>
             <Users className="h-4 w-4 shrink-0" />
-            <span className="hidden lg:inline">Customers</span>
+            <span className="hidden xl:inline">Customers</span>
           </Link>
-          <Link title="Settings" aria-label="Settings" href="/settings" className={navLink(surface === "settings")}>
+          <Link title="Website" aria-label="Website" href="/website-builder" className={navLink(isActive("website-builder", "/website-builder"))}>
+            <Globe className="h-4 w-4 shrink-0" />
+            <span className="hidden xl:inline">Website</span>
+          </Link>
+          <Link title="AI Receptionist" aria-label="AI Receptionist" href="/ai-receptionist" className={navLink(isActive("ai-receptionist", "/ai-receptionist"))}>
+            <PhoneCall className="h-4 w-4 shrink-0" />
+            <span className="hidden xl:inline">AI Receptionist</span>
+          </Link>
+          <Link title="Equipment" aria-label="Equipment" href="/equipment" className={navLink(isActive("equipment", "/equipment"))}>
+            <Wrench className="h-4 w-4 shrink-0" />
+            <span className="hidden xl:inline">Equipment</span>
+          </Link>
+          <Link title="Fleet & AI" aria-label="Fleet & AI" href="/fleet-command" className={navLink(isActive("fleet-command", "/fleet-command"))}>
+            <Activity className="h-4 w-4 shrink-0" />
+            <span className="hidden xl:inline">Fleet &amp; AI</span>
+          </Link>
+          <Link title="Pricing AI" aria-label="Pricing AI" href="/pricing-intel" className={navLink(isActive("pricing-intel", "/pricing-intel"))}>
+            <SlidersHorizontal className="h-4 w-4 shrink-0" />
+            <span className="hidden xl:inline">Pricing AI</span>
+          </Link>
+          <Link title="HQ & Cloud" aria-label="HQ & Cloud" href="/growth-hq" className={navLink(isActive("growth-hq", "/growth-hq"))}>
+            <Building2 className="h-4 w-4 shrink-0" />
+            <span className="hidden xl:inline">HQ &amp; Cloud</span>
+          </Link>
+          <Link title="Command" aria-label="Command" href="/pos-command-center" className={navLink(isActive("command-center", "/pos-command-center"))}>
+            <LayoutDashboard className="h-4 w-4 shrink-0" />
+            <span className="hidden xl:inline">Command</span>
+          </Link>
+          <Link title="Settings" aria-label="Settings" href="/settings" className={navLink(isActive("settings", "/settings"))}>
             <Settings className="h-4 w-4 shrink-0" />
-            <span className="hidden lg:inline">Settings</span>
+            <span className="hidden xl:inline">Settings</span>
           </Link>
         </nav>
 
@@ -135,7 +161,7 @@ export default function AppHeader({ surface }: { surface: OperatorSurface }) {
                 Upgrade
               </Link>
             )}
-            <span className="text-xs text-white/70 hidden 2xl:inline truncate max-w-[200px]">
+            <span className="text-xs text-white/70 hidden 2xl:inline truncate max-w-[180px]">
               {user.email}
             </span>
             <Button

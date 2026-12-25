@@ -1,4 +1,7 @@
-// WashBizPro server entry — standalone POS + Website Builder + CVRPTW Logistics + Floor Ops.
+// WashBizPro server entry — Wave 3 Full Suite:
+// POS + Website Builder + CVRPTW Logistics + Floor Ops + 24/7 AI Receptionist
+// + WashBizHub Store Command Center (IoT Fleet / Service Guy AI / Utility Leak)
+// + B2B Net-30 & Multi-Store HQ + Cloud SQL / Firebase Bridge.
 import express from "express";
 import path from "path";
 import fs from "fs";
@@ -16,6 +19,12 @@ import { registerEquipmentRoutes } from "./equipment-routes";
 import { registerCrmRoutes } from "./crm-routes";
 import { registerWdfOrderRoutes } from "./wdf-orders-routes";
 import { registerSettingsRoutes } from "./settings-routes";
+import { registerPreviewGuards } from "./preview-state";
+import { registerInfraRoutes } from "./firebase-bridge";
+import { registerAiReceptionistRoutes } from "./ai-receptionist-routes";
+import { registerFleetUtilityRoutes } from "./fleet-utility-routes";
+import { registerGrowthB2bRoutes } from "./growth-b2b-routes";
+import { registerPricingIntelRoutes } from "./pricing-intel-routes";
 
 const app = express();
 
@@ -40,12 +49,35 @@ registerEquipmentRoutes(app);
 registerCrmRoutes(app);
 registerWdfOrderRoutes(app);
 registerSettingsRoutes(app);
+// Waves 3 and 4 are previews on sample data: sign-in required, state kept
+// per account, Twilio webhooks answered neutrally (see preview-state.ts).
+registerPreviewGuards(app);
+registerInfraRoutes(app);
+registerAiReceptionistRoutes(app);
+registerFleetUtilityRoutes(app);
+registerGrowthB2bRoutes(app);
+registerPricingIntelRoutes(app);
 
 app.get("/api/health", (_req, res) => {
   res.json({
     ok: true,
     service: "washbizpro",
-    modules: ["pos", "payments", "wdf", "portal", "website-builder", "floor-ops", "cvrptw-logistics"],
+    wave: 4,
+    modules: [
+      "pos",
+      "payments",
+      "wdf",
+      "portal",
+      "website-builder",
+      "floor-ops",
+      "cvrptw-logistics",
+      "ai-receptionist",
+      "fleet-command-service-guy",
+      "utility-leak-detector",
+      "b2b-net30-hq",
+      "cloud-sql-firebase-bridge",
+      "rbac-pricing-intel",
+    ],
   });
 });
 

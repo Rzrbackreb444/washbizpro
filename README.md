@@ -33,10 +33,22 @@ npm install
 npm run db:push        # sync Drizzle schema to Postgres
 npm run dev            # API + Vite middleware on :3000
 npm run check          # strict TypeScript check (tsc)
-npm test               # Vitest suite (17 test files, 151 tests)
+npm test               # Vitest suite (20 test files, 178 tests)
 npm run build          # production client + server bundle (dist/)
 npm start              # run production server
 ```
+
+## Preview Modules (Waves 3 and 4)
+
+Four screens are **previews on sample data**, not connected to the store yet: AI Receptionist (`/ai-receptionist`), Fleet & AI (`/fleet-command`), HQ & Cloud (`/growth-hq`) and Pricing AI (`/pricing-intel`). Each shows a banner saying so.
+
+- Their numbers (callers, machines, revenue, B2B accounts and invoices, campaigns, order load) are built-in examples. Nothing typed into them is saved; it lives in server memory, per account, and is gone on restart.
+- All of their APIs require a signed-in operator, and each account only ever sees its own copy (`server/preview-state.ts`).
+- The receptionist's Twilio voice and SMS webhooks answer with a neutral not-available message. The responder quotes default prices and fixed hours and words a pickup as booked without creating an order, so it must not talk to real callers until it reads the store's settings and writes real orders.
+- The Pricing AI rate is the preview's own number. It does not change the price the register charges (that is set in Settings and at the POS), and it does not lock those screens.
+- `sql/migrations/0002_*` and `0003_*` are not run by anything in the app and are not reflected in `shared/schema.ts`. `firestore.rules`, `storage.rules` and `firebase.json` only take effect if deployed with the Firebase CLI.
+
+To make one of these real, it needs tables in `shared/schema.ts`, store-scoped routes on the database, and the sample records removed.
 
 ## Going Live Checklist
 

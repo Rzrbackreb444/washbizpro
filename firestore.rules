@@ -1,0 +1,66 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.isAdmin == true ||
+        request.auth.token.role == 'admin' ||
+        request.auth.token.role == 'owner'
+      );
+    }
+
+    function belongsToStore(storeId) {
+      return isSignedIn() && (
+        request.auth.token.laundromatId == storeId ||
+        isAdmin()
+      );
+    }
+
+    // Real-time WDF Kanban board synced from Express/PostgreSQL
+    match /stores/{storeId}/orders/{orderId} {
+      allow read: if belongsToStore(storeId);
+      allow write: if belongsToStore(storeId);
+    }
+
+    // Admin-locked WDF pricing configuration (readable by staff, writable by admin only)
+    match /stores/{storeId}/pricing_config/{docId} {
+      allow read: if belongsToStore(storeId);
+      allow write: if isAdmin();
+    }
+
+    // Immutable pricing audit log (append-only via backend/admin; never deletable)
+    match /stores/{storeId}/pricing_audit/{auditId} {
+      allow read: if belongsToStore(storeId);
+      allow create: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    // Live driver GPS pings for customer & dispatcher tracking
+    match /stores/{storeId}/drivers/{driverId} {
+      allow read: if belongsToStore(storeId);
+      allow write: if belongsToStore(storeId);
+    }
+
+    // Smart locker bay status
+    match /stores/{storeId}/lockers/{bayCode} {
+      allow read: if belongsToStore(storeId);
+      allow write: if belongsToStore(storeId);
+    }
+
+    // IoT machine telemetry & Service Guy AI fault alerts
+    match /stores/{storeId}/machines/{machineId} {
+      allow read: if belongsToStore(storeId);
+      allow write: if belongsToStore(storeId);
+    }
+
+    // Public SMS-OTP verified storefront metadata (read-only)
+    match /public_storefronts/{slug} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}

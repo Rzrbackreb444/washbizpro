@@ -1,0 +1,35 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isStoreStaff(storeId) {
+      return request.auth != null && (
+        request.auth.token.laundromatId == storeId ||
+        request.auth.token.isAdmin == true
+      );
+    }
+
+    // Driver proof-of-delivery photos (max 8 MB image)
+    match /stores/{storeId}/pod/{fileName} {
+      allow read: if isStoreStaff(storeId);
+      allow write: if isStoreStaff(storeId)
+        && request.resource.size < 8 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    // Service Guy AI machine diagnostic photos
+    match /stores/{storeId}/diagnostics/{fileName} {
+      allow read: if isStoreStaff(storeId);
+      allow write: if isStoreStaff(storeId)
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    // Public website builder storefront media
+    match /public/{storeId}/site/{fileName} {
+      allow read: if true;
+      allow write: if isStoreStaff(storeId)
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+  }
+}
