@@ -34,10 +34,20 @@ function makeStore(id: string, userId: string) {
 
 const fakeStore: SettingsStore = {
   async getUser(userId) {
-    return users.find((u) => u.id === userId) || null;
+    const u = users.find((x) => x.id === userId);
+    return u ? { id: u.id, isAdmin: false } : null;
+  },
+  async getStore(storeId) {
+    return stores.find((s) => s.id === storeId) || null;
   },
   async getOwnedStore(userId, storeId) {
     return stores.find((s) => s.id === storeId && s.userId === userId) || null;
+  },
+  async getStaffMember() {
+    return null;
+  },
+  async listGrants() {
+    return [];
   },
   async updateStore(id, patch: any) {
     const row = stores.find((s) => s.id === id);
@@ -47,7 +57,20 @@ const fakeStore: SettingsStore = {
   },
 };
 
-const deps: SettingsDeps = { store: fakeStore };
+const auditEntries: any[] = [];
+const deps: SettingsDeps = {
+  store: fakeStore,
+  audit: {
+    async write(entry: any) {
+      auditEntries.push(entry);
+    },
+    async writeChangeSet(input: any) {
+      for (const change of input.changes) {
+        auditEntries.push({ ...input, ...change });
+      }
+    },
+  },
+};
 
 let server: Server;
 let base: string;
@@ -121,7 +144,12 @@ describe("settings — writes", () => {
   });
 
   it("merges a partial pricing payload over defaults, validates, and the engine prices from it", async () => {
-    const res = await put({ pricingConfig: { standardPricePerPound: 2.0, taxRate: 10 } });
+    // $1.50 → $2.00 is a +33% move: Wave 4 requires a change note for
+    // any change over 10%, so the payload carries one.
+    const res = await put({
+      pricingConfig: { standardPricePerPound: 2.0, taxRate: 10 },
+      reason: "Matching the shop across the street",
+    });
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.pricingConfig.standardPricePerPound).toBe(2.0);
@@ -159,7 +187,7 @@ describe("settings — writes", () => {
     const smartLockers = [{ doorNumber: 1, status: "occupied_ready", pinCode: "482913" }];
     stores[0].wdfPricingConfig = { standardPricePerPound: 1.6, websiteConfig, smartLockers };
 
-    const res = await put({ pricingConfig: { standardPricePerPound: 2.1, websiteConfig: { slug: "hijack" } } });
+    const res = await put({ reason: "seasonal price update", pricingConfig: { standardPricePerPound: 2.1, websiteConfig: { slug: "hijack" } } });
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.pricingConfig.standardPricePerPound).toBe(2.1);

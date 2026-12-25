@@ -5,10 +5,10 @@ import crypto from "crypto";
 import session from "express-session";
 import connectPg from "connect-pg-simple";
 import bcrypt from "bcryptjs";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import type { Express, Request, Response, NextFunction, RequestHandler } from "express";
 import { db, createPool } from "./db";
-import { users, laundromats } from "@shared/schema";
+import { users, laundromats, storeStaff } from "@shared/schema";
 import { z } from "zod";
 import { emailConfigured, sendEmail, publicBaseUrl } from "./notify";
 import { verifyFirebaseBearerToken, requireFirebaseAuth } from "../src/middleware/auth.ts";
@@ -322,12 +322,32 @@ export function registerAuthRoutes(app: Express) {
     }
   });
 
-  // Tenant stores (laundromats)
+  // Tenant stores (laundromats) — minimal management the POS needs to run.
+  // Wave 4: the list is owned stores PLUS stores where the user holds an
+  // active staff seat, each annotated with the caller's accessRole so the
+  // UI can label (never enforce) their rights.
   app.get("/api/stores", requireAuth, async (req: Request, res: Response) => {
     try {
       const userId = getRequestUserId(req)!;
-      const rows = await db.select().from(laundromats).where(eq(laundromats.userId, userId));
-      return res.json(rows);
+      const owned = await db.select().from(laundromats).where(eq(laundromats.userId, userId));
+      const staffRows = await db
+        .select({ laundromatId: storeStaff.laundromatId, role: storeStaff.role })
+        .from(storeStaff)
+        .where(and(eq(storeStaff.userId, userId), eq(storeStaff.status, "active")));
+      const ownedIds = new Set(owned.map((s) => s.id));
+      const staffStores: Array<typeof laundromats.$inferSelect & { accessRole: string }> = [];
+      for (const row of staffRows) {
+        if (ownedIds.has(row.laundromatId)) continue;
+        const [store] = await db
+          .select()
+          .from(laundromats)
+          .where(eq(laundromats.id, row.laundromatId));
+        if (store) staffStores.push({ ...store, accessRole: row.role });
+      }
+      return res.json([
+        ...owned.map((s) => ({ ...s, accessRole: "owner" })),
+        ...staffStores,
+      ]);
     } catch (error) {
       console.error("Store lookup error:", error);
       return res.status(500).json({ error: "Failed to load stores" });

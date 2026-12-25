@@ -9,6 +9,9 @@ import {
   wdfPricingTiers,
   wdfAddons,
 } from "@shared/schema";
+import { enforceDbPricingChange } from "./rbac-pricing";
+import { deltaPctOf, type PricingChange } from "./permissions";
+import { hashIp, clientIp } from "./pricing-audit";
 
 /**
  * WDF admin endpoints — the routes the Subscriptions and Pricing Config
@@ -76,6 +79,60 @@ function serializeTier(tier: any) {
 
 function serializeAddon(addon: any) {
   return { ...addon, price: num(addon.price) };
+}
+
+/**
+ * Wave 4 — pricing mutations on the legacy tier/add-on tables pass the
+ * same default-deny RBAC guard as the pricing config (server/rbac-pricing):
+ * owner/admin, or a grant whose cap covers the numeric delta; creates and
+ * deletes are structural and therefore admin-only. Every attempt is
+ * audit-logged by the guard. Returns true when the caller may proceed.
+ */
+async function guardLegacyPricing(
+  req: Request,
+  res: Response,
+  userId: string,
+  storeId: string,
+  changes: PricingChange[],
+  reason: unknown
+): Promise<boolean> {
+  const decision = await enforceDbPricingChange({
+    userId,
+    storeId,
+    changes,
+    reason: typeof reason === "string" ? reason : null,
+    source: "legacy_pricing_ui",
+    ipHash: hashIp(clientIp(req)),
+  });
+  if (!decision.allowed) {
+    res.status(decision.status).json({
+      error: decision.error,
+      code: decision.status === 403 ? "PRICING_FORBIDDEN" : "CHANGE_NOTE_REQUIRED",
+      canRequestOverride: decision.status === 403,
+    });
+    return false;
+  }
+  return true;
+}
+
+function numericLegacyChange(field: string, oldValue: unknown, newValue: unknown): PricingChange | null {
+  if (newValue === undefined) return null;
+  const o = Number(oldValue);
+  const n = Number(newValue);
+  if (!Number.isFinite(o) || !Number.isFinite(n) || o === n) return null;
+  return {
+    field,
+    oldValue,
+    newValue,
+    oldRate: o,
+    newRate: n,
+    deltaPct: deltaPctOf(o, n),
+    structural: false,
+  };
+}
+
+function structuralLegacyChange(field: string, oldValue: unknown, newValue: unknown): PricingChange {
+  return { field, oldValue, newValue, oldRate: null, newRate: null, deltaPct: null, structural: true };
 }
 
 export function registerWdfRoutes(app: Express) {
@@ -274,6 +331,18 @@ export function registerWdfRoutes(app: Express) {
       if (!tierName || minWeight === undefined || pricePerPound === undefined) {
         return res.status(400).json({ error: "tierName, minWeight and pricePerPound are required" });
       }
+      // Creating a pricing tier is structural — admin-only under RBAC.
+      if (
+        !(await guardLegacyPricing(
+          req,
+          res,
+          resolved.userId,
+          resolved.laundromatId,
+          [structuralLegacyChange("wdfPricingTiers:create", null, { tierName, pricePerPound })],
+          (req.body || {}).reason
+        ))
+      )
+        return;
       const [tier] = await db
         .insert(wdfPricingTiers)
         .values({
@@ -302,9 +371,24 @@ export function registerWdfRoutes(app: Express) {
       if (!userId) return res.status(401).json({ error: "Authentication required" });
       const [existing] = await db.select().from(wdfPricingTiers).where(eq(wdfPricingTiers.id, id));
       if (!existing) return res.status(404).json({ error: "Pricing tier not found" });
-      const owned = await ownedLaundromatIds(userId);
-      if (!owned.includes(existing.laundromatId)) return res.status(403).json({ error: "Access denied" });
       const b = req.body || {};
+      const tierChanges: PricingChange[] = [];
+      const ppChange = numericLegacyChange(
+        `wdfPricingTiers[${id}].pricePerPound`,
+        existing.pricePerPound,
+        b.pricePerPound
+      );
+      if (ppChange) tierChanges.push(ppChange);
+      const multChange = numericLegacyChange(
+        `wdfPricingTiers[${id}].serviceMultiplier`,
+        existing.serviceMultiplier,
+        b.serviceMultiplier
+      );
+      if (multChange) tierChanges.push(multChange);
+      if (
+        !(await guardLegacyPricing(req, res, userId, existing.laundromatId, tierChanges, b.reason))
+      )
+        return;
       const updates: any = { updatedAt: new Date() };
       if (b.tierName !== undefined) updates.tierName = b.tierName;
       if (b.minWeight !== undefined) updates.minWeight = String(b.minWeight);
@@ -329,8 +413,18 @@ export function registerWdfRoutes(app: Express) {
       if (!userId) return res.status(401).json({ error: "Authentication required" });
       const [existing] = await db.select().from(wdfPricingTiers).where(eq(wdfPricingTiers.id, id));
       if (!existing) return res.status(404).json({ error: "Pricing tier not found" });
-      const owned = await ownedLaundromatIds(userId);
-      if (!owned.includes(existing.laundromatId)) return res.status(403).json({ error: "Access denied" });
+      // Deleting a pricing tier is structural — admin-only under RBAC.
+      if (
+        !(await guardLegacyPricing(
+          req,
+          res,
+          userId,
+          existing.laundromatId,
+          [structuralLegacyChange(`wdfPricingTiers[${id}]`, serializeTier(existing), null)],
+          (req.body || {}).reason
+        ))
+      )
+        return;
       await db.delete(wdfPricingTiers).where(eq(wdfPricingTiers.id, id));
       return res.json({ success: true });
     } catch (error) {
@@ -367,6 +461,18 @@ export function registerWdfRoutes(app: Express) {
       if (!addonName || !addonType || price === undefined) {
         return res.status(400).json({ error: "addonName, addonType and price are required" });
       }
+      // Creating a priced add-on is structural — admin-only under RBAC.
+      if (
+        !(await guardLegacyPricing(
+          req,
+          res,
+          resolved.userId,
+          resolved.laundromatId,
+          [structuralLegacyChange("wdfAddons:create", null, { addonName, price })],
+          (req.body || {}).reason
+        ))
+      )
+        return;
       const [addon] = await db
         .insert(wdfAddons)
         .values({
@@ -394,9 +500,14 @@ export function registerWdfRoutes(app: Express) {
       if (!userId) return res.status(401).json({ error: "Authentication required" });
       const [existing] = await db.select().from(wdfAddons).where(eq(wdfAddons.id, id));
       if (!existing) return res.status(404).json({ error: "Add-on not found" });
-      const owned = await ownedLaundromatIds(userId);
-      if (!owned.includes(existing.laundromatId)) return res.status(403).json({ error: "Access denied" });
       const b = req.body || {};
+      const addonChanges: PricingChange[] = [];
+      const priceChange = numericLegacyChange(`wdfAddons[${id}].price`, existing.price, b.price);
+      if (priceChange) addonChanges.push(priceChange);
+      if (
+        !(await guardLegacyPricing(req, res, userId, existing.laundromatId, addonChanges, b.reason))
+      )
+        return;
       const updates: any = { updatedAt: new Date() };
       if (b.addonName !== undefined) updates.addonName = b.addonName;
       if (b.addonType !== undefined) updates.addonType = b.addonType;
@@ -420,8 +531,18 @@ export function registerWdfRoutes(app: Express) {
       if (!userId) return res.status(401).json({ error: "Authentication required" });
       const [existing] = await db.select().from(wdfAddons).where(eq(wdfAddons.id, id));
       if (!existing) return res.status(404).json({ error: "Add-on not found" });
-      const owned = await ownedLaundromatIds(userId);
-      if (!owned.includes(existing.laundromatId)) return res.status(403).json({ error: "Access denied" });
+      // Deleting a priced add-on is structural — admin-only under RBAC.
+      if (
+        !(await guardLegacyPricing(
+          req,
+          res,
+          userId,
+          existing.laundromatId,
+          [structuralLegacyChange(`wdfAddons[${id}]`, serializeAddon(existing), null)],
+          (req.body || {}).reason
+        ))
+      )
+        return;
       await db.delete(wdfAddons).where(eq(wdfAddons.id, id));
       return res.json({ success: true });
     } catch (error) {

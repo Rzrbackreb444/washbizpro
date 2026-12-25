@@ -14,6 +14,8 @@ import {
   WashingMachine,
   Users,
   Settings,
+  Gauge,
+  BrainCircuit,
 } from "lucide-react";
 import { apiRequest, getQueryFn, queryClient } from "@/lib/queryClient";
 import { logOut } from "@/lib/firebase";
@@ -27,7 +29,9 @@ export type OperatorSurface =
   | "equipment"
   | "wdf"
   | "customers"
-  | "settings";
+  | "settings"
+  | "floor-load"
+  | "pricing";
 
 /**
  * Shared chrome across the WashBizPro operator workspaces: Register, WDF
@@ -83,39 +87,47 @@ export default function AppHeader({ surface }: { surface: OperatorSurface }) {
         <nav className="flex items-center gap-1 ml-1">
           <Link title="Register" aria-label="Register" href="/pos-suite" className={navLink(surface === "register")}>
             <ShoppingCart className="h-4 w-4 shrink-0" />
-            <span className="hidden lg:inline">Register</span>
+            <span className="hidden 2xl:inline">Register</span>
           </Link>
           <Link title="WDF Floor" aria-label="WDF Floor" href="/wdf-floor" className={navLink(surface === "wdf-floor")}>
             <Columns3 className="h-4 w-4 shrink-0" />
-            <span className="hidden lg:inline">WDF Floor</span>
+            <span className="hidden 2xl:inline">WDF Floor</span>
           </Link>
           <Link title="Dispatch & Lockers" aria-label="Dispatch & Lockers" href="/driver-dispatch" className={navLink(surface === "driver-dispatch")}>
             <Truck className="h-4 w-4 shrink-0" />
-            <span className="hidden lg:inline">Dispatch &amp; Lockers</span>
+            <span className="hidden 2xl:inline">Dispatch &amp; Lockers</span>
           </Link>
           <Link title="Website Builder" aria-label="Website Builder" href="/website-builder" className={navLink(surface === "website-builder")}>
             <Globe className="h-4 w-4 shrink-0" />
-            <span className="hidden lg:inline">Website Builder</span>
+            <span className="hidden 2xl:inline">Website Builder</span>
           </Link>
           <Link title="Command Center" aria-label="Command Center" href="/pos-command-center" className={navLink(surface === "command-center")}>
             <LayoutDashboard className="h-4 w-4 shrink-0" />
-            <span className="hidden lg:inline">Command Center</span>
+            <span className="hidden 2xl:inline">Command Center</span>
+          </Link>
+          <Link title="Floor Load" aria-label="Floor Load" href="/floor-load" className={navLink(surface === "floor-load")}>
+            <Gauge className="h-4 w-4 shrink-0" />
+            <span className="hidden 2xl:inline">Floor Load</span>
+          </Link>
+          <Link title="Pricing Intelligence" aria-label="Pricing Intelligence" href="/pricing-intelligence" className={navLink(surface === "pricing")}>
+            <BrainCircuit className="h-4 w-4 shrink-0" />
+            <span className="hidden 2xl:inline">Pricing AI</span>
           </Link>
           <Link title="Equipment" aria-label="Equipment" href="/equipment" className={navLink(surface === "equipment")}>
             <Wrench className="h-4 w-4 shrink-0" />
-            <span className="hidden lg:inline">Equipment</span>
+            <span className="hidden 2xl:inline">Equipment</span>
           </Link>
           <Link title="WDF" aria-label="WDF" href="/wdf" className={navLink(surface === "wdf")}>
             <WashingMachine className="h-4 w-4 shrink-0" />
-            <span className="hidden lg:inline">WDF</span>
+            <span className="hidden 2xl:inline">WDF</span>
           </Link>
           <Link title="Customers" aria-label="Customers" href="/customers" className={navLink(surface === "customers")}>
             <Users className="h-4 w-4 shrink-0" />
-            <span className="hidden lg:inline">Customers</span>
+            <span className="hidden 2xl:inline">Customers</span>
           </Link>
           <Link title="Settings" aria-label="Settings" href="/settings" className={navLink(surface === "settings")}>
             <Settings className="h-4 w-4 shrink-0" />
-            <span className="hidden lg:inline">Settings</span>
+            <span className="hidden 2xl:inline">Settings</span>
           </Link>
         </nav>
 

@@ -4,8 +4,8 @@ import { eq } from "drizzle-orm";
 import { db } from "./db";
 import { users } from "@shared/schema";
 import {
-  STRIPE_PRICE_IDS,
-  STRIPE_PAYMENT_LINKS,
+  stripePriceId,
+  stripePaymentLink,
   tierForStripePrice,
   tierForPaymentLink,
   type TierName,
@@ -33,6 +33,13 @@ import {
 
 export interface BillingDeps {
   getStripe: () => Stripe | null;
+  /**
+   * Which Stripe mode the configured key belongs to. Stripe object IDs are
+   * per-mode, so checkout and the claim flow must use the price / payment
+   * link IDs of the key's own mode. Optional: defaults to live, which is
+   * what production runs; the default deps derive it from the key itself.
+   */
+  stripeLivemode?: () => boolean;
   loadUser: (id: string) => Promise<any | null>;
   loadUserByEmail: (email: string) => Promise<any | null>;
   loadUserByStripeCustomerId: (customerId: string) => Promise<any | null>;
@@ -63,6 +70,10 @@ function defaultDeps(): BillingDeps {
   };
   return {
     getStripe,
+    stripeLivemode: () => {
+      const key = process.env.STRIPE_SECRET_KEY || "";
+      return !key.includes("_test_");
+    },
     loadUser: (id) => byField(users.id, id),
     loadUserByEmail: (email) => byField(users.email, email.toLowerCase()),
     loadUserByStripeCustomerId: (id) => byField(users.stripeCustomerId, id),
@@ -98,6 +109,11 @@ export function createDefaultBillingDeps(): BillingDeps {
 
 type PaidPlan = "standard" | "enterprise";
 
+/** Mode of the configured Stripe key (deps may override; default is live). */
+function billingLivemode(deps: BillingDeps): boolean {
+  return deps.stripeLivemode ? deps.stripeLivemode() : true;
+}
+
 function subscriptionTierFor(subscription: any): TierName | null {
   if (!subscription) return null;
   const status = subscription.status as string;
@@ -115,7 +131,7 @@ export async function createSubscriptionCheckout(
 ): Promise<{ url: string } | { error: string; status: number }> {
   const stripe = deps.getStripe();
   if (!stripe) return { error: "Billing is not configured yet", status: 503 };
-  const priceId = STRIPE_PRICE_IDS[plan];
+  const priceId = stripePriceId(plan, billingLivemode(deps));
   const session = await stripe.checkout.sessions.create({
     mode: "subscription",
     line_items: [{ price: priceId, quantity: 1 }],
@@ -248,7 +264,7 @@ export async function claimPaymentLinkPurchase(
   } else {
     for (const plan of ["standard", "enterprise"] as PaidPlan[]) {
       const list = await stripe.checkout.sessions.list({
-        payment_link: STRIPE_PAYMENT_LINKS[plan].id,
+        payment_link: stripePaymentLink(plan, billingLivemode(deps)).id,
         limit: 100,
       });
       candidates.push(...(list.data || []));
