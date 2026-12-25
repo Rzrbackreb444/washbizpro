@@ -1,8 +1,9 @@
 /**
- * Wave A store settings — ONE settings surface per store:
+ * Store settings — ONE settings surface per store:
  *
- *   GET /api/stores/:id/settings
- *   PUT /api/stores/:id/settings
+ *   GET  /api/stores/:id/settings
+ *   PUT  /api/stores/:id/settings
+ *   POST /api/stores/:id/pricing/preview   (server engine preview)
  *
  * It unifies what used to be scattered:
  *   profile            → laundromats columns (name/address/city/state/zip/phone)
@@ -15,31 +16,75 @@
  *                        endpoint validates and persists it; it does not
  *                        create a second pricing source.
  *
- * Owner-scoped, auth-gated. Deps injectable for tests.
+ * Wave 4 access + pricing RBAC:
+ *   - Reachable by the owner, a platform admin, or an active store_staff
+ *     member. The response carries the caller's access so the UI can lock
+ *     the pricing controls — but the lock is a courtesy: enforcement is
+ *     here, server-side, on every PUT.
+ *   - Non-pricing sections stay editable by staff without pricing rights.
+ *   - A PUT carrying pricingConfig is a pricing mutation: it is diffed
+ *     against the current config and passed through the default-deny RBAC
+ *     guard (owner/admin, or a grant whose cap covers every change).
+ *     Denied → 403 and NOTHING in the payload is applied. Every attempt,
+ *     allowed or denied, is written to the immutable audit log.
+ *
+ * Deps injectable for tests.
  */
 import type { Express, Request, Response } from "express";
 import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "./db";
-import { users, laundromats, type Laundromat } from "@shared/schema";
-import { resolvePricingConfig } from "./pricing";
+import {
+  users,
+  laundromats,
+  storeStaff,
+  wdfPricingPermissionGrants,
+  type Laundromat,
+} from "@shared/schema";
+import { calculateWdfPrice, resolvePricingConfig, getRegisterServices } from "./pricing";
 import { resolveNotificationTemplates, NOTIFICATION_TEMPLATE_KEYS } from "./notifications";
+import {
+  resolveStoreAccess,
+  diffPricingConfigs,
+  isGrantActive,
+  type GrantFacts,
+  type StaffRole,
+  type StoreAccess,
+} from "./permissions";
+import { evaluatePricingGuard } from "./rbac-pricing";
+import {
+  dbPricingAuditWriter,
+  hashIp,
+  clientIp,
+  type PricingAuditWriter,
+} from "./pricing-audit";
+import { mirrorPricingConfig } from "./firebase-bridge";
 
 // ============================================================================
 // Store (persistence)
 // ============================================================================
 
 export interface SettingsStore {
-  getUser(userId: string): Promise<{ id: string } | null>;
+  getUser(userId: string): Promise<{ id: string; isAdmin: boolean } | null>;
+  getStore(storeId: string): Promise<Laundromat | null>;
   getOwnedStore(userId: string, storeId: string): Promise<Laundromat | null>;
+  getStaffMember(storeId: string, userId: string): Promise<{ role: StaffRole; status: string } | null>;
+  listGrants(storeId: string, userId: string): Promise<GrantFacts[]>;
   updateStore(id: string, patch: Partial<typeof laundromats.$inferInsert>): Promise<Laundromat | null>;
 }
 
 function defaultStore(): SettingsStore {
   return {
     async getUser(userId) {
-      const [u] = await db.select({ id: users.id }).from(users).where(eq(users.id, userId));
-      return u || null;
+      const [u] = await db
+        .select({ id: users.id, isAdmin: users.isAdmin })
+        .from(users)
+        .where(eq(users.id, userId));
+      return u ? { id: u.id, isAdmin: !!u.isAdmin } : null;
+    },
+    async getStore(storeId) {
+      const [row] = await db.select().from(laundromats).where(eq(laundromats.id, storeId));
+      return row || null;
     },
     async getOwnedStore(userId, storeId) {
       const [row] = await db
@@ -47,6 +92,30 @@ function defaultStore(): SettingsStore {
         .from(laundromats)
         .where(and(eq(laundromats.id, storeId), eq(laundromats.userId, userId)));
       return row || null;
+    },
+    async getStaffMember(storeId, userId) {
+      const [row] = await db
+        .select({ role: storeStaff.role, status: storeStaff.status })
+        .from(storeStaff)
+        .where(and(eq(storeStaff.laundromatId, storeId), eq(storeStaff.userId, userId)));
+      return row ? { role: row.role as StaffRole, status: row.status } : null;
+    },
+    async listGrants(storeId, userId) {
+      const rows = await db
+        .select()
+        .from(wdfPricingPermissionGrants)
+        .where(
+          and(
+            eq(wdfPricingPermissionGrants.laundromatId, storeId),
+            eq(wdfPricingPermissionGrants.userId, userId)
+          )
+        );
+      return rows.map((r) => ({
+        id: r.id,
+        maxDeltaPct: Number(r.maxDeltaPct),
+        expiresAt: r.expiresAt,
+        revokedAt: r.revokedAt,
+      }));
     },
     async updateStore(id, patch) {
       const [row] = await db.update(laundromats).set(patch).where(eq(laundromats.id, id)).returning();
@@ -57,10 +126,11 @@ function defaultStore(): SettingsStore {
 
 export interface SettingsDeps {
   store: SettingsStore;
+  audit: PricingAuditWriter;
 }
 
 function defaultDeps(): SettingsDeps {
-  return { store: defaultStore() };
+  return { store: defaultStore(), audit: dbPricingAuditWriter };
 }
 
 export function createDefaultSettingsDeps(): SettingsDeps {
@@ -161,6 +231,8 @@ const putSchema = z.object({
   turnaroundTargets: turnaroundSchema.optional().nullable(),
   notificationTemplates: templatesSchema.optional(),
   pricingConfig: z.record(z.any()).optional(),
+  /** Change note — required when any pricing change exceeds ±10%. */
+  reason: z.string().max(500).optional(),
 });
 
 // ============================================================================
@@ -175,7 +247,12 @@ function sessionUserId(req: Request): string | null {
   );
 }
 
-function present(store: Laundromat) {
+/** Materialize the register catalog so old/new configs diff symmetrically. */
+function withCatalog(cfg: any): any {
+  return { ...cfg, registerServices: getRegisterServices(cfg) };
+}
+
+function present(store: Laundromat, access?: StoreAccess, grantCapPct?: number | null) {
   const settings = (store.settings as any) || {};
   return {
     storeId: store.id,
@@ -192,6 +269,17 @@ function present(store: Laundromat) {
     notificationTemplates: resolveNotificationTemplates(store.settings),
     notificationTemplateOverrides: settings.notificationTemplates ?? {},
     pricingConfig: resolvePricingConfig(store),
+    ...(access
+      ? {
+          access: {
+            role: access.role,
+            isPlatformAdmin: access.isPlatformAdmin,
+            canEditPricing: access.canEditPricingUnlimited,
+            canManageTeam: access.canManageTeam,
+            pricingGrantCapPct: grantCapPct ?? null,
+          },
+        }
+      : {}),
   };
 }
 
@@ -201,8 +289,12 @@ function present(store: Laundromat) {
 
 export function registerSettingsRoutes(app: Express, deps: SettingsDeps = defaultDeps()) {
   const store = deps.store;
+  const audit = deps.audit;
 
-  async function load(req: Request, res: Response): Promise<{ userId: string; row: Laundromat } | null> {
+  async function load(
+    req: Request,
+    res: Response
+  ): Promise<{ userId: string; row: Laundromat; access: StoreAccess } | null> {
     const sub = sessionUserId(req);
     if (!sub) {
       res.status(401).json({ error: "Authentication required" });
@@ -213,19 +305,41 @@ export function registerSettingsRoutes(app: Express, deps: SettingsDeps = defaul
       res.status(401).json({ error: "Authentication required" });
       return null;
     }
-    const row = await store.getOwnedStore(user.id, req.params.id);
+    const row = await store.getStore(req.params.id);
     if (!row) {
       res.status(404).json({ error: "Store not found" });
       return null;
     }
-    return { userId: user.id, row };
+    const staff = await store.getStaffMember(row.id, user.id);
+    const access = resolveStoreAccess(user.id, row.id, {
+      storeUserId: row.userId,
+      userIsAdmin: user.isAdmin,
+      staffRole: staff && staff.status === "active" ? staff.role : null,
+    });
+    if (!access) {
+      // No access — answer as if the store does not exist.
+      res.status(404).json({ error: "Store not found" });
+      return null;
+    }
+    return { userId: user.id, row, access };
+  }
+
+  async function activeGrantCap(userId: string, storeId: string): Promise<number | null> {
+    const grants = await store.listGrants(storeId, userId);
+    const now = new Date();
+    const active = grants.filter((g) => isGrantActive(g, now));
+    if (active.length === 0) return null;
+    return Math.max(...active.map((g) => Number(g.maxDeltaPct)));
   }
 
   app.get("/api/stores/:id/settings", async (req: Request, res: Response) => {
     try {
       const loaded = await load(req, res);
       if (!loaded) return;
-      return res.json(present(loaded.row));
+      const cap = loaded.access.canEditPricingUnlimited
+        ? null
+        : await activeGrantCap(loaded.userId, loaded.row.id);
+      return res.json(present(loaded.row, loaded.access, cap));
     } catch (error) {
       console.error("Settings load error:", error);
       return res.status(500).json({ error: "Failed to load settings" });
@@ -243,6 +357,55 @@ export function registerSettingsRoutes(app: Express, deps: SettingsDeps = defaul
       const data = parsed.data;
       const row = loaded.row;
       const patch: any = {};
+
+      // ---- Pricing mutation gate (runs before ANYTHING is applied) ----
+      let validatedPricing: any = null;
+      let pricingChanges: ReturnType<typeof diffPricingConfigs> = [];
+      if (data.pricingConfig !== undefined) {
+        // Merge over the resolved config, then validate the WHOLE thing —
+        // a partial editor payload can never persist a broken config.
+        const merged = { ...resolvePricingConfig(row), ...data.pricingConfig };
+        const validated = pricingConfigSchema.safeParse(merged);
+        if (!validated.success) {
+          return res.status(400).json({
+            error: "Invalid pricing configuration",
+            details: validated.error.flatten(),
+          });
+        }
+        validatedPricing = validated.data;
+        pricingChanges = diffPricingConfigs(
+          withCatalog(resolvePricingConfig(row)),
+          withCatalog(validatedPricing)
+        );
+        if (pricingChanges.length > 0) {
+          const grants = await store.listGrants(row.id, loaded.userId);
+          const decision = evaluatePricingGuard({
+            access: loaded.access,
+            changes: pricingChanges,
+            grants,
+            reason: data.reason,
+          });
+          if (!decision.allowed) {
+            await audit.writeChangeSet({
+              laundromatId: row.id,
+              actorId: loaded.userId,
+              changes: pricingChanges,
+              outcome: "denied",
+              denialReason: decision.error,
+              reason: data.reason ?? null,
+              source: "settings",
+              ipHash: hashIp(clientIp(req)),
+            });
+            return res.status(decision.status).json({
+              error: decision.error,
+              code: decision.status === 403 ? "PRICING_FORBIDDEN" : "CHANGE_NOTE_REQUIRED",
+              canRequestOverride: decision.status === 403,
+              maxDeltaPct: decision.maxDeltaPct,
+            });
+          }
+        }
+        patch.wdfPricingConfig = validatedPricing;
+      }
 
       if (data.profile) {
         for (const key of ["name", "address", "city", "state", "zipCode", "phone"] as const) {
@@ -265,10 +428,56 @@ export function registerSettingsRoutes(app: Express, deps: SettingsDeps = defaul
         patch.settings = settings;
       }
 
-      if (data.pricingConfig !== undefined) {
-        // Merge over the resolved config, then validate the WHOLE thing —
-        // a partial editor payload can never persist a broken config.
-        const merged = { ...resolvePricingConfig(row), ...data.pricingConfig };
+      const updated = await store.updateStore(row.id, patch);
+      if (!updated) return res.status(404).json({ error: "Store not found" });
+
+      if (pricingChanges.length > 0) {
+        await audit.writeChangeSet({
+          laundromatId: row.id,
+          actorId: loaded.userId,
+          changes: pricingChanges,
+          outcome: "allowed",
+          reason: data.reason ?? null,
+          source: "settings",
+          ipHash: hashIp(clientIp(req)),
+        });
+        // Realtime mirror (fire-and-forget; no-ops honestly when Firebase
+        // credentials are not configured).
+        void mirrorPricingConfig(updated).catch(() => undefined);
+      }
+
+      const cap = loaded.access.canEditPricingUnlimited
+        ? null
+        : await activeGrantCap(loaded.userId, row.id);
+      return res.json(present(updated, loaded.access, cap));
+    } catch (error) {
+      console.error("Settings save error:", error);
+      return res.status(500).json({ error: "Failed to save settings" });
+    }
+  });
+
+  // ---- Server engine preview (drives the price control's live readout) ----
+
+  const previewSchema = z.object({
+    pricingConfig: z.record(z.any()).optional(),
+    weight: z.number().min(0).max(100000),
+    serviceTier: z.enum(["standard", "express", "same_day", "premium"]).optional(),
+    includeDelivery: z.boolean().optional(),
+    addOns: z.array(z.string()).max(50).optional(),
+    promoCode: z.string().max(40).optional().nullable(),
+  });
+
+  app.post("/api/stores/:id/pricing/preview", async (req: Request, res: Response) => {
+    try {
+      const loaded = await load(req, res);
+      if (!loaded) return;
+      const parsed = previewSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Validation failed", details: parsed.error.flatten() });
+      }
+      let pricingConfig = resolvePricingConfig(loaded.row);
+      if (parsed.data.pricingConfig !== undefined) {
+        const merged = { ...pricingConfig, ...parsed.data.pricingConfig };
         const validated = pricingConfigSchema.safeParse(merged);
         if (!validated.success) {
           return res.status(400).json({
@@ -276,15 +485,20 @@ export function registerSettingsRoutes(app: Express, deps: SettingsDeps = defaul
             details: validated.error.flatten(),
           });
         }
-        patch.wdfPricingConfig = validated.data;
+        pricingConfig = validated.data;
       }
-
-      const updated = await store.updateStore(row.id, patch);
-      if (!updated) return res.status(404).json({ error: "Store not found" });
-      return res.json(present(updated));
+      const price = calculateWdfPrice({
+        weight: parsed.data.weight,
+        serviceTier: parsed.data.serviceTier ?? "standard",
+        includeDelivery: !!parsed.data.includeDelivery,
+        addOns: parsed.data.addOns ?? [],
+        promoCode: parsed.data.promoCode ?? null,
+        pricingConfig,
+      });
+      return res.json({ price });
     } catch (error) {
-      console.error("Settings save error:", error);
-      return res.status(500).json({ error: "Failed to save settings" });
+      console.error("Pricing preview error:", error);
+      return res.status(500).json({ error: "Failed to preview price" });
     }
   });
 }

@@ -11,7 +11,13 @@
  *   POST /api/wdf/orders/:id/photos                   attach photo URLs
  *   POST /api/wdf/orders/:id/scan-weight              photo → Gemini estimate (raw + calibrated)
  *   POST /api/wdf/orders/:id/confirm-weight           staff scale weight → reprice (if unpaid) + calibration pair
+ *   POST /api/wdf/orders/:id/tracking-token/regenerate  rotate the customer tracking link (old link dies)
  *   GET  /api/wdf/stores/:laundromatId/weight-calibration   factor summary
+ *
+ * Wave 4: every intake mints a customer tracking token (order_tracking_
+ * tokens — hash lookup + encrypted recovery, see server/tracking.ts);
+ * the link rides in every customer notification, and stage transitions
+ * are mirrored to Firestore (fire-and-forget, honestly gated).
  *
  * Money rules (Wave 1 standard): totals are computed ONLY by
  * calculateWdfPrice from the store's pricing config — at intake and again
@@ -38,13 +44,25 @@ import {
   wdfOrderEvents,
   orderNotifications,
   weightEstimates,
+  orderTrackingTokens,
+  storeStaff,
   type Laundromat,
   type PosTransaction,
   type HouseholdAccount,
   type WdfOrderEvent,
   type OrderNotification,
   type WeightEstimate,
+  type OrderTrackingToken,
 } from "@shared/schema";
+import {
+  generateTrackingToken,
+  hashTrackingToken,
+  encryptTrackingToken,
+  decryptTrackingToken,
+  buildTrackingUrl,
+} from "./tracking";
+import { mirrorOrderStage } from "./firebase-bridge";
+import { computeOrderAging } from "./floor-ops";
 import { calculateWdfPrice, resolvePricingConfig } from "./pricing";
 import {
   getGeminiApiKey,
@@ -129,6 +147,12 @@ export interface WdfStore {
   getWeightEstimate(id: string): Promise<WeightEstimate | null>;
   updateWeightEstimate(id: string, patch: Partial<typeof weightEstimates.$inferInsert>): Promise<WeightEstimate | null>;
   listCalibrationPairs(storeId: string): Promise<CalibrationPair[]>;
+  createTrackingToken(values: typeof orderTrackingTokens.$inferInsert): Promise<OrderTrackingToken>;
+  getTrackingToken(transactionId: string): Promise<OrderTrackingToken | null>;
+  updateTrackingToken(
+    id: string,
+    patch: Partial<typeof orderTrackingTokens.$inferInsert>
+  ): Promise<OrderTrackingToken | null>;
 }
 
 function defaultStore(): WdfStore {
@@ -138,11 +162,17 @@ function defaultStore(): WdfStore {
       return u || null;
     },
     async ownedStoreIds(userId) {
-      const rows = await db
+      // "Owned" here means reachable: stores the user owns PLUS stores
+      // where they hold an active staff seat (Wave 4 team model).
+      const owned = await db
         .select({ id: laundromats.id })
         .from(laundromats)
         .where(eq(laundromats.userId, userId));
-      return rows.map((r) => r.id);
+      const staffRows = await db
+        .select({ id: storeStaff.laundromatId })
+        .from(storeStaff)
+        .where(and(eq(storeStaff.userId, userId), eq(storeStaff.status, "active")));
+      return Array.from(new Set([...owned.map((r) => r.id), ...staffRows.map((r) => r.id)]));
     },
     async getStore(storeId) {
       const [row] = await db.select().from(laundromats).where(eq(laundromats.id, storeId));
@@ -255,6 +285,25 @@ function defaultStore(): WdfStore {
         .where(and(eq(weightEstimates.laundromatId, storeId), isNotNull(weightEstimates.actualWeight)))
         .orderBy(weightEstimates.createdAt);
       return rows.map((r) => ({ estimated: Number(r.raw), actual: Number(r.actual) }));
+    },
+    async createTrackingToken(values) {
+      const [row] = await db.insert(orderTrackingTokens).values(values).returning();
+      return row;
+    },
+    async getTrackingToken(transactionId) {
+      const [row] = await db
+        .select()
+        .from(orderTrackingTokens)
+        .where(eq(orderTrackingTokens.transactionId, transactionId));
+      return row || null;
+    },
+    async updateTrackingToken(id, patch) {
+      const [row] = await db
+        .update(orderTrackingTokens)
+        .set(patch)
+        .where(eq(orderTrackingTokens.id, id))
+        .returning();
+      return row || null;
     },
   };
 }
@@ -390,34 +439,60 @@ export function registerWdfOrderRoutes(app: Express, deps: WdfDeps = defaultDeps
     return { userId, order, laundromat };
   }
 
+  /** Resolve the customer tracking URL for an order (never throws). */
+  async function trackingUrlFor(order: PosTransaction, knownToken?: string): Promise<string | null> {
+    try {
+      if (knownToken) return buildTrackingUrl(knownToken);
+      const row = await store.getTrackingToken(order.id);
+      if (!row) return null;
+      return buildTrackingUrl(decryptTrackingToken(row.tokenCipher));
+    } catch {
+      return null;
+    }
+  }
+
   /** Render + attempt + record customer notifications for a status. */
   async function fireNotification(
     order: PosTransaction,
     laundromat: Laundromat,
-    status: string
+    status: string,
+    knownToken?: string
   ): Promise<void> {
     const templateKey = STATUS_TEMPLATE_KEYS[status];
     if (!templateKey) return;
     const templates = resolveNotificationTemplates(laundromat.settings);
     const template = templates[templateKey];
     if (!template) return;
+    // The tracking link rides in every notification: templates may place
+    // {trackingLink} themselves; when they don't, it is appended so the
+    // customer always gets it.
+    const trackingUrl = await trackingUrlFor(order, knownToken);
     const vars: Record<string, string> = {
       customerName: order.customerName || "there",
       orderNumber: order.transactionNumber,
       storeName: laundromat.name,
       total: `$${money(order.total).toFixed(2)}`,
       weight: order.totalWeight == null ? "—" : String(Number(order.totalWeight)),
+      trackingLink: trackingUrl || "",
+    };
+    const withLink = (body: string, channel: "sms" | "email"): string => {
+      if (!trackingUrl || body.includes(trackingUrl)) return body;
+      return channel === "sms" ? `${body} Track: ${trackingUrl}` : `${body}\n\nTrack your order: ${trackingUrl}`;
     };
     const providers = deps.notify.detectProviders();
     const attempts: Array<{ channel: "sms" | "email"; to: string | null; body: string; subject?: string }> = [];
     if (template.sms) {
-      attempts.push({ channel: "sms", to: order.customerPhone || null, body: renderTemplate(template.sms, vars) });
+      attempts.push({
+        channel: "sms",
+        to: order.customerPhone || null,
+        body: withLink(renderTemplate(template.sms, vars), "sms"),
+      });
     }
     if (template.emailBody) {
       attempts.push({
         channel: "email",
         to: order.customerEmail || null,
-        body: renderTemplate(template.emailBody, vars),
+        body: withLink(renderTemplate(template.emailBody, vars), "email"),
         subject: template.emailSubject ? renderTemplate(template.emailSubject, vars) : undefined,
       });
     }
@@ -586,9 +661,24 @@ export function registerWdfOrderRoutes(app: Express, deps: WdfDeps = defaultDeps
         createdBy: userId,
       });
 
-      await fireNotification(order, laundromat, "received");
+      // Mint the customer tracking token (hash for lookup, cipher for
+      // server-side link recovery). The plaintext token is returned in
+      // this response only — plus staff regenerate — never logged.
+      const trackingToken = generateTrackingToken();
+      await store.createTrackingToken({
+        transactionId: order.id,
+        laundromatId: order.laundromatId,
+        tokenHash: hashTrackingToken(trackingToken),
+        tokenCipher: encryptTrackingToken(trackingToken),
+      });
 
-      return res.status(201).json({ order: serializeOrder(order), price });
+      await fireNotification(order, laundromat, "received", trackingToken);
+
+      return res.status(201).json({
+        order: serializeOrder(order),
+        price,
+        tracking: { token: trackingToken, url: buildTrackingUrl(trackingToken) },
+      });
     } catch (error) {
       console.error("WDF intake error:", error);
       return res.status(500).json({ error: "Failed to create WDF order" });
@@ -616,7 +706,11 @@ export function registerWdfOrderRoutes(app: Express, deps: WdfDeps = defaultDeps
       // Only pipeline orders belong on this board (legacy register sales
       // share the table with non-pipeline statuses).
       const pipeline = orders.filter((o) => isWdfStatus(o.status));
-      return res.json({ orders: pipeline.map(serializeOrder), count: pipeline.length });
+      const now = new Date();
+      return res.json({
+        orders: pipeline.map((o) => ({ ...serializeOrder(o), aging: computeOrderAging(o, now) })),
+        count: pipeline.length,
+      });
     } catch (error) {
       console.error("WDF list error:", error);
       return res.status(500).json({ error: "Failed to list WDF orders" });
@@ -633,7 +727,16 @@ export function registerWdfOrderRoutes(app: Express, deps: WdfDeps = defaultDeps
         store.listOrderEvents(order.id),
         store.listNotifications(order.id),
       ]);
-      return res.json({ order: serializeOrder(order), items, timeline: events, notifications });
+      // Staff copy-link: the path (not the raw token in a URL we print
+      // anywhere else) — decrypted server-side from the token vault.
+      const trackingUrl = await trackingUrlFor(order);
+      return res.json({
+        order: serializeOrder(order),
+        items,
+        timeline: events,
+        notifications,
+        tracking: trackingUrl ? { url: trackingUrl } : null,
+      });
     } catch (error) {
       console.error("WDF detail error:", error);
       return res.status(500).json({ error: "Failed to load WDF order" });
@@ -702,10 +805,55 @@ export function registerWdfOrderRoutes(app: Express, deps: WdfDeps = defaultDeps
       }
 
       await fireNotification(saved as PosTransaction, laundromat, next);
+      void mirrorOrderStage({
+        storeId: order.laundromatId,
+        orderId: order.id,
+        transactionNumber: order.transactionNumber,
+        status: next,
+      }).catch(() => undefined);
       return res.json({ order: serializeOrder(saved as PosTransaction) });
     } catch (error) {
       console.error("WDF status error:", error);
       return res.status(500).json({ error: "Failed to update order status" });
+    }
+  });
+
+  // ---------------- Tracking token rotation ----------------
+
+  app.post("/api/wdf/orders/:id/tracking-token/regenerate", async (req: Request, res: Response) => {
+    try {
+      const loaded = await loadOwnedOrder(req, res, req.params.id);
+      if (!loaded) return;
+      const { userId, order } = loaded;
+      const token = generateTrackingToken();
+      const existing = await store.getTrackingToken(order.id);
+      const values = {
+        tokenHash: hashTrackingToken(token),
+        tokenCipher: encryptTrackingToken(token),
+        rotatedAt: new Date(),
+      };
+      if (existing) {
+        await store.updateTrackingToken(existing.id, values);
+      } else {
+        await store.createTrackingToken({
+          transactionId: order.id,
+          laundromatId: order.laundromatId,
+          ...values,
+        });
+      }
+      // The rotation is on the order's own timeline (the previous link
+      // stops resolving the moment the hash is replaced).
+      await store.createOrderEvent({
+        transactionId: order.id,
+        laundromatId: order.laundromatId,
+        status: order.status,
+        note: "Tracking link regenerated — previous link disabled",
+        createdBy: userId,
+      });
+      return res.json({ tracking: { token, url: buildTrackingUrl(token) } });
+    } catch (error) {
+      console.error("WDF tracking regenerate error:", error);
+      return res.status(500).json({ error: "Failed to regenerate tracking link" });
     }
   });
 

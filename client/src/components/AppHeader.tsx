@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { LogOut, ShoppingCart, LayoutDashboard, ArrowUpCircle, Wrench, WashingMachine, Users, Settings } from "lucide-react";
+import { LogOut, ShoppingCart, LayoutDashboard, ArrowUpCircle, Wrench, WashingMachine, Users, Settings, Gauge, BrainCircuit } from "lucide-react";
 import { apiRequest, getQueryFn, queryClient } from "@/lib/queryClient";
 import { logOut } from "@/lib/firebase";
 
@@ -12,7 +12,7 @@ import { logOut } from "@/lib/firebase";
  * landing page had no sign-in link, and there was no logout anywhere —
  * sessions lived a week on shared counter tablets with no way to end one.
  */
-export default function AppHeader({ surface }: { surface: "register" | "command-center" | "equipment" | "wdf" | "customers" | "settings" }) {
+export default function AppHeader({ surface }: { surface: "register" | "command-center" | "equipment" | "wdf" | "floor" | "pricing" | "customers" | "settings" }) {
   const [, navigate] = useLocation();
 
   const { data: meData } = useQuery<{ user: any } | null>({
@@ -69,6 +69,14 @@ export default function AppHeader({ surface }: { surface: "register" | "command-
           <Link href="/wdf" className={navLink(surface === "wdf")}>
             <WashingMachine className="h-4 w-4" />
             <span className="hidden sm:inline">WDF</span>
+          </Link>
+          <Link href="/wdf-floor" className={navLink(surface === "floor")}>
+            <Gauge className="h-4 w-4" />
+            <span className="hidden sm:inline">Floor</span>
+          </Link>
+          <Link href="/pricing-intelligence" className={navLink(surface === "pricing")}>
+            <BrainCircuit className="h-4 w-4" />
+            <span className="hidden sm:inline">Pricing</span>
           </Link>
           <Link href="/customers" className={navLink(surface === "customers")}>
             <Users className="h-4 w-4" />
