@@ -9,7 +9,7 @@
 
 import type { Express, Request, Response, NextFunction } from "express";
 import { db } from "./db";
-import { calculateWdfPrice, resolvePricingConfig, computeCartTotals, getRegisterServices } from "./pricing";
+import { calculateWdfPrice, resolvePricingConfig, computeCartTotals, getRegisterServices, computeOrderItemPrice, computeOrderTotals } from "./pricing";
 import { awardLoyaltyForTransaction } from "./loyalty";
 import { getOpenAI, AI_MODEL, AI_NOT_CONFIGURED_ERROR } from "./ai";
 import { tierLevel, canonicalTier, TIER_PRICES, type TierName } from "./tiers";
@@ -35,6 +35,11 @@ import {
   loyaltyLedger,
 } from "@shared/schema";
 import { z } from "zod";
+import { pricingConfigSchema } from "./settings-routes";
+import { diffPricingConfigs } from "./permissions";
+import { enforceDbPricingChange } from "./rbac-pricing";
+import { hashIp, clientIp } from "./pricing-audit";
+import { mirrorPricingConfig } from "./firebase-bridge";
 
 // ============================================================================
 // SUBSCRIPTION TIER LEVELS & GATING
@@ -483,11 +488,17 @@ export function registerPosRoutes(app: Express) {
   });
   
   // Add item to order (tenant-isolated)
+  // PRICING: server-side only (stage-audit fix, ZIP-AUDIT §7.5a). This
+  // handler used to trust client-sent pricePerPound/unitPrice and a
+  // hardcoded 8.25% tax rate. Prices now come from the store's pricing
+  // configuration via computeOrderItemPrice, and order totals are
+  // recomputed with the store's configured tax rate. Any price fields in
+  // the request body are ignored — they are not even destructured.
   app.post("/api/pos/orders/:id/items", async (req: AuthenticatedRequest, res: Response) => {
     try {
       const { id } = req.params;
-      const { itemType, description, quantity, weight, pricePerPound, unitPrice } = req.body;
-      
+      const { itemType, description, quantity, weight } = req.body ?? {};
+
       // TENANT ISOLATION: Verify user has access to this order
       const { hasAccess, order } = await verifyOrderAccess(req, id);
       if (!order) {
@@ -496,47 +507,64 @@ export function registerPosRoutes(app: Express) {
       if (!hasAccess) {
         return res.status(403).json({ error: "Access denied to this order" });
       }
-      
-      // Calculate subtotal
-      let subtotal = "0.00";
-      if (weight && pricePerPound) {
-        subtotal = (parseFloat(weight) * parseFloat(pricePerPound)).toFixed(2);
-      } else if (quantity && unitPrice) {
-        subtotal = (parseInt(quantity) * parseFloat(unitPrice)).toFixed(2);
+      if (!itemType || typeof itemType !== "string") {
+        return res.status(400).json({ error: "itemType is required" });
       }
-      
+      if (!description || typeof description !== "string") {
+        return res.status(400).json({ error: "description is required" });
+      }
+
+      const [laundromat] = await db
+        .select()
+        .from(laundromats)
+        .where(eq(laundromats.id, order.laundromatId));
+      const pricingConfig = resolvePricingConfig(laundromat ?? null);
+      const orderTier =
+        (order as any).wdfDetails?.serviceTier ?? (order as any).serviceTier ?? "standard";
+
+      let priced;
+      try {
+        priced = computeOrderItemPrice(
+          { itemType, weight, quantity, serviceTier: orderTier },
+          pricingConfig
+        );
+      } catch (priceError: any) {
+        return res.status(400).json({ error: priceError?.message || "Cannot price this item" });
+      }
+
       const [item] = await db
         .insert(posItems)
         .values({
           transactionId: id,
           itemType,
           description,
-          quantity: quantity || 1,
-          weight,
-          pricePerPound,
-          unitPrice,
-          subtotal,
+          quantity: priced.quantity,
+          weight: priced.weight,
+          pricePerPound: priced.pricePerPound,
+          unitPrice: priced.unitPrice,
+          subtotal: priced.subtotal,
           status: "pending",
         } as any)
         .returning();
-      
-      // Update order totals
+
+      // Update order totals — tax from the store's configured rate.
       const items = await db.select().from(posItems).where(eq(posItems.transactionId, id));
-      const newSubtotal = items.reduce((sum, item) => sum + parseFloat(item.subtotal || "0"), 0);
-      const tax = newSubtotal * 0.0825; // 8.25% tax
-      const total = newSubtotal + tax;
-      
+      const totals = computeOrderTotals(
+        items.map((i) => i.subtotal || "0"),
+        pricingConfig
+      );
+
       await db
         .update(posTransactions)
         .set({
-          subtotal: newSubtotal.toFixed(2),
-          tax: tax.toFixed(2),
-          total: total.toFixed(2),
+          subtotal: totals.subtotal,
+          tax: totals.tax,
+          total: totals.total,
           updatedAt: new Date(),
         })
         .where(eq(posTransactions.id, id));
-      
-      res.status(201).json({ item });
+
+      res.status(201).json({ item, totals, pricedVia: priced.pricedVia });
     } catch (error) {
       console.error("Error adding item:", error);
       res.status(500).json({ error: "Failed to add item" });
@@ -622,31 +650,84 @@ export function registerPosRoutes(app: Express) {
     }
   });
   
-  // Update pricing configuration for a laundromat (tenant-isolated)
+  // Update pricing configuration for a laundromat (tenant-isolated).
+  // Wave 4: this is a pricing mutation — the payload is validated against
+  // the pricing schema, diffed, and passed through the default-deny RBAC
+  // guard (owner/admin or a delta-capped grant); every attempt is audit
+  // logged. Previously the raw body was persisted unvalidated.
   app.post("/api/pos/pricing", async (req: AuthenticatedRequest, res: Response) => {
     try {
-      const { laundromatId, pricingConfig } = req.body;
-      
+      const { laundromatId, pricingConfig, reason } = req.body;
+
       if (!laundromatId) {
         return res.status(400).json({ error: "Laundromat ID is required" });
       }
-      
+
       // TENANT ISOLATION: Verify user has access to the laundromat
       const hasAccess = await verifyLaundromatAccess(req, laundromatId);
       if (!hasAccess) {
         return res.status(403).json({ error: "Access denied to this laundromat" });
       }
-      
+
+      const userId = await getUserId(req);
+      if (!userId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const [laundromat] = await db
+        .select()
+        .from(laundromats)
+        .where(eq(laundromats.id, laundromatId as string));
+      if (!laundromat) {
+        return res.status(404).json({ error: "Laundromat not found" });
+      }
+
+      const merged = { ...resolvePricingConfig(laundromat), ...(pricingConfig || {}) };
+      const validated = pricingConfigSchema.safeParse(merged);
+      if (!validated.success) {
+        return res.status(400).json({
+          error: "Invalid pricing configuration",
+          details: validated.error.flatten(),
+        });
+      }
+
+      const withCatalog = (cfg: any) => ({ ...cfg, registerServices: getRegisterServices(cfg) });
+      const changes = diffPricingConfigs(
+        withCatalog(resolvePricingConfig(laundromat)),
+        withCatalog(validated.data)
+      );
+      if (changes.length > 0) {
+        const decision = await enforceDbPricingChange({
+          userId,
+          storeId: laundromatId as string,
+          changes,
+          reason: typeof reason === "string" ? reason : null,
+          source: "pos_pricing",
+          ipHash: hashIp(clientIp(req)),
+        });
+        if (!decision.allowed) {
+          return res.status(decision.status).json({
+            error: decision.error,
+            code: decision.status === 403 ? "PRICING_FORBIDDEN" : "CHANGE_NOTE_REQUIRED",
+            canRequestOverride: decision.status === 403,
+          });
+        }
+      }
+
       const [updated] = await db
         .update(laundromats)
-        .set({ wdfPricingConfig: pricingConfig })
+        .set({ wdfPricingConfig: validated.data })
         .where(eq(laundromats.id, laundromatId))
         .returning();
-      
+
       if (!updated) {
         return res.status(404).json({ error: "Laundromat not found" });
       }
-      
+
+      if (changes.length > 0) {
+        void mirrorPricingConfig(updated, userId).catch(() => undefined);
+      }
+
       res.json({ success: true, pricingConfig: updated.wdfPricingConfig });
     } catch (error) {
       console.error("Error updating pricing config:", error);
@@ -2219,84 +2300,95 @@ export function registerPosRoutes(app: Express) {
   // CALCULATORS
   // ========================================
 
-  // Pricing rates configuration
-  const PRICING_CONFIG = {
-    baseRates: {
-      wash_dry_fold: 1.75,
-      dry_cleaning: 8.99,
-      alterations: 15.00,
-      pickup_delivery: 2.25,
-      self_service: 1.25,
-    },
-    extras: {
-      folding: 0.25,
-      starch: 0.50,
-      fabric_softener: 0.35,
-      bleach: 0.30,
-      hang_dry: 0.75,
-      express: 1.00,
-    },
-    rushMultiplier: 1.5,
-    minimumCharge: 15.00,
-    taxRate: 0.0825,
+  // 6. POST /api/pos/calculators/pricing - Calculate pricing
+  // PRICING: engine-only (stage-audit fix, ZIP-AUDIT §7.5a). This used to
+  // price from a hardcoded PRICING_CONFIG (base rates + 8.25% tax for
+  // every store). It now runs the server pricing engine against the
+  // caller's own store configuration — same math as the money path. A
+  // caller with no store yet gets the engine's default configuration,
+  // labeled as such. Service types the engine does not price
+  // (dry_cleaning, pickup_delivery, …) are rejected honestly instead of
+  // being priced from invented constants.
+  const CALCULATOR_EXTRA_ID_MAP: Record<string, string> = {
+    fabric_softener: "fabric-softener",
+    special_care: "special-care",
+    hang_dry: "hang-dry",
+    starch: "starch",
   };
 
-  // 6. POST /api/pos/calculators/pricing - Calculate pricing
   app.post("/api/pos/calculators/pricing", async (req: Request, res: Response) => {
     try {
-      const { weight, serviceType, rushOrder, extras = [] } = req.body;
+      const { weight, serviceType, rushOrder, extras = [] } = req.body ?? {};
 
-      if (!weight || weight <= 0) {
+      const weightNum = Number(weight);
+      if (!Number.isFinite(weightNum) || weightNum <= 0) {
         return res.status(400).json({ error: "Weight must be a positive number" });
       }
-
-      const baseRate = PRICING_CONFIG.baseRates[serviceType as keyof typeof PRICING_CONFIG.baseRates] || PRICING_CONFIG.baseRates.wash_dry_fold;
-      
-      let basePrice = weight * baseRate;
-
-      let extrasTotal = 0;
-      const extrasBreakdown: { name: string; price: number }[] = [];
-      (extras as string[]).forEach((extra) => {
-        const extraPrice = PRICING_CONFIG.extras[extra as keyof typeof PRICING_CONFIG.extras];
-        if (extraPrice) {
-          const extraCost = weight * extraPrice;
-          extrasTotal += extraCost;
-          extrasBreakdown.push({
-            name: extra.replace(/_/g, " ").replace(/\b\w/g, (l) => l.toUpperCase()),
-            price: Math.round(extraCost * 100) / 100,
-          });
-        }
-      });
-
-      let subtotal = basePrice + extrasTotal;
-
-      let rushFee = 0;
-      if (rushOrder) {
-        rushFee = subtotal * (PRICING_CONFIG.rushMultiplier - 1);
-        subtotal += rushFee;
+      const requestedType = typeof serviceType === "string" && serviceType ? serviceType : "wash_dry_fold";
+      if (requestedType !== "wash_dry_fold") {
+        return res.status(400).json({
+          error:
+            `The pricing calculator prices wash-and-fold from your store's pricing configuration. ` +
+            `"${requestedType}" has no rate in the pricing engine, so it cannot be quoted here — ` +
+            `add it to the store's service catalog to price it at the register.`,
+        });
       }
 
-      subtotal = Math.max(subtotal, PRICING_CONFIG.minimumCharge);
+      // The caller's own store config when they have one (the route family
+      // is behind the auth guard, so a user id is present).
+      let laundromat: any = null;
+      const userId = await getUserId(req as AuthenticatedRequest);
+      if (userId) {
+        const ids = await getUserLaundromats(userId);
+        if (ids.length > 0) {
+          const [row] = await db.select().from(laundromats).where(eq(laundromats.id, ids[0]));
+          laundromat = row ?? null;
+        }
+      }
+      const pricingConfig = resolvePricingConfig(laundromat);
+      const pricingBasis = laundromat ? "store_config" : "default_config";
 
-      const tax = subtotal * PRICING_CONFIG.taxRate;
-      const total = subtotal + tax;
+      const addOnIds = (Array.isArray(extras) ? extras : []).map(
+        (e: string) => CALCULATOR_EXTRA_ID_MAP[e] ?? e
+      );
+      const priced = calculateWdfPrice({
+        weight: weightNum,
+        serviceTier: rushOrder ? "express" : "standard",
+        includeDelivery: false,
+        addOns: addOnIds,
+        pricingConfig,
+      });
+
+      // Per-extra display lines, priced from the same config add-ons.
+      const extrasBreakdown = addOnIds
+        .map((id: string) => {
+          const addOn = (pricingConfig.addOns ?? []).find((a: any) => a.id === id);
+          if (!addOn) return null;
+          const price =
+            addOn.priceType === "per_pound" ? addOn.price * priced.effectiveWeight : addOn.price;
+          return { name: addOn.name, price: Math.round(price * 100) / 100 };
+        })
+        .filter(Boolean);
 
       res.json({
         breakdown: {
-          basePrice: Math.round(basePrice * 100) / 100,
-          baseRate,
-          weight,
-          serviceType,
+          basePrice: priced.basePrice,
+          baseRate: priced.pricePerPound,
+          weight: priced.weight,
+          serviceType: requestedType,
           extras: extrasBreakdown,
-          extrasTotal: Math.round(extrasTotal * 100) / 100,
-          rushFee: rushOrder ? Math.round(rushFee * 100) / 100 : 0,
-          subtotal: Math.round(subtotal * 100) / 100,
-          tax: Math.round(tax * 100) / 100,
-          taxRate: PRICING_CONFIG.taxRate * 100,
-          total: Math.round(total * 100) / 100,
+          extrasTotal: priced.addOnsTotal,
+          rushFee: priced.rushFee,
+          subtotal: priced.subtotal,
+          discount: priced.discount,
+          tax: priced.taxAmount,
+          taxRate: priced.taxRate,
+          total: priced.total,
         },
-        minimumApplied: basePrice + extrasTotal < PRICING_CONFIG.minimumCharge,
-        minimumCharge: PRICING_CONFIG.minimumCharge,
+        minimumApplied: priced.breakdown.minimumApplied,
+        minimumCharge: parseFloat(pricingConfig.minimumCharge) || 15,
+        pricingBasis,
+        storeName: laundromat?.name ?? null,
       });
     } catch (error) {
       console.error("Error calculating pricing:", error);

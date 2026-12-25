@@ -13,6 +13,10 @@ import { registerEquipmentRoutes } from "./equipment-routes";
 import { registerCrmRoutes } from "./crm-routes";
 import { registerWdfOrderRoutes } from "./wdf-orders-routes";
 import { registerSettingsRoutes } from "./settings-routes";
+import { registerTeamRoutes } from "./team-routes";
+import { registerTrackingRoutes } from "./tracking-routes";
+import { registerFloorOpsRoutes } from "./floor-ops-routes";
+import { registerPricingIntelRoutes } from "./pricing-intel-routes";
 
 const app = express();
 
@@ -34,6 +38,10 @@ registerEquipmentRoutes(app);
 registerCrmRoutes(app);
 registerWdfOrderRoutes(app);
 registerSettingsRoutes(app);
+registerTeamRoutes(app);
+registerTrackingRoutes(app);
+registerFloorOpsRoutes(app);
+registerPricingIntelRoutes(app);
 
 app.get("/api/health", (_req, res) => {
   res.json({ ok: true, service: "washbizpro" });

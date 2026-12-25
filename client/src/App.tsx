@@ -17,6 +17,9 @@ import Equipment from "@/pages/equipment";
 import Wdf from "@/pages/wdf";
 import Customers from "@/pages/customers";
 import StoreSettings from "@/pages/settings";
+import TrackOrderPage from "@/pages/track-order";
+import WdfFloorPage from "@/pages/wdf-floor";
+import PricingIntelligencePage from "@/pages/pricing-intelligence";
 
 export default function App() {
   return (
@@ -61,6 +64,18 @@ export default function App() {
                 <Wdf />
               </RequireAuth>
             </Route>
+            <Route path="/wdf-floor">
+              <RequireAuth>
+                <WdfFloorPage />
+              </RequireAuth>
+            </Route>
+            <Route path="/pricing-intelligence">
+              <RequireAuth>
+                <PricingIntelligencePage />
+              </RequireAuth>
+            </Route>
+            {/* Public customer tracking — token-gated, no login */}
+            <Route path="/track/:token" component={TrackOrderPage} />
             <Route path="/customers">
               <RequireAuth>
                 <Customers />

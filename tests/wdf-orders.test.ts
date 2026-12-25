@@ -25,6 +25,7 @@ let events: any[] = [];
 let notifications: any[] = [];
 let weighEvents: any[] = [];
 let estimates: any[] = [];
+let trackingTokens: any[] = [];
 let seq = 0;
 
 function makeStore(id: string, userId: string, extra: any = {}) {
@@ -149,6 +150,20 @@ const fakeStore: WdfStore = {
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
       .map((e) => ({ estimated: Number(e.rawEstimate), actual: Number(e.actualWeight) }));
   },
+  async createTrackingToken(values: any) {
+    const row = { id: `track-${++seq}`, rotatedAt: null, createdAt: new Date(), ...values };
+    trackingTokens.push(row);
+    return row;
+  },
+  async getTrackingToken(transactionId: string) {
+    return trackingTokens.find((t) => t.transactionId === transactionId) || null;
+  },
+  async updateTrackingToken(id: string, patch: any) {
+    const row = trackingTokens.find((t) => t.id === id);
+    if (!row) return null;
+    Object.assign(row, patch);
+    return row;
+  },
 };
 
 let geminiKey: string | null = null;
@@ -201,6 +216,7 @@ beforeEach(() => {
   notifications = [];
   weighEvents = [];
   estimates = [];
+  trackingTokens = [];
   transportCalls.length = 0;
   geminiKey = null;
   seq = 0;

@@ -290,3 +290,135 @@ export function computeCartTotals(items: CartItemInput[], pricingConfig: any): C
   const totalWeight = lines.reduce((sum, l) => sum + (l.weight || 0), 0);
   return { lines, subtotal, tax, taxRatePercent, total, totalWeight };
 }
+
+// ============================================================================
+// Legacy order-item lines (POST /api/pos/orders/:id/items)
+// ============================================================================
+
+/**
+ * Price ONE order line entirely from the store's pricing configuration.
+ *
+ * This is the fix for the stage-audit finding (ZIP-AUDIT §7.5a): the items
+ * endpoint used to trust a client-sent `pricePerPound`/`unitPrice` and a
+ * hardcoded 8.25% tax rate. The input type deliberately has NO price
+ * fields — anything the client sends under those names is ignored by the
+ * caller and cannot reach this function.
+ *
+ * Pricing rules, in order:
+ *  1. `itemType` matches a register-catalog service → catalog price
+ *     (per-lb services need a weight; flat services take a quantity).
+ *  2. Otherwise, a weight → a wash-and-fold per-lb line at the store's
+ *     tier-effective rate (standard $/lb × the order tier's multiplier,
+ *     the same rate math calculateWdfPrice uses — without order-level
+ *     minimums, which belong to whole orders, not lines).
+ *  3. Otherwise → throw; the caller rejects with 400. There is no
+ *     client-priced fallback.
+ */
+export interface OrderItemPriceInput {
+  itemType?: string | null;
+  weight?: number | string | null;
+  quantity?: number | string | null;
+  /** The parent order's service tier ("standard" | "express" | "sameDay" | "same_day" | "premium"). */
+  serviceTier?: string | null;
+}
+
+export interface OrderItemPrice {
+  quantity: number;
+  weight: string | null;
+  pricePerPound: string | null;
+  unitPrice: string | null;
+  subtotal: string;
+  pricedVia: "register_catalog" | "wdf_tier_rate";
+}
+
+const money2 = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
+
+export function tierMultiplierFor(pricingConfig: any, serviceTier?: string | null): number {
+  const tiers = pricingConfig?.serviceTiers ?? {};
+  switch (serviceTier) {
+    case "express":
+      return parseFloat(tiers.express?.priceMultiplier) || 1.25;
+    case "sameDay":
+    case "same_day":
+      return parseFloat(tiers.sameDay?.priceMultiplier) || 1.75;
+    case "premium":
+      return parseFloat(tiers.premium?.priceMultiplier) || 1.5;
+    default:
+      return parseFloat(tiers.standard?.priceMultiplier) || 1.0;
+  }
+}
+
+export function computeOrderItemPrice(
+  input: OrderItemPriceInput,
+  pricingConfig: any
+): OrderItemPrice {
+  const itemType = typeof input.itemType === "string" ? input.itemType : "";
+  const weightNum = input.weight != null && input.weight !== "" ? Number(input.weight) : NaN;
+  const hasWeight = Number.isFinite(weightNum) && weightNum > 0;
+  const qtyRaw = input.quantity != null && input.quantity !== "" ? Number(input.quantity) : 1;
+  const quantity = Number.isFinite(qtyRaw) ? Math.max(1, Math.floor(qtyRaw)) : 1;
+
+  const catalog = getRegisterServices(pricingConfig);
+  const service = itemType ? catalog.find((s) => s.id === itemType) : undefined;
+  if (service) {
+    if (service.unit === "lb") {
+      if (!hasWeight) throw new Error(`Weight is required for ${service.name}`);
+      const rate = Number(service.pricePerLb);
+      return {
+        quantity: 1,
+        weight: weightNum.toFixed(2),
+        pricePerPound: money2(rate),
+        unitPrice: null,
+        subtotal: money2(weightNum * rate),
+        pricedVia: "register_catalog",
+      };
+    }
+    const price = Number(service.price);
+    return {
+      quantity,
+      weight: null,
+      pricePerPound: null,
+      unitPrice: money2(price),
+      subtotal: money2(quantity * price),
+      pricedVia: "register_catalog",
+    };
+  }
+
+  if (hasWeight) {
+    const standardRate = parseFloat(pricingConfig?.standardPricePerPound) || 1.5;
+    const effectiveRate = standardRate * tierMultiplierFor(pricingConfig, input.serviceTier);
+    return {
+      quantity: 1,
+      weight: weightNum.toFixed(2),
+      pricePerPound: money2(effectiveRate),
+      unitPrice: null,
+      subtotal: money2(weightNum * effectiveRate),
+      pricedVia: "wdf_tier_rate",
+    };
+  }
+
+  throw new Error(
+    "Cannot price this item from the store's pricing configuration: send a weight for per-pound services or an itemType from the store's service catalog. Prices are never taken from the request."
+  );
+}
+
+/**
+ * Recompute an order's totals from its line subtotals using the store's
+ * configured tax rate (a percent, e.g. 8.25 means 8.25%). Replaces the
+ * hardcoded 8.25% the items endpoint used to apply to every store.
+ */
+export function computeOrderTotals(
+  lineSubtotals: Array<number | string>,
+  pricingConfig: any
+): { subtotal: string; tax: string; total: string; taxRatePercent: number } {
+  const subtotalNum = lineSubtotals.reduce<number>((sum, v) => sum + (parseFloat(String(v)) || 0), 0);
+  const parsed = parseFloat(pricingConfig?.taxRate);
+  const taxRatePercent = Number.isFinite(parsed) ? parsed : DEFAULT_PRICING_CONFIG.taxRate;
+  const taxNum = subtotalNum * (taxRatePercent / 100);
+  return {
+    subtotal: money2(subtotalNum),
+    tax: money2(taxNum),
+    total: money2(subtotalNum + taxNum),
+    taxRatePercent,
+  };
+}

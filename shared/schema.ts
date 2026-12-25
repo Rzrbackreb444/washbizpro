@@ -1087,6 +1087,193 @@ export const weightEstimates = pgTable("weight_estimates", {
   createdAtIdx: index("weight_estimates_created_at_idx").on(table.createdAt),
 }));
 
+// ============================================================================
+// Wave 4 — store staff. Until Wave 4 the app was owner-only: a store was
+// reachable solely by laundromats.userId. Staff rows give a store a team —
+// role is one of "admin" | "manager" | "attendant" (the owner role is
+// implicit in laundromats.userId and never stored as a row). Pricing rights
+// do NOT come from this table alone: owner/admin roles may edit pricing;
+// anyone else needs an active row in wdf_pricing_permission_grants.
+// ============================================================================
+export const storeStaff = pgTable("store_staff", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  laundromatId: varchar("laundromat_id").references(() => laundromats.id).notNull(),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+
+  role: text("role").notNull(), // "admin" | "manager" | "attendant"
+  status: text("status").notNull().default("active"), // "active" | "removed"
+  invitedBy: varchar("invited_by").references(() => users.id),
+
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  laundromatIdx: index("store_staff_laundromat_idx").on(table.laundromatId),
+  userIdx: index("store_staff_user_idx").on(table.userId),
+  memberUnique: uniqueIndex("store_staff_member_unique").on(table.laundromatId, table.userId),
+}));
+
+// ============================================================================
+// Wave 4 — pricing permission grants (Nick's RBAC spec). A grant lets a
+// non-admin change pricing, but only within maxDeltaPct of the current
+// values. A grant is usable only while active: not revoked, not expired.
+// Enforcement is server-side (server/rbac-pricing.ts); the UI lock is a
+// courtesy, never the guard.
+// ============================================================================
+export const wdfPricingPermissionGrants = pgTable("wdf_pricing_permission_grants", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(), // grantee
+  laundromatId: varchar("laundromat_id").references(() => laundromats.id).notNull(),
+  grantedBy: varchar("granted_by").references(() => users.id).notNull(),
+
+  maxDeltaPct: decimal("max_delta_pct", { precision: 6, scale: 2 }).notNull(), // e.g. 10.00 = ±10%
+  reason: text("reason"),
+
+  expiresAt: timestamp("expires_at"), // null = no expiry
+  revokedAt: timestamp("revoked_at"),
+  revokedBy: varchar("revoked_by").references(() => users.id),
+
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  laundromatIdx: index("wdf_pricing_grants_laundromat_idx").on(table.laundromatId),
+  userIdx: index("wdf_pricing_grants_user_idx").on(table.userId),
+}));
+
+// ============================================================================
+// Wave 4 — IMMUTABLE pricing audit log. One row per pricing ATTEMPT —
+// allowed and denied — plus permission grant/revoke events and override
+// decisions. Append-only by construction: no route updates or deletes
+// rows in this table, ever. oldRate/newRate carry the numeric rate for
+// single-rate fields; oldValue/newValue carry the JSON before/after for
+// compound fields (tiers, promo rules, permission flags).
+// ============================================================================
+export const wdfPricingAuditLog = pgTable("wdf_pricing_audit_log", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  laundromatId: varchar("laundromat_id").references(() => laundromats.id).notNull(),
+  actorId: varchar("actor_id").references(() => users.id).notNull(),
+
+  field: text("field").notNull(), // "standardPricePerPound" | "serviceTiers.sameDay.priceMultiplier" | "promoRules" | "permission:pricing:edit" | ...
+  oldRate: decimal("old_rate", { precision: 12, scale: 4 }),
+  newRate: decimal("new_rate", { precision: 12, scale: 4 }),
+  oldValue: jsonb("old_value"),
+  newValue: jsonb("new_value"),
+  deltaPct: decimal("delta_pct", { precision: 8, scale: 2 }), // signed % change for rate fields
+
+  outcome: text("outcome").notNull(), // "allowed" | "denied"
+  denialReason: text("denial_reason"),
+  reason: text("reason"), // change note supplied by the actor (required for changes > 10%)
+  source: text("source").notNull(), // "settings" | "recommendation" | "admin_override" | "legacy_pricing_ui" | "pos_pricing" | "team"
+  ipHash: text("ip_hash"), // sha256 of the caller IP — never the raw IP
+
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  laundromatIdx: index("wdf_pricing_audit_laundromat_idx").on(table.laundromatId),
+  actorIdx: index("wdf_pricing_audit_actor_idx").on(table.actorId),
+  createdAtIdx: index("wdf_pricing_audit_created_idx").on(table.createdAt),
+}));
+
+// ============================================================================
+// Wave 4 — admin override requests. When a pricing save is denied, staff
+// can file one of these with the exact change they wanted; an owner/admin
+// approving it applies the change through the same validated pricing path
+// (audit source "admin_override") — approval never bypasses validation.
+// ============================================================================
+export const pricingOverrideRequests = pgTable("pricing_override_requests", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  laundromatId: varchar("laundromat_id").references(() => laundromats.id).notNull(),
+  requestedBy: varchar("requested_by").references(() => users.id).notNull(),
+
+  changes: jsonb("changes").notNull(), // partial pricing config the requester tried to save
+  reason: text("reason"),
+  status: text("status").notNull().default("pending"), // "pending" | "approved" | "denied"
+  decidedBy: varchar("decided_by").references(() => users.id),
+  decisionNote: text("decision_note"),
+  decidedAt: timestamp("decided_at"),
+
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  laundromatIdx: index("pricing_override_requests_laundromat_idx").on(table.laundromatId),
+  statusIdx: index("pricing_override_requests_status_idx").on(table.status),
+}));
+
+// ============================================================================
+// Wave 4 — customer order tracking tokens. The bearer token itself is
+// never stored in plaintext: tokenHash (sha256) is the public-route
+// lookup key, tokenCipher is the AES-256-GCM-encrypted token so the
+// server can rebuild the link for notifications and the staff copy-link
+// action. Rotating writes a fresh token; the old hash is replaced, so
+// the old link dies immediately.
+// ============================================================================
+export const orderTrackingTokens = pgTable("order_tracking_tokens", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  transactionId: varchar("transaction_id").references(() => posTransactions.id).notNull(),
+  laundromatId: varchar("laundromat_id").references(() => laundromats.id).notNull(),
+
+  tokenHash: text("token_hash").notNull(),
+  tokenCipher: text("token_cipher").notNull(),
+
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  rotatedAt: timestamp("rotated_at"),
+}, (table) => ({
+  transactionUnique: uniqueIndex("order_tracking_tokens_txn_unique").on(table.transactionId),
+  hashUnique: uniqueIndex("order_tracking_tokens_hash_unique").on(table.tokenHash),
+  laundromatIdx: index("order_tracking_tokens_laundromat_idx").on(table.laundromatId),
+}));
+
+// ============================================================================
+// Wave 4 — pricing intelligence response cache. One row per (store,
+// source); payload is the connector's normalized result and fetchedAt is
+// shown to the user as the data's freshness stamp. 24h TTL enforced in
+// server/pricing-intel.ts — stale rows are served only when a refetch
+// fails, and always labeled with their real fetchedAt.
+// ============================================================================
+export const pricingIntelligenceCache = pgTable("pricing_intelligence_cache", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  laundromatId: varchar("laundromat_id").references(() => laundromats.id).notNull(),
+  source: text("source").notNull(), // "census" | "eia" | "besttime" | "foursquare"
+
+  payload: jsonb("payload").notNull(),
+  fetchedAt: timestamp("fetched_at").notNull(),
+
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  storeSourceUnique: uniqueIndex("pricing_intel_cache_store_source_unique").on(table.laundromatId, table.source),
+}));
+
+// ============================================================================
+// Wave 4 — owner-entered competitor prices. Manual market intel, always
+// labeled "owner-entered" with its entry date wherever it is used — it is
+// never blended into live API data without that label.
+// ============================================================================
+export const competitorPrices = pgTable("competitor_prices", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  laundromatId: varchar("laundromat_id").references(() => laundromats.id).notNull(),
+
+  competitorName: text("competitor_name").notNull(),
+  pricePerPound: decimal("price_per_pound", { precision: 10, scale: 2 }).notNull(),
+  source: text("source").notNull().default("owner_entered"),
+  enteredBy: varchar("entered_by").references(() => users.id),
+
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  laundromatIdx: index("competitor_prices_laundromat_idx").on(table.laundromatId),
+}));
+
+export const insertStoreStaffSchema = createInsertSchema(storeStaff).omit({ id: true });
+export const insertWdfPricingPermissionGrantSchema = createInsertSchema(wdfPricingPermissionGrants).omit({ id: true });
+export const insertWdfPricingAuditLogSchema = createInsertSchema(wdfPricingAuditLog).omit({ id: true });
+export const insertPricingOverrideRequestSchema = createInsertSchema(pricingOverrideRequests).omit({ id: true });
+export const insertOrderTrackingTokenSchema = createInsertSchema(orderTrackingTokens).omit({ id: true });
+export const insertPricingIntelligenceCacheSchema = createInsertSchema(pricingIntelligenceCache).omit({ id: true });
+export const insertCompetitorPriceSchema = createInsertSchema(competitorPrices).omit({ id: true });
+
+export type StoreStaff = typeof storeStaff.$inferSelect;
+export type WdfPricingPermissionGrant = typeof wdfPricingPermissionGrants.$inferSelect;
+export type WdfPricingAuditLogEntry = typeof wdfPricingAuditLog.$inferSelect;
+export type PricingOverrideRequest = typeof pricingOverrideRequests.$inferSelect;
+export type OrderTrackingToken = typeof orderTrackingTokens.$inferSelect;
+export type CompetitorPrice = typeof competitorPrices.$inferSelect;
+
 export const insertLaundromatSchema = createInsertSchema(laundromats).omit({
   id: true,
 });

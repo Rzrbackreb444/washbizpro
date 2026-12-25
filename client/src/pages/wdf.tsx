@@ -57,6 +57,11 @@ interface WdfOrder {
   promisedTime: string | null;
   photoUrls: string[];
   createdAt: string;
+  aging?: {
+    ageHours: number;
+    overdue: boolean;
+    overdueByHours: number | null;
+  } | null;
 }
 
 const money = (n: number) => `$${Number(n || 0).toFixed(2)}`;
@@ -162,6 +167,23 @@ export default function WdfPage() {
       invalidate();
     },
     onError: (e: any) => toast({ title: "Intake failed", description: e.message, variant: "destructive" }),
+  });
+
+  const regenerateTracking = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", `/api/wdf/orders/${selectedId}/tracking-token/regenerate`);
+      return res.json();
+    },
+    onSuccess: (data) => {
+      toast({ title: "New tracking link", description: "The old link no longer works. Send the customer the new one." });
+      queryClient.invalidateQueries({ queryKey: ["/api/wdf/orders", selectedId] });
+      if (data?.url) {
+        queryClient.setQueryData(["/api/wdf/orders", selectedId], (old: any) =>
+          old ? { ...old, tracking: { url: data.url } } : old,
+        );
+      }
+    },
+    onError: (e: any) => toast({ title: "Could not regenerate link", description: e.message, variant: "destructive" }),
   });
 
   const statusMutation = useMutation({
@@ -379,6 +401,25 @@ export default function WdfPage() {
                         <div className="text-slate-500">
                           {o.totalWeight != null ? `${o.totalWeight} lb · ` : "unweighed · "}{money(o.total)}
                         </div>
+                        {o.aging && (
+                          <div className="mt-1">
+                            <span
+                              className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-medium tabular-nums ${
+                                o.aging.overdue
+                                  ? "bg-red-100 text-red-700"
+                                  : "bg-slate-100 text-slate-600"
+                              }`}
+                              data-testid={`wdf-aging-${o.id}`}
+                            >
+                              {o.aging.ageHours < 1
+                                ? `${Math.max(1, Math.round(o.aging.ageHours * 60))}m old`
+                                : `${o.aging.ageHours.toFixed(1)}h old`}
+                              {o.aging.overdue
+                                ? ` · overdue${o.aging.overdueByHours != null ? ` by ${o.aging.overdueByHours.toFixed(1)}h` : ""}`
+                                : ""}
+                            </span>
+                          </div>
+                        )}
                       </button>
                     ))}
                   </div>
@@ -408,6 +449,39 @@ export default function WdfPage() {
                     <strong className="text-[#1d3f63]">Total {money(detail.order.total)}</strong>
                     {detail.order.totalWeight != null ? ` · ${detail.order.totalWeight} lb` : " · not weighed yet"}
                   </div>
+
+                  {detail.tracking?.url && (
+                    <div className="flex flex-wrap items-center gap-2 rounded-lg bg-[#0b0b0d] px-3 py-2 text-xs text-white">
+                      <span className="text-white/70">Customer tracking link</span>
+                      <span className="font-mono break-all" data-testid="wdf-tracking-url">{detail.tracking.url}</span>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="h-6 px-2 text-[11px]"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(detail.tracking.url);
+                            toast({ title: "Tracking link copied" });
+                          } catch {
+                            toast({ title: "Copy failed", description: "Select the link and copy it manually.", variant: "destructive" });
+                          }
+                        }}
+                        data-testid="button-wdf-tracking-copy"
+                      >
+                        Copy
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 px-2 text-[11px] text-white hover:bg-white/10 hover:text-white"
+                        disabled={regenerateTracking.isPending}
+                        onClick={() => regenerateTracking.mutate()}
+                        data-testid="button-wdf-tracking-regenerate"
+                      >
+                        New link (old one stops working)
+                      </Button>
+                    </div>
+                  )}
 
                   <div className="flex flex-wrap gap-2">
                     {(NEXT_ACTIONS[detail.order.status] ?? []).map((a) => (
