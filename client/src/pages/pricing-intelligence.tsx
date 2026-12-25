@@ -37,10 +37,10 @@ const SOURCE_META: Array<{ id: string; name: string; blurb: string }> = [
 ];
 
 function StatusChip({ status }: { status: string }) {
-  if (status === "live") return <Badge className="bg-accent text-accent-foreground">Live</Badge>;
+  if (status === "live") return <Badge className="bg-[#17b3a6] text-white">Live</Badge>;
   if (status === "cached") return <Badge variant="secondary">Cached</Badge>;
   return (
-    <Badge variant="outline" className="border-amber-400 text-amber-300">
+    <Badge variant="outline" className="border-amber-400 text-amber-700">
       Benchmark
     </Badge>
   );
@@ -162,21 +162,21 @@ function RecommendationCard({ rec, intel, storeId }: { rec: any; intel: any; sto
   return (
     <Card data-testid={`recommendation-${rec.id}`}>
       <CardHeader>
-        <CardTitle className="text-foreground flex flex-wrap items-center gap-2 text-lg">
-          <Sparkles className="h-5 w-5 text-accent" /> {rec.title}
-          <Badge variant={rec.confidence === "high" ? "default" : "secondary"} className={rec.confidence === "high" ? "bg-accent" : ""}>
+        <CardTitle className="text-[#1d3f63] flex flex-wrap items-center gap-2 text-lg">
+          <Sparkles className="h-5 w-5 text-[#17b3a6]" /> {rec.title}
+          <Badge variant={rec.confidence === "high" ? "default" : "secondary"} className={rec.confidence === "high" ? "bg-[#17b3a6]" : ""}>
             {rec.confidence} confidence
           </Badge>
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <p className="text-sm text-muted-foreground leading-relaxed">{rec.plainEnglish}</p>
+        <p className="text-sm text-slate-700 leading-relaxed">{rec.plainEnglish}</p>
 
         <div className="space-y-1">
           {(rec.changes ?? []).map((c: any) => (
-            <div key={c.field} className="flex items-center justify-between text-sm rounded-lg bg-background px-3 py-2">
-              <span className="text-muted-foreground">{c.label}</span>
-              <span className="font-semibold tabular-nums text-foreground">
+            <div key={c.field} className="flex items-center justify-between text-sm rounded-lg bg-slate-50 px-3 py-2">
+              <span className="text-slate-600">{c.label}</span>
+              <span className="font-semibold tabular-nums text-[#1d3f63]">
                 {c.oldValue == null ? "—" : typeof c.oldValue === "number" ? `$${Number(c.oldValue).toFixed(2)}` : c.oldValue}
                 {" → "}
                 {typeof c.newValue === "number" ? `$${Number(c.newValue).toFixed(2)}` : c.newValue}
@@ -186,7 +186,7 @@ function RecommendationCard({ rec, intel, storeId }: { rec: any; intel: any; sto
         </div>
 
         {standardChange && suggested != null && preview != null && (
-          <div className="rounded-xl border border-border p-3">
+          <div className="rounded-xl border border-slate-200 p-3">
             <PricingPrecisionControl
               label="Preview the applied rate"
               value={preview}
@@ -201,7 +201,7 @@ function RecommendationCard({ rec, intel, storeId }: { rec: any; intel: any; sto
               }}
               testId={`precision-${rec.id}`}
             />
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-xs text-slate-500">
               Drag to adjust — Apply writes the previewed value through the same permission + audit path.
             </p>
           </div>
@@ -216,7 +216,7 @@ function RecommendationCard({ rec, intel, storeId }: { rec: any; intel: any; sto
             data-testid={`input-apply-reason-${rec.id}`}
           />
           <Button
-            className="bg-accent hover:bg-accent/90 text-accent-foreground"
+            className="bg-[#17b3a6] hover:bg-[#0e8f84] text-white"
             disabled={applyMutation.isPending}
             onClick={() => applyMutation.mutate()}
             data-testid={`button-apply-${rec.id}`}
@@ -225,7 +225,7 @@ function RecommendationCard({ rec, intel, storeId }: { rec: any; intel: any; sto
           </Button>
           <button
             type="button"
-            className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+            className="flex items-center gap-1 text-xs text-slate-500 hover:text-[#1d3f63]"
             onClick={() => setShowMath((s) => !s)}
           >
             {showMath ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />} Show the math
@@ -233,7 +233,7 @@ function RecommendationCard({ rec, intel, storeId }: { rec: any; intel: any; sto
         </div>
 
         {denied && (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-300">
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
             <Lock className="h-4 w-4" /> {denied}
             <Button size="sm" variant="outline" disabled={overrideMutation.isPending} onClick={() => overrideMutation.mutate()}>
               Request Admin Override
@@ -242,7 +242,7 @@ function RecommendationCard({ rec, intel, storeId }: { rec: any; intel: any; sto
         )}
 
         {showMath && (
-          <pre className="overflow-x-auto rounded-lg bg-secondary p-3 text-xs text-white/90 tabular-nums">
+          <pre className="overflow-x-auto rounded-lg bg-[#1d3f63] p-3 text-xs text-white/90 tabular-nums">
             {JSON.stringify(rec.mathBreakdown, null, 2)}
           </pre>
         )}
@@ -293,22 +293,22 @@ export default function PricingIntelligencePage() {
   const intel = intelQuery.data;
 
   return (
-    <div className="min-h-screen bg-background" data-testid="page-pricing-intelligence">
+    <div className="min-h-screen bg-[#f6f8fa]" data-testid="page-pricing-intelligence">
       <AppHeader surface="pricing" />
       <main className="mx-auto max-w-6xl px-4 py-6 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
-              <BrainCircuit className="h-6 w-6 text-accent" /> Pricing intelligence
+            <h1 className="text-2xl font-bold text-[#1d3f63] flex items-center gap-2">
+              <BrainCircuit className="h-6 w-6 text-[#17b3a6]" /> Pricing intelligence
             </h1>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-slate-600">
               What to charge, from real market data — every number sourced and dated, every recommendation with its math.
             </p>
           </div>
           <div className="flex items-center gap-3">
             {intel && (
               <span
-                className="rounded-full bg-secondary px-4 py-2 text-sm font-bold text-white tabular-nums"
+                className="rounded-full bg-[#1d3f63] px-4 py-2 text-sm font-bold text-white tabular-nums"
                 data-testid="sources-live-badge"
               >
                 {intel.sourcesLiveCount} / {intel.sourcesTotal} Sources Live
@@ -328,8 +328,8 @@ export default function PricingIntelligencePage() {
           </div>
         </div>
 
-        {intelQuery.isLoading && <p className="text-sm text-muted-foreground">Pulling your market data…</p>}
-        {intelQuery.isError && <p className="text-sm text-red-400">Could not load pricing intelligence for this store.</p>}
+        {intelQuery.isLoading && <p className="text-sm text-slate-500">Pulling your market data…</p>}
+        {intelQuery.isError && <p className="text-sm text-red-600">Could not load pricing intelligence for this store.</p>}
 
         {intel && (
           <>
@@ -340,12 +340,12 @@ export default function PricingIntelligencePage() {
                   <Card key={meta.id} data-testid={`source-${meta.id}`}>
                     <CardContent className="pt-4 space-y-2">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-semibold text-foreground">{meta.name}</span>
+                        <span className="text-sm font-semibold text-[#1d3f63]">{meta.name}</span>
                         <StatusChip status={s.status} />
                       </div>
-                      <p className="text-[11px] text-muted-foreground">{meta.blurb}</p>
+                      <p className="text-[11px] text-slate-500">{meta.blurb}</p>
                       {sourceLines(meta.id, s.data).map((line) => (
-                        <div key={line} className="text-xs text-muted-foreground tabular-nums">{line}</div>
+                        <div key={line} className="text-xs text-slate-700 tabular-nums">{line}</div>
                       ))}
                       <p className="text-[11px] text-slate-400">
                         {s.fetchedAt ? `Fetched ${new Date(s.fetchedAt).toLocaleString()} · ` : ""}
@@ -359,7 +359,7 @@ export default function PricingIntelligencePage() {
 
             <Card>
               <CardContent className="py-3 flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
-                <span className="font-medium text-foreground">Where you stand</span>
+                <span className="font-medium text-[#1d3f63]">Where you stand</span>
                 <span>
                   Base rate <strong className="tabular-nums">${Number(intel.currentPricing.standardPricePerPound).toFixed(2)}/lb</strong>
                 </span>
@@ -370,7 +370,7 @@ export default function PricingIntelligencePage() {
                 <span className="tabular-nums">
                   True cost ${intel.unitEconomics.totalCostPerLb.toFixed(2)}/lb → margin {intel.unitEconomics.marginAtCurrentPct}%
                 </span>
-                <span className="text-muted-foreground">
+                <span className="text-slate-500">
                   Floor: {intel.floor.activeOrders} orders · {intel.floor.activePounds} lb active ·{" "}
                   {intel.floor.slaBreaches.total} SLA risks
                 </span>
@@ -386,7 +386,7 @@ export default function PricingIntelligencePage() {
 
             {intel.recommendations.length === 0 && (
               <Card>
-                <CardContent className="py-6 text-center text-sm text-muted-foreground">
+                <CardContent className="py-6 text-center text-sm text-slate-600">
                   No recommendations right now — your pricing sits inside the market band and no surge,
                   squeeze or off-peak trigger is firing. Connect more sources above to sharpen the math.
                 </CardContent>
@@ -398,21 +398,21 @@ export default function PricingIntelligencePage() {
 
             <Card>
               <CardHeader>
-                <CardTitle className="text-foreground">Competitor prices you have entered</CardTitle>
+                <CardTitle className="text-[#1d3f63]">Competitor prices you have entered</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-slate-500">
                   Manual market intel — always labeled owner-entered with its date, and blended into the
                   base-price math at 30% when present.
                 </p>
                 {(intel.competitorPrices ?? []).map((c: any) => (
-                  <div key={c.id} className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-sm">
+                  <div key={c.id} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm">
                     <span>
                       {c.competitorName} — <strong className="tabular-nums">${Number(c.pricePerPound).toFixed(2)}/lb</strong>{" "}
                       <span className="text-slate-400">· owner-entered {new Date(c.createdAt).toLocaleDateString()}</span>
                     </span>
                     <Button size="icon" variant="ghost" onClick={() => deleteCompetitorMutation.mutate(c.id)}>
-                      <Trash2 className="h-4 w-4 text-muted-foreground" />
+                      <Trash2 className="h-4 w-4 text-slate-500" />
                     </Button>
                   </div>
                 ))}

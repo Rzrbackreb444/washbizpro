@@ -244,20 +244,20 @@ export default function CustomersPage() {
       : null;
 
   return (
-    <div className="min-h-screen bg-background" data-testid="page-customers">
+    <div className="min-h-screen bg-[#f6f8fa]" data-testid="page-customers">
       <AppHeader surface="customers" />
       <main className="mx-auto max-w-7xl px-4 py-6 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
-              <Users className="h-6 w-6 text-accent" /> Customers
+            <h1 className="text-2xl font-bold text-[#1d3f63] flex items-center gap-2">
+              <Users className="h-6 w-6 text-[#17b3a6]" /> Customers
             </h1>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-slate-600">
               Customer records, unified order history, and account balances — computed from real orders.
             </p>
           </div>
           <Button
-            className="bg-accent hover:bg-accent/90 text-accent-foreground"
+            className="bg-[#17b3a6] hover:bg-[#0e8f84] text-white"
             onClick={() => setCreateOpen(true)}
             data-testid="button-new-customer"
           >
@@ -288,31 +288,31 @@ export default function CustomersPage() {
         <div className="grid gap-6 lg:grid-cols-[1fr_420px]">
           <Card>
             <CardHeader>
-              <CardTitle className="text-foreground">
+              <CardTitle className="text-[#1d3f63]">
                 {listQuery.isLoading ? "Loading…" : `${customers.length} customer${customers.length === 1 ? "" : "s"}`}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
               {listQuery.isError && (
-                <p className="text-sm text-red-400">Could not load customers. Try again.</p>
+                <p className="text-sm text-red-600">Could not load customers. Try again.</p>
               )}
               {!listQuery.isLoading && customers.length === 0 && (
-                <p className="text-sm text-muted-foreground">No customers match. Add one to get started.</p>
+                <p className="text-sm text-slate-500">No customers match. Add one to get started.</p>
               )}
               {customers.map((c) => (
                 <button
                   key={c.id}
                   onClick={() => setSelectedId(c.id)}
-                  className={`w-full text-left rounded-lg border p-3 transition hover:border-accent ${
-                    selectedId === c.id ? "border-accent bg-accent/5" : "border-border bg-card"
+                  className={`w-full text-left rounded-lg border p-3 transition hover:border-[#17b3a6] ${
+                    selectedId === c.id ? "border-[#17b3a6] bg-[#17b3a6]/5" : "border-slate-200 bg-white"
                   }`}
                   data-testid={`customer-row-${c.id}`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <div className="font-medium text-foreground">{c.contactName}</div>
-                    <div className="text-sm font-semibold text-foreground">{money(c.totalSpent)}</div>
+                    <div className="font-medium text-[#1d3f63]">{c.contactName}</div>
+                    <div className="text-sm font-semibold text-[#1d3f63]">{money(c.totalSpent)}</div>
                   </div>
-                  <div className="text-xs text-muted-foreground">
+                  <div className="text-xs text-slate-500">
                     {c.accountName} · {c.accountNumber}
                     {c.phone ? ` · ${c.phone}` : ""}
                   </div>
@@ -320,7 +320,7 @@ export default function CustomersPage() {
                     {(c.tags || []).map((t) => (
                       <Badge key={t} variant="secondary" className="text-[10px]">{t}</Badge>
                     ))}
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="text-[11px] text-slate-500">
                       {c.orderCount} order{c.orderCount === 1 ? "" : "s"}
                       {c.currentBalance !== 0 ? ` · balance ${money(c.currentBalance)}` : ""}
                       {c.status === "closed" ? " · archived" : ""}
@@ -333,48 +333,48 @@ export default function CustomersPage() {
 
           <Card data-testid="customer-detail">
             <CardHeader>
-              <CardTitle className="text-foreground">Customer detail</CardTitle>
+              <CardTitle className="text-[#1d3f63]">Customer detail</CardTitle>
             </CardHeader>
             <CardContent>
-              {!selectedId && <p className="text-sm text-muted-foreground">Select a customer to see history and balance.</p>}
-              {selectedId && detailQuery.isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
+              {!selectedId && <p className="text-sm text-slate-500">Select a customer to see history and balance.</p>}
+              {selectedId && detailQuery.isLoading && <p className="text-sm text-slate-500">Loading…</p>}
               {detail && (
                 <div className="space-y-4">
                   <div>
-                    <div className="font-semibold text-foreground">{detail.customer.contactName}</div>
-                    <div className="text-xs text-muted-foreground">
+                    <div className="font-semibold text-[#1d3f63]">{detail.customer.contactName}</div>
+                    <div className="text-xs text-slate-500">
                       {detail.customer.accountName} · {detail.customer.accountNumber}
                       {detail.customer.email ? ` · ${detail.customer.email}` : ""}
                       {detail.customer.phone ? ` · ${detail.customer.phone}` : ""}
                     </div>
-                    {detail.customer.notes && <p className="mt-1 text-sm text-muted-foreground">{detail.customer.notes}</p>}
+                    {detail.customer.notes && <p className="mt-1 text-sm text-slate-600">{detail.customer.notes}</p>}
                   </div>
                   <div className="grid grid-cols-3 gap-2 text-center">
-                    <div className="rounded-lg bg-background p-2">
-                      <div className="text-lg font-bold text-foreground">{detail.stats.totalOrders}</div>
-                      <div className="text-[11px] text-muted-foreground">Orders</div>
+                    <div className="rounded-lg bg-slate-50 p-2">
+                      <div className="text-lg font-bold text-[#1d3f63]">{detail.stats.totalOrders}</div>
+                      <div className="text-[11px] text-slate-500">Orders</div>
                     </div>
-                    <div className="rounded-lg bg-background p-2">
-                      <div className="text-lg font-bold text-foreground">{money(detail.stats.totalSpent)}</div>
-                      <div className="text-[11px] text-muted-foreground">Total spent</div>
+                    <div className="rounded-lg bg-slate-50 p-2">
+                      <div className="text-lg font-bold text-[#1d3f63]">{money(detail.stats.totalSpent)}</div>
+                      <div className="text-[11px] text-slate-500">Total spent</div>
                     </div>
-                    <div className="rounded-lg bg-background p-2">
-                      <div className="text-lg font-bold text-foreground">{money(detail.customer.currentBalance)}</div>
-                      <div className="text-[11px] text-muted-foreground">Balance owed</div>
+                    <div className="rounded-lg bg-slate-50 p-2">
+                      <div className="text-lg font-bold text-[#1d3f63]">{money(detail.customer.currentBalance)}</div>
+                      <div className="text-[11px] text-slate-500">Balance owed</div>
                     </div>
                   </div>
 
-                  <div className="rounded-lg border border-border p-3 space-y-2" data-testid="membership-panel">
-                    <div className="text-sm font-medium text-foreground flex items-center gap-2">
-                      <CreditCard className="h-4 w-4 text-accent" /> Membership
+                  <div className="rounded-lg border border-slate-200 p-3 space-y-2" data-testid="membership-panel">
+                    <div className="text-sm font-medium text-[#1d3f63] flex items-center gap-2">
+                      <CreditCard className="h-4 w-4 text-[#17b3a6]" /> Membership
                       {membership && (
                         <Badge
                           variant="secondary"
                           className={
                             membership.status === "active"
-                              ? "bg-accent/15 text-accent"
+                              ? "bg-[#17b3a6]/15 text-[#0e8f84]"
                               : membership.status === "past_due"
-                                ? "bg-red-500/20 text-red-300"
+                                ? "bg-red-100 text-red-700"
                                 : ""
                           }
                         >
@@ -384,31 +384,31 @@ export default function CustomersPage() {
                     </div>
                     {membership ? (
                       <div className="space-y-2">
-                        <div className="text-sm text-muted-foreground">
+                        <div className="text-sm text-slate-700">
                           {membership.planName} · {money(membership.monthlyPrice)}/mo
                           {membership.memberDiscountPercent > 0
                             ? ` · ${membership.memberDiscountPercent}% off overage`
                             : ""}
                         </div>
                         {membership.pounds && (
-                          <div className="text-xs text-muted-foreground">
+                          <div className="text-xs text-slate-600">
                             {membership.pounds.remaining} lb remaining this period ({membership.pounds.used} of{" "}
                             {membership.pounds.included} lb used
                             {membership.pounds.rollover > 0 ? `, +${membership.pounds.rollover} lb rollover bank` : ""})
                           </div>
                         )}
                         {membership.credit && (
-                          <div className="text-xs text-muted-foreground">
+                          <div className="text-xs text-slate-600">
                             {money(membership.credit.remaining)} credit remaining this period ({money(membership.credit.used)}{" "}
                             of {money(membership.credit.included)} used)
                           </div>
                         )}
                         {membership.currentPeriodEnd && membership.status !== "cancelled" && (
-                          <div className="text-xs text-muted-foreground">
+                          <div className="text-xs text-slate-500">
                             Current period ends {new Date(membership.currentPeriodEnd).toLocaleDateString()}
                           </div>
                         )}
-                        <div className="text-xs text-muted-foreground">
+                        <div className="text-xs text-slate-600">
                           {cardLabel ? `Card on file: ${cardLabel}` : "No card on file"}
                         </div>
                         <div className="flex flex-wrap gap-2">
@@ -426,7 +426,7 @@ export default function CustomersPage() {
                             <Button
                               size="sm"
                               variant="outline"
-                              className="text-red-400"
+                              className="text-red-600"
                               disabled={lifecycleMutation.isPending}
                               onClick={() => {
                                 if (window.confirm("Cancel this membership? Billing stops immediately.")) lifecycleMutation.mutate("cancel");
@@ -437,7 +437,7 @@ export default function CustomersPage() {
                             </Button>
                           )}
                           {cardLabel && (
-                            <Button size="sm" variant="ghost" className="text-muted-foreground" disabled={removeCardMutation.isPending} onClick={() => removeCardMutation.mutate()} data-testid="button-card-remove">
+                            <Button size="sm" variant="ghost" className="text-slate-500" disabled={removeCardMutation.isPending} onClick={() => removeCardMutation.mutate()} data-testid="button-card-remove">
                               Remove card
                             </Button>
                           )}
@@ -445,7 +445,7 @@ export default function CustomersPage() {
                       </div>
                     ) : (
                       <div className="space-y-2">
-                        <div className="text-xs text-muted-foreground">
+                        <div className="text-xs text-slate-600">
                           {cardLabel ? `Card on file: ${cardLabel}` : "No card on file yet."}
                         </div>
                         {cardFormOpen ? (
@@ -466,14 +466,14 @@ export default function CustomersPage() {
                               </Button>
                             )}
                             {cardLabel && (
-                              <Button size="sm" variant="ghost" className="text-muted-foreground" disabled={removeCardMutation.isPending} onClick={() => removeCardMutation.mutate()} data-testid="button-card-remove">
+                              <Button size="sm" variant="ghost" className="text-slate-500" disabled={removeCardMutation.isPending} onClick={() => removeCardMutation.mutate()} data-testid="button-card-remove">
                                 Remove card
                               </Button>
                             )}
                           </div>
                         )}
                         {availablePlans.length === 0 ? (
-                          <p className="text-xs text-muted-foreground">
+                          <p className="text-xs text-slate-500">
                             No membership plans are defined for this store yet — add one under Settings → Pricing.
                           </p>
                         ) : (
@@ -490,7 +490,7 @@ export default function CustomersPage() {
                             </Select>
                             <Button
                               size="sm"
-                              className="bg-secondary hover:bg-accent/90 text-white"
+                              className="bg-[#1d3f63] hover:bg-[#17b3a6] text-white"
                               disabled={!cardOnFileKnown || enrollMutation.isPending}
                               onClick={() => enrollMutation.mutate(enrollPlanId || availablePlans[0]?.id)}
                               data-testid="button-membership-enroll"
@@ -498,7 +498,7 @@ export default function CustomersPage() {
                               Enroll
                             </Button>
                             {!cardOnFileKnown && (
-                              <span className="text-[11px] text-muted-foreground">Save a card first — memberships bill the card on file.</span>
+                              <span className="text-[11px] text-slate-500">Save a card first — memberships bill the card on file.</span>
                             )}
                           </div>
                         )}
@@ -507,11 +507,11 @@ export default function CustomersPage() {
                   </div>
 
                   <div>
-                    <div className="text-sm font-medium text-foreground mb-1">Order history</div>
-                    {detail.orders.length === 0 && <p className="text-xs text-muted-foreground">No orders yet.</p>}
+                    <div className="text-sm font-medium text-[#1d3f63] mb-1">Order history</div>
+                    {detail.orders.length === 0 && <p className="text-xs text-slate-500">No orders yet.</p>}
                     <div className="space-y-1">
                       {detail.orders.slice(0, 10).map((o) => (
-                        <div key={o.id} className="flex justify-between text-xs border-b border-border py-1">
+                        <div key={o.id} className="flex justify-between text-xs border-b border-slate-100 py-1">
                           <span>#{o.orderNumber} · {o.orderType === "wash_dry_fold" ? "Wash & Fold" : "Register"} · {o.status}</span>
                           <span className="font-medium">{money(o.total)}</span>
                         </div>
@@ -519,9 +519,9 @@ export default function CustomersPage() {
                     </div>
                   </div>
 
-                  <div className="rounded-lg border border-border p-3 space-y-2">
-                    <div className="text-sm font-medium text-foreground flex items-center gap-1">
-                      <Wallet className="h-4 w-4 text-accent" /> Adjust balance
+                  <div className="rounded-lg border border-slate-200 p-3 space-y-2">
+                    <div className="text-sm font-medium text-[#1d3f63] flex items-center gap-1">
+                      <Wallet className="h-4 w-4 text-[#17b3a6]" /> Adjust balance
                     </div>
                     <div className="flex gap-2">
                       <Input
@@ -541,7 +541,7 @@ export default function CustomersPage() {
                     </div>
                     <Button
                       size="sm"
-                      className="bg-secondary hover:bg-accent/90 text-white"
+                      className="bg-[#1d3f63] hover:bg-[#17b3a6] text-white"
                       disabled={!adjust.amount || !adjust.reason || adjustMutation.isPending}
                       onClick={() => adjustMutation.mutate()}
                       data-testid="button-balance-adjust"
@@ -551,7 +551,7 @@ export default function CustomersPage() {
                     {detail.balanceEntries.length > 0 && (
                       <div className="space-y-1 pt-1">
                         {detail.balanceEntries.slice(0, 5).map((e) => (
-                          <div key={e.id} className="flex justify-between text-xs text-muted-foreground">
+                          <div key={e.id} className="flex justify-between text-xs text-slate-600">
                             <span>{e.reason}</span>
                             <span>{e.amount >= 0 ? "+" : ""}{money(e.amount)} → {money(e.balanceAfter)}</span>
                           </div>
@@ -564,7 +564,7 @@ export default function CustomersPage() {
                     <Button
                       variant="outline"
                       size="sm"
-                      className="text-muted-foreground"
+                      className="text-slate-600"
                       onClick={() => archiveMutation.mutate()}
                       data-testid="button-customer-archive"
                     >
@@ -581,7 +581,7 @@ export default function CustomersPage() {
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="text-foreground">New customer</DialogTitle>
+            <DialogTitle className="text-[#1d3f63]">New customer</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1">
@@ -622,7 +622,7 @@ export default function CustomersPage() {
               <Textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} data-testid="input-customer-notes" />
             </div>
             <Button
-              className="w-full bg-accent hover:bg-accent/90 text-accent-foreground"
+              className="w-full bg-[#17b3a6] hover:bg-[#0e8f84] text-white"
               disabled={!form.laundromatId || !form.accountName || !form.contactName || createMutation.isPending}
               onClick={() => createMutation.mutate()}
               data-testid="button-customer-create"
