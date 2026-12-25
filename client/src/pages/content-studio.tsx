@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Circle, ExternalLink, FileText, ImagePlus, LayoutTemplate, Plus, Search, Sparkles, Trash2 } from "lucide-react";
+import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Circle, ExternalLink, FileText, ImagePlus, LayoutTemplate, Plus, Search, Sparkles, Trash2, TrendingUp } from "lucide-react";
 import AppHeader from "@/components/AppHeader";
+import RankTracker from "@/components/RankTracker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -98,6 +99,9 @@ export default function ContentStudio() {
                 <TabsTrigger value="page">
                   <LayoutTemplate className="mr-1 h-4 w-4" /> Landing pages
                 </TabsTrigger>
+                <TabsTrigger value="ranks">
+                  <TrendingUp className="mr-1 h-4 w-4" /> Rankings
+                </TabsTrigger>
                 <TabsTrigger value="calendar">
                   <CalendarDays className="mr-1 h-4 w-4" /> Calendar
                 </TabsTrigger>
@@ -107,6 +111,9 @@ export default function ContentStudio() {
                   <List items={data.items.filter((p) => p.kind === kind)} site={data.site} open={setDraft} />
                 </TabsContent>
               ))}
+              <TabsContent value="ranks">
+                <RankTracker onWrite={(phrase) => setDraft({ ...blank("post"), keyword: phrase })} />
+              </TabsContent>
               <TabsContent value="calendar">
                 <Calendar items={data.items} open={setDraft} move={(p, at) => save({ ...p, status: p.status === "draft" ? "draft" : "scheduled", publishAt: at }, "Moved")} />
               </TabsContent>

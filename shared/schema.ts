@@ -1746,3 +1746,13 @@ export const contentPages = pgTable("content_pages", {
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
+
+/** Search phrases a store watches, one row per phrase and area, with its recent positions. */
+export const rankKeywords = pgTable("rank_keywords", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  laundromatId: varchar("laundromat_id").notNull(),
+  phrase: text("phrase").notNull(),
+  area: text("area").notNull(),
+  history: jsonb("history"),
+  createdAt: timestamp("created_at").defaultNow(),
+});

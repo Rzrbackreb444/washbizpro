@@ -78,6 +78,9 @@ The AI coworkers use whichever keys are set: `GEMINI_API_KEY`, `OPENAI_API_KEY`,
 Nothing they write is saved or published until a person does it. Pictures can be placed anywhere on the storefront from
 Website Builder, under "Blocks, SEO & chat".
 
+The Rankings tab shows where the store comes in Google Maps and on the first web page for a phrase searched from a town
+or ZIP, and who is ahead. It needs `SERPAPI_KEY`. Set `RANK_CHECK_EVERY_DAYS` to have it re-check on its own.
+
 ## Owner tools
 
 | Page | What it does |
