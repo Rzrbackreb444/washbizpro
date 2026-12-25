@@ -87,7 +87,7 @@ export default function WeightKeypad({
             </Button>
             <Button
               type="button"
-              className="flex-1 min-h-[52px] bg-accent hover:bg-accent/90 text-accent-foreground text-base"
+              className="flex-1 min-h-[52px] bg-[#0e8f84] hover:bg-[#0b7a70] text-white text-base"
               disabled={!valid}
               onClick={() => onConfirm(value)}
             >
