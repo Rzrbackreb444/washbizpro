@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { LogOut, ShoppingCart, LayoutDashboard, ArrowUpCircle } from "lucide-react";
+import { LogOut, ShoppingCart, LayoutDashboard, ArrowUpCircle, Wrench } from "lucide-react";
 import { apiRequest, getQueryFn, queryClient } from "@/lib/queryClient";
 import { logOut } from "@/lib/firebase";
 
@@ -12,7 +12,7 @@ import { logOut } from "@/lib/firebase";
  * landing page had no sign-in link, and there was no logout anywhere —
  * sessions lived a week on shared counter tablets with no way to end one.
  */
-export default function AppHeader({ surface }: { surface: "register" | "command-center" }) {
+export default function AppHeader({ surface }: { surface: "register" | "command-center" | "equipment" }) {
   const [, navigate] = useLocation();
 
   const { data: meData } = useQuery<{ user: any } | null>({
@@ -61,6 +61,10 @@ export default function AppHeader({ surface }: { surface: "register" | "command-
           <Link href="/pos-command-center" className={navLink(surface === "command-center")}>
             <LayoutDashboard className="h-4 w-4" />
             <span className="hidden sm:inline">Command Center</span>
+          </Link>
+          <Link href="/equipment" className={navLink(surface === "equipment")}>
+            <Wrench className="h-4 w-4" />
+            <span className="hidden sm:inline">Equipment</span>
           </Link>
         </nav>
 

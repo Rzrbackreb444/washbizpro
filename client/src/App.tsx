@@ -13,6 +13,7 @@ import Login from "@/pages/login";
 import Signup from "@/pages/signup";
 import Onboarding from "@/pages/onboarding";
 import Upgrade from "@/pages/upgrade";
+import Equipment from "@/pages/equipment";
 
 export default function App() {
   return (
@@ -45,6 +46,11 @@ export default function App() {
             <Route path="/pos-command-center">
               <RequireAuth>
                 <POSCommandCenter />
+              </RequireAuth>
+            </Route>
+            <Route path="/equipment">
+              <RequireAuth>
+                <Equipment />
               </RequireAuth>
             </Route>
             <Route path="/laundry-order" component={LaundryOrderPortal} />
